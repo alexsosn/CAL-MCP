@@ -464,3 +464,31 @@ the evidence in this decision. A hard server-side request cap still applies to s
 The `v0.1.0` tag and `cal-mcp==0.1.0` PyPI artifact expose exactly 36 MCP tools. Adding the separately researched `cal_bibliography_recent()` tool after publication creates an additive development-source schema, tracked by `CURRENT_PUBLIC_TOOLS` (37 tools), while `V01_PUBLIC_TOOLS` retains the released 36-tool invariant. Future built-artifact stdio verification uses the development/current manifest; v0.1-specific contract tests and historical changelog stay anchored to the immutable release. Source package metadata advances to `0.2.0.dev0`; no new release is claimed until the separately gated package is actually published.
 
 The recent snapshot returns CAL's ordered `BibliographyRecord` sequence and existing link fields without local year fields or deduplication. CAL currently reports 2021–2025 in 2026; the server must not encode a moving year window, unknown pagination or invented empty state. Its one-GET boundary reuses shared caps/backpressure and no hidden request traversal. See `docs/research/issue-39-recent-bibliography.md`.
+
+## D-027 — Report CAL's getlex.php policy refusal honestly and do not let it block releases (2026-12-02, #372)
+
+**Context.** Since 2026-11-20 CAL's robots.txt disallows `/getlex.php` for agents it has not
+listed, and CAL answers CAL-MCP there with HTTP 403 while browsers still get the page (R-096).
+`cal_token_analysis` is the only affected tool. The `v0.2.0` release smoke requires a positive
+token analysis, so CAL's policy blocked a release whose other 36 tools pass.
+
+**Decision.**
+
+1. CAL-MCP keeps identifying itself honestly. It never sends a listed agent's name (such as
+   `Claude-User`), a browser User-Agent or other headers to get past the rule. The fix is for
+   CAL to list CAL-MCP, and its maintainers have been asked.
+2. The request is unchanged: one user-driven GET per call. A 403 from `getlex.php` keeps the
+   public error kind `upstream_http` and status 403, with a message saying that CAL's
+   robots.txt disallows the page for unlisted automated clients and that it opens in a browser
+   (`source_url`). The error schema does not change.
+3. The independent release-smoke batch accepts exactly this refusal for its `token_analysis`
+   case: `upstream_http`, status 403, and a `source_url` that is that case's own
+   `https://cal.huc.edu/getlex.php` page with the same `coord` and `word`. It is reported as
+   category `upstream_policy`, "not verified live". The batch continues, and every other
+   failure of any case still fails the release.
+
+**Consequences.** A release no longer depends on CAL's listing decision, and token analysis
+starts working in the released version as soon as CAL lists CAL-MCP. A release made under this
+rule has not verified token analysis live, and its notes must say so. Revisit when CAL answers:
+if CAL lists CAL-MCP, restore the strict gate; if CAL declines, document the tool as
+unavailable.

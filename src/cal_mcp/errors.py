@@ -146,6 +146,16 @@ def classify_public_tool_error(operation: str, error: BaseException) -> PublicTo
                 message = f"{message}; CAL Retry-After {error.retry_after_seconds} seconds"
         if source_url is not None:
             message = f"{message} for {source_url}"
+            if error.status_code == 403 and urlsplit(source_url).path == "/getlex.php":
+                # CAL's robots.txt has disallowed getlex.php for unlisted automated clients
+                # since 2026-11-20, and CAL enforces it with 403; browsers still get the page.
+                # Say so instead of an unexplained 403, and point the person to the page
+                # (R-096, D-027). CAL-MCP does not disguise itself to get past the rule.
+                message = (
+                    f"{message}: CAL's robots.txt disallows getlex.php for automated clients "
+                    "it has not listed, which currently includes CAL-MCP. Open that page in "
+                    "a web browser to see CAL's analysis of this word."
+                )
         return PublicToolError(
             kind=PublicErrorKind.UPSTREAM_HTTP,
             operation=operation,

@@ -17,6 +17,7 @@ from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import asdict
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from urllib.parse import parse_qs, urlsplit
 
 from jsonschema import Draft202012Validator  # type: ignore[import-untyped]
 from jsonschema.exceptions import SchemaError  # type: ignore[import-untyped]
@@ -143,6 +144,37 @@ def terminal_backpressure(result: CallToolResult) -> bool:
     )
 
 
+def cal_policy_refusal(case: SmokeCase, result: CallToolResult) -> bool:
+    """CAL's robots policy refusing getlex.php to CAL-MCP, for the token-analysis case only.
+
+    Since 2026-11-20 CAL disallows getlex.php for unlisted automated clients and answers
+    CAL-MCP with 403 (R-096). D-027 accepts exactly that refusal of this case's own page,
+    so a release is not blocked by CAL's policy; every other failure still fails the batch.
+    """
+    if case.tool != "cal_token_analysis" or not result.is_error:
+        return False
+    payload = result.structured_content
+    error = payload.get("error") if isinstance(payload, dict) else None
+    if not isinstance(error, dict) or error.get("kind") != "upstream_http":
+        return False
+    source_url = error.get("source_url")
+    if error.get("status_code") != 403 or not isinstance(source_url, str):
+        return False
+    url = urlsplit(source_url)
+    return (
+        url.scheme == "https"
+        and url.hostname == "cal.huc.edu"
+        and url.port is None
+        and url.path == "/getlex.php"
+        and not url.fragment
+        and parse_qs(url.query, keep_blank_values=True)
+        == {
+            "coord": [str(case.arguments["coordinate"])],
+            "word": [str(case.arguments["word_index"])],
+        }
+    )
+
+
 def complete_batch(outcomes: tuple[SmokeOutcome, ...], actual_attempts: int) -> bool:
     """Fail closed on shortened, altered, repeated, or cache-only smoke results."""
     expected = tuple(case.name for case in BATCH_CASES)
@@ -152,7 +184,11 @@ def complete_batch(outcomes: tuple[SmokeOutcome, ...], actual_attempts: int) -> 
         and len(set(expected)) == 13
         and {case.tool for case in BATCH_CASES} <= CURRENT_PUBLIC_TOOLS
         and tuple(item.case for item in outcomes) == expected
-        and all(item.category == "ok" for item in outcomes)
+        and all(
+            item.category == "ok"
+            or (item.category == "upstream_policy" and item.case == "token_analysis")
+            for item in outcomes
+        )
         and type(actual_attempts) is int
         and len(BATCH_CASES) <= actual_attempts <= _MAX_ATTEMPTS
     )
@@ -187,6 +223,12 @@ async def run_cases(
         finally:
             last_cal_finished = clock()
         outcome = evaluate_tool_result(case, registry[case.tool], result)
+        if outcome.category == "unavailable" and cal_policy_refusal(case, result):
+            outcome = SmokeOutcome(
+                case.name,
+                "upstream_policy",
+                "CAL refused getlex.php with HTTP 403 under its robots policy; not verified live",
+            )
         if (
             outcome.category == "ok"
             and isinstance(result.structured_content, dict)
@@ -196,7 +238,7 @@ async def run_cases(
         outcomes.append(outcome)
         # Do not accumulate probes after drift or a transient upstream refusal.
         # The caller may inspect the sanitized result and decide on another run.
-        if terminal_backpressure(result) or outcome.category != "ok":
+        if terminal_backpressure(result) or outcome.category not in {"ok", "upstream_policy"}:
             break
     return tuple(outcomes)
 
