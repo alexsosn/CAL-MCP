@@ -152,3 +152,38 @@ async def test_text_kwic_without_plus_submits_the_key_unchanged() -> None:
 
     assert dict(transport.requests[0].data)["lemma"] == "mlk"
     assert result.lemma_key == "mlk N"
+
+
+# Keys with several ṭ: every "+" is written as "T", never only some of them.
+SEVERAL_TET_KEY = "+s+l N"
+
+
+@pytest.mark.anyio
+async def test_dialect_kwic_accepts_a_heading_writing_every_plus_as_t() -> None:
+    body = DIALECT.read_bytes().replace(b"<b>)sTl N</b>", b"<b>TsTl N</b>")
+
+    result, transport = await _kwic_dialect(SEVERAL_TET_KEY, body)
+
+    assert dict(transport.requests[0].params)["lemma"] == "+s+l"
+    assert result.lemma_key == SEVERAL_TET_KEY
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("heading", [b"<b>Ts+l N</b>", b"<b>+sTl N</b>", b"<b>sl N</b>"])
+async def test_dialect_kwic_rejects_a_heading_converting_only_some_plus_signs(
+    heading: bytes,
+) -> None:
+    body = DIALECT.read_bytes().replace(b"<b>)sTl N</b>", heading)
+
+    with pytest.raises(ConcordanceParseError, match="heading does not match"):
+        await _kwic_dialect(SEVERAL_TET_KEY, body)
+
+
+@pytest.mark.anyio
+async def test_text_kwic_submits_every_plus_as_t() -> None:
+    body = TEXTS.read_bytes().replace(b"Looking for )sTl N", b"Looking for TsTl N")
+
+    result, transport = await _kwic_texts(SEVERAL_TET_KEY, body)
+
+    assert dict(transport.requests[0].data)["lemma"] == "TsTl"
+    assert result.lemma_key == SEVERAL_TET_KEY
