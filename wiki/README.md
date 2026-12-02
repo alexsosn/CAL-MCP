@@ -4,22 +4,23 @@ This directory is version-controlled maintainer documentation for humans and cod
 
 ## Start here
 
-1. [`../research.md`](../research.md) — dated evidence about CAL and prior art.
-2. [`../plan.md`](../plan.md) — staged implementation and dependency graph.
-3. [`architecture.md`](architecture.md) — system boundaries, components, models, and request flows.
-4. [`testing.md`](testing.md) — TDD, fixture, parser-contract, MCP-contract, and live-smoke policy.
-5. [`release-checklist.md`](release-checklist.md) — pre-tag documentation, CI, installed-wheel smoke, publication verification and handoff.
-6. [`documentation.md`](documentation.md) — user/maintainer documentation architecture and update rules.
-7. [`decisions.md`](decisions.md) — durable project decisions.
-8. [`backlog.md`](backlog.md) — issue map, dependencies, and release gates.
-9. [`agentic-dev-loop.md`](agentic-dev-loop.md) — issue-to-merge automated workflow.
+1. [`../PRODUCT_GOALS.md`](../PRODUCT_GOALS.md) — researcher journeys, minimum usable release, and scope/priority rules; [`../docs/agentic-development-policy.md`](../docs/agentic-development-policy.md) applies them to autonomous work selection.
+2. [`../research.md`](../research.md) — dated evidence about CAL and prior art.
+3. [`../plan.md`](../plan.md) — staged implementation and dependency graph.
+4. [`architecture.md`](architecture.md) — system boundaries, components, models, and request flows.
+5. [`testing.md`](testing.md) — TDD, fixture, parser-contract, MCP-contract, and live-smoke policy.
+6. [`release-checklist.md`](release-checklist.md) — pre-tag documentation, CI, installed-wheel smoke, publication verification and handoff.
+7. [`documentation.md`](documentation.md) — user/maintainer documentation architecture and update rules.
+8. [`decisions.md`](decisions.md) — durable project decisions.
+9. [`backlog.md`](backlog.md) — issue map, dependencies, and release gates.
+10. [`agentic-dev-loop.md`](agentic-dev-loop.md) — issue-to-merge automated workflow.
 
 ## Source-of-truth boundaries
 
 | Concern | Source of truth |
 | --- | --- |
 | Current upstream evidence | `research.md` |
-| Public project goals/non-goals | `README.md` |
+| Public project goals/non-goals | `PRODUCT_GOALS.md`; plain-language summary in `README.md` |
 | Delivery ordering | `plan.md` + GitHub issues |
 | Durable architecture rules | `wiki/decisions.md` |
 | Component design | `wiki/architecture.md` |

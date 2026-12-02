@@ -21,8 +21,8 @@ def test_readme_published_tool_table_matches_frozen_manifest() -> None:
     assert {"cal_bibliography_recent"} == CURRENT_PUBLIC_TOOLS - V01_PUBLIC_TOOLS
 
     # Scope this to the table, not to other documentation or references.
-    table = readme.split("## v0.1 public surface", 1)[1].split("## System boundary", 1)[0]
-    missing = sorted(name for name in V01_PUBLIC_TOOLS if f"`{name}`" not in table)
+    table = readme.split("## What you can do", 1)[1].split("## Versions", 1)[0]
+    missing = sorted(name for name in CURRENT_PUBLIC_TOOLS if f"`{name}`" not in table)
     assert missing == []
     assert "release candidate" in readme.lower()
     assert "0.2.0" in readme
