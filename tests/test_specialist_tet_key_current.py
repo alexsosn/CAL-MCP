@@ -169,7 +169,9 @@ async def test_targum_examples_keep_single_form_requirement_for_a_key_without_pl
 
 @pytest.mark.anyio
 async def test_targum_concordance_rejects_title_and_heading_in_different_spellings() -> None:
-    # Each echo alone is acceptable, but one page must name the key one way.
+    # A deliberately conservative choice, not an observed CAL rule: each spelling alone is
+    # accepted, but the <title> and a body heading must name the key the same way. (The
+    # attestation statement may differ; R-093 records CAL mixing spellings across a page.)
     heading = "<body>\n<h1>CAL: Targum KWIC counts for q+l V</h1>"
     async with _client(CONCORDANCE, "q+l V", ("<body>", heading)) as client:
         with pytest.raises(TargumParseError, match="heading does not match"):
