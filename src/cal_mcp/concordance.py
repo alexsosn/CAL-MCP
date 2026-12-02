@@ -33,12 +33,12 @@ _FREQUENCY_RE = re.compile(r"^([0-9]+)\s*:")
 _INLINE_FREQUENCY_PREFIX_RE = re.compile(r"^([0-9]+)\s*:\s*\.*$")
 _TOTAL_RE = re.compile(r"^total examples:\s*([0-9]+)$", re.IGNORECASE)
 _DIALECT_TOTAL_RE = re.compile(
-    r"^([0-9]+)\s+examples?\s+found for\s+(.+?)\s+in dialect\s+([0-9]+)$",
+    r"^([0-9]+)\s+examples?\s+found for\s+(.+?)\s+in dialect\s+([0-9]+(?: [0-9]+)*)$",
     re.IGNORECASE,
 )
 _EMPTY_SCOPE_RE = re.compile(r"^no examples found in ([0-9]+)$", re.IGNORECASE)
 _DIALECT_FORM_NONE_RE = re.compile(
-    r"^no examples found for\s+(.+?)\s+in dialect\s+([0-9]+)$",
+    r"^no examples found for\s+(.+?)\s+in dialect\s+([0-9]+(?: [0-9]+)*)$",
     re.IGNORECASE,
 )
 _DIALECT_GRAND_TOTAL_RE = re.compile(
@@ -653,11 +653,7 @@ def parse_kwic_result(
         if len(scope_ids) != 1:
             raise ConcordanceParseError("CAL dialect KWIC must have exactly one requested dialect")
         positioned_unrendered = _parse_unrendered_dialect_lines(lines)
-        summaries = _parse_dialect_form_summaries(
-            lines,
-            requested_key=canonical_key,
-            dialect_id=scope_ids[0],
-        )
+        summaries = _parse_dialect_form_summaries(lines, scope_selector=scope_ids[0])
         if summaries:
             if any(_TOTAL_RE.fullmatch(getattr(line, "text", "")) for line in lines):
                 raise ConcordanceParseError("CAL dialect KWIC mixes form summaries and a total")
@@ -1522,10 +1518,9 @@ def _parse_unrendered_dialect_lines(
 def _parse_dialect_form_summaries(
     lines: Sequence[object],
     *,
-    requested_key: str,
-    dialect_id: str,
+    scope_selector: str,
 ) -> tuple[_DialectFormSummary, ...]:
-    """Parse per-form dialect KWIC summaries, checking the optional grand total (R-028)."""
+    """Check per-form summaries and the grand total for a dialect or ordered Targum group."""
 
     summaries: list[_DialectFormSummary] = []
     grand_totals: list[int] = []
@@ -1544,7 +1539,7 @@ def _parse_dialect_form_summaries(
             raise ConcordanceParseError("CAL dialect KWIC has an unrecognized form summary")
         else:
             continue
-        if dialect != dialect_id:
+        if dialect != scope_selector:
             raise ConcordanceParseError("CAL dialect KWIC total contradicts the request")
         summaries.append(
             _DialectFormSummary(

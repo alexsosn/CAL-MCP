@@ -629,8 +629,9 @@ async def cal_kwic_dialect(
     the requested key (for example ``nqh N`` hits for ``n)qh N``). Every hit is kept and
     carries CAL's ``form_lemma_key``; ``forms`` lists CAL's per-form counts, and ``total``
     is their sum. In some dialects CAL lists only other forms (for example ``n)qt) N``
-    for ``n)qh N`` in dialect 71); ``requested_form_listed`` is then false, and none of
-    the hits is for the requested spelling. Each hit's ``target_text`` is the token CAL
+    for ``n)qh N`` in dialect 71). ``requested_form_listed`` checks for the exact submitted
+    key among CAL's form summaries. CAL can return different form groups for keys with
+    ``T`` and ``+``. Each hit's ``target_text`` is the token CAL
     highlights, as rendered and not verified: CAL sometimes highlights a neighbouring word
     or nothing (``null``).
 

@@ -68,6 +68,8 @@ cal_targum_concordance(lemma_key: string)
 
 This operation asks CAL for its Targum-specific source/count table for one canonical CAL lemma key. Callers should normally reuse a `lemma_key` returned by CAL-MCP lexicon, token-analysis, concordance, or search results rather than constructing one heuristically.
 
+For a key such as `q+l V`, CAL can spell ṭ as `T` in the heading, count statement and example links. CAL-MCP keeps your submitted key `q+l V` and CAL's example URLs.
+
 The result preserves:
 
 - the canonical CAL `lemma_key`;
@@ -104,7 +106,10 @@ decimal text identifiers are allowed, with an additional bounded query length.
 
 The result preserves CAL's ordered `hits`, including file/subtext,
 coordinate, rendered context, highlighted target and source-validated
-`full_context_url`. Reuse `cal_kwic_full_context` for a *separate*
+`full_context_url`. For `q+l V` in TgJob (`81004`), CAL's heading uses
+`qTl V` and the positive example count uses `q+l V`. CAL can also list
+zero hits for related forms. Every returned hit must belong to the requested
+form and text group. Reuse `cal_kwic_full_context` for a *separate*
 explicit action on one returned hit's coordinate. Heading/total/source
 mismatches are parser drift, not invented empty results.
 

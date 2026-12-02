@@ -8,7 +8,7 @@ from html.parser import HTMLParser
 from urllib.parse import parse_qs, urljoin, urlsplit
 
 from cal_mcp.client import CalHttpClient, CalRequest, CalResponse
-from cal_mcp.concordance import _validate_lemma_key
+from cal_mcp.concordance import _cal_code_tet_spelling, _validate_lemma_key
 from cal_mcp.errors import CalInputError, CalParseError
 
 
@@ -586,7 +586,8 @@ class BibliographyService:
     ) -> BibliographyResult:
         echoes = {submitted}
         if query_kind is BibliographyQueryKind.LEMMA:
-            echoes.add(submitted.translate(_LEMMA_ECHO_ESCAPES))
+            echoes.add(_cal_code_tet_spelling(submitted))
+            echoes |= {echo.translate(_LEMMA_ECHO_ESCAPES) for echo in echoes}
         expected_headings = {f"{_RESULT_HEADING_PREFIX}{echo}" for echo in echoes}
 
         def parse(response: CalResponse) -> BibliographyPage:

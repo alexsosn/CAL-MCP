@@ -2,17 +2,19 @@
 
 from __future__ import annotations
 
-import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 from urllib.parse import parse_qs, urlsplit
 
 from cal_mcp.client import CalHttpClient, CalRequest, CalResponse
 from cal_mcp.concordance import (
+    ConcordanceParseError,
     KwicHit,
     KwicScopeKind,
     _apply_kwic_target_structure,
+    _cal_code_tet_spelling,
     _hit_to_dict,
+    _parse_dialect_form_summaries,
     _parse_kwic_hit_lines,
     _validate_lemma_key,
 )
@@ -110,41 +112,54 @@ def parse_targum_concordance_examples_page(
     ids = _validate_group(text_ids)
     _validate_response_identity(response.url, lemma=lemma, pos=pos, ids=ids)
     lines = _parse_lines(response)
-    texts = [getattr(line, "text", "") for line in lines]
-    expected_header = f"Looking for {canonical} in {' '.join(ids)}"
-    observed_headers = [line for line in texts if line.startswith("Looking for ")]
-    if observed_headers != [expected_header]:
+    selector = " ".join(ids)
+    expected_headers = {
+        f"Looking for {key} in {selector}" for key in (canonical, _cal_code_tet_spelling(canonical))
+    }
+    observed_headers = [line.text for line in lines if line.text.startswith("Looking for ")]
+    if len(observed_headers) != 1 or observed_headers[0] not in expected_headers:
         raise TargumConcordanceExamplesParseError(
             "CAL Targum example group heading contradicts requested selectors"
         )
-    summary_re = re.compile(
-        r"^([0-9]+) examples found for "
-        + re.escape(canonical)
-        + r" in dialect "
-        + re.escape(" ".join(ids))
-        + r"$"
-    )
-    summary_lines = [line for line in texts if "examples found for" in line]
-    totals = [m for text in summary_lines if (m := summary_re.fullmatch(text)) is not None]
-    if len(totals) != 1 or len(summary_lines) != 1:
+    # CAL can list related forms with no examples for a "+" key (R-093).
+    # The only positive summary must still name the requested key and text group.
+    try:
+        summaries = _parse_dialect_form_summaries(lines, scope_selector=selector)
+    except ConcordanceParseError as exc:
+        raise TargumConcordanceExamplesParseError(
+            f"CAL Targum example page has invalid totals: {exc}"
+        ) from exc
+    positive = [summary for summary in summaries if summary.total > 0]
+    if (
+        len(positive) != 1
+        or positive[0].lemma_key != canonical
+        or ("+" not in canonical and len(summaries) != 1)
+    ):
         raise TargumConcordanceExamplesParseError(
             "CAL Targum example page lacks its exact source-specific total"
         )
-    total = int(totals[0].group(1))
-    if not 1 <= total <= 10000:
-        # CAL's observed page has ordinary positive counts; a real zero marker
-        # must be separately fixture-backed rather than forged.
-        raise TargumConcordanceExamplesParseError(
-            "CAL Targum example page has no verified positive example count"
-        )
+    requested_summary = positive[0]
+    total = requested_summary.total
+    if total > 10000:
+        raise TargumConcordanceExamplesParseError("CAL Targum example count exceeds its bound")
 
     positioned = _parse_kwic_hit_lines(lines, response.url)
     checked = _apply_kwic_target_structure(response, positioned, scope_kind=KwicScopeKind.DIALECT)
-    hits = tuple(hit for _, hit in checked)
-    if len(hits) != total:
+    previous_summary_index = max(
+        (
+            summary.line_index
+            for summary in summaries
+            if summary.line_index < requested_summary.line_index
+        ),
+        default=-1,
+    )
+    if len(checked) != total or any(
+        not previous_summary_index < index < requested_summary.line_index for index, _ in checked
+    ):
         raise TargumConcordanceExamplesParseError(
             "CAL Targum example count contradicts linked target lines"
         )
+    hits = tuple(hit for _, hit in checked)
     if any(hit.file_id not in ids or hit.charset != "H" for hit in hits):
         raise TargumConcordanceExamplesParseError(
             "CAL Targum example target belongs to another text group"

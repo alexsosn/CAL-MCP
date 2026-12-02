@@ -78,7 +78,12 @@ Lemma-key validation is shared with the concordance/KWIC surface. A terminal pos
 
 The result uses the common bibliography record model with `query_kind: "lemma"`.
 
-CAL echoes a lemma key containing `$` (shin) or `(` (ʿayin) with those characters backslash-escaped. For example, `(bd V` comes back as `CAL Bibliography for \(bd V`. CAL-MCP accepts exactly that escaped echo, or the unescaped key, as naming the submitted key. `query` and provenance always carry the canonical unescaped key, while `heading` preserves CAL's literal text. Any other difference between the echo and the key is `parser_drift`.
+CAL can backslash-escape `$` (shin) and `(` (ʿayin) in a heading and write
+every `+` (ṭ) as `T`. For example, CAL echoes `(bd V` as `\(bd V` and
+`q+l V` as `qTl V`. CAL-MCP accepts the submitted key or these exact
+spelling variants. `query` and provenance carry the submitted key, and
+`heading` preserves CAL's literal text. Other heading differences produce
+`parser_drift`.
 
 ## `cal_bibliography_recent`
 

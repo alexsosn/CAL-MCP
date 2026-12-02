@@ -186,6 +186,14 @@ Consequences:
 
 **Amendment (2026-09-25, issue #176, R-043):** CAL may omit the requested form's summary altogether and list only the forms it groups with it in that dialect. For example, `n)qh N` in dialect 71 lists `n)qt) N` and `nqh N`. Such a page is accepted, and the result says so with the additive `requested_form_listed: false`: `true` when CAL lists the requested form, `null` where CAL renders no per-form summaries. CAL-MCP does not invent a zero summary for the omitted form, and it never attributes the related-form hits to the requested key.
 
+**Amendment (2026-12-02, issue #367, R-094):** Use the exact submitted key for dialect
+requests and `requested_form_listed` comparisons. CAL's Peshitta James concordance
+returns `)sTl N` as a row key, and the dialect selector preserves both `T` and `+`.
+In dialect 6, `)sTl N` and `)s+l N` have the same CAL heading and different form
+groups and totals (45 and 47). The heading can use CAL's `T` spelling of a
+requested `+` key. Form summaries, hit attribution, and requested-form presence
+follow the exact keys in the response.
+
 
 ## D-015 — Targum concordance label rows are reported, not applied as groupings
 
