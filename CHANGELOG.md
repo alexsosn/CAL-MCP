@@ -11,6 +11,7 @@ Adds CAL's recent-bibliography listing to the frozen 36-tool v0.1.0 surface, for
 
 ### Fixed
 
+- `cal_text_concordance` works for texts whose proper-noun keys contain a capital `N`, such as `)hrN PN` (Aaron) in TgJob (`81004`). The whole text previously failed as `parser_drift`. The key is kept verbatim; as with CAL's other capitals, the KWIC tools reject it as input and point to the row's `kwic_url` (#369).
 - `cal_targum_concordance`, `cal_targum_concordance_examples` and `cal_bibliography_lemma` accept CAL's `T` echo of a lemma key with `+`, such as `q+l V`. For a `+` key, the examples tool also accepts CAL's zero-hit summaries for related forms alongside the requested form's hits; for other keys it requires CAL to list only the requested form (#366).
 - `cal_kwic_dialect` and `cal_kwic_texts` work for lemma keys that write ṭ as `+`, such as `)s+l N` ("stole"). They previously failed as `parser_drift`: CAL echoes such a key with its documented letter `T` (`)sTl N`), and its text form drops `+`. Text KWIC now submits `T`, and results keep the `+` key (#360).
 - `cal_targum_reflex_examples` works for reflex keys that end in a two-digit number, such as `hpk V04` and `qTl V01`. It previously failed as `parser_drift` because CAL links the lexicon entry without the number (`hpk V`). The full reflex key is kept in the result (#362).
