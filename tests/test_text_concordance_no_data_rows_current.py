@@ -147,7 +147,7 @@ class _NoRequestClient:
 
 
 @pytest.mark.parametrize("key", ["NAME PN", "BAD N", "bwlbrQ PN", "KM PN"])
-def test_only_observed_cal_capitals_inside_lower_case_keys_are_accepted(key: str) -> None:
+def test_only_observed_cal_capitals_beside_a_cal_consonant_are_accepted(key: str) -> None:
     href = "/showKWIC.php?" + urlencode({"lemma": key, "charset": "S", "texts": "41201"})
     body = _fixture().replace(b"/showKWIC.php?lemma=bwlbrK+PN&charset=S&texts=41201", href.encode())
 
