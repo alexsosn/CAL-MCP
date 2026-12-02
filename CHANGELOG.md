@@ -20,7 +20,7 @@ Adds CAL's recent-bibliography listing to the frozen 36-tool v0.1.0 surface, for
 ### Release validation
 
 - The tag-triggered release pipeline now checks all 37 tools on the exact built wheel before PyPI publication: 47 MCP scenarios in three sequential processes (21 dependent, 13 independent, 13 representative). Each process keeps its own cap of 25 actual CAL transport attempts, concurrency 1 and zero retries, and stops on HTTP 429 or parser drift; cases and batches are at least 60 seconds apart, within a 90-minute job (#351). The representative suite grew from 12 to 13 cases with `cal_bibliography_recent()` (#330). Normal CI stays offline.
-- Before tagging, a development wheel of this release candidate passed **37/37 tools** in **47/47 scenarios** with **49 actual CAL HTTP attempts** in three serial admission-limited batches (#340). The tagged wheel must pass the same gate before publication.
+- Before tagging, a development wheel of this release candidate, built before the #360 fix, passed **37/37 tools** in **47/47 scenarios** with **49 actual CAL HTTP attempts** in three serial admission-limited batches (#340). The tagged wheel must pass the same gate before publication.
 
 ### Documentation
 
