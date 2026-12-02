@@ -630,8 +630,11 @@ def parse_kwic_result(
     if not scope_ids:
         raise ConcordanceParseError("KWIC parser requires at least one requested scope")
     lines = _parse_lines(response)
-    expected_heading = _expected_kwic_heading(canonical_key, scope_kind, scope_ids)
-    if sum(line.text == expected_heading for line in lines) != 1:
+    expected_headings = {
+        _expected_kwic_heading(key, scope_kind, scope_ids)
+        for key in (canonical_key, _cal_code_tet_spelling(canonical_key))
+    }
+    if sum(line.text in expected_headings for line in lines) != 1:
         raise ConcordanceParseError("CAL KWIC heading does not match the requested scope")
 
     table_hits = _parse_kwic_hits(response)
@@ -770,7 +773,8 @@ class ConcordanceService:
                 method="POST",
                 path="showdialectKWIC.php",
                 data=(
-                    ("lemma", lemma),
+                    # This form drops "+" (ṭ) and searches another key; it finds "T" (R-091).
+                    ("lemma", _cal_code_tet_spelling(lemma)),
                     ("pos", suffix),
                     ("texts", " ".join(normalized_ids)),
                     ("charset", charset),
@@ -1660,6 +1664,15 @@ def _expected_kwic_heading(
     if len(scope_ids) != 1:
         raise ConcordanceParseError("CAL dialect KWIC requires one dialect scope")
     return f"Looking for {lemma_key} in {scope_ids[0]}"
+
+
+def _cal_code_tet_spelling(lemma: str) -> str:
+    """Write a lemma key's ṭ (``+``) as CAL's documented input-code letter ``T``.
+
+    CAL echoes ``)s+l N`` as ``)sTl N`` in KWIC headings, and its text-scoped KWIC form
+    drops ``+`` but finds ``T`` (R-091). Key suffixes never contain ``+``.
+    """
+    return lemma.replace("+", "T")
 
 
 class _UndocumentedCapitalKeyError(CalInputError):
