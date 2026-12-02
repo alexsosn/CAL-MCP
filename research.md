@@ -1613,3 +1613,25 @@ echo spelling and the different form groups establish that substituting across
 query keys can change the evidence returned. `requested_form_listed` checks the
 exact key in CAL's form summaries, so it is true for each of the two live
 responses. See [D-014](wiki/decisions.md#d-014--dialect-kwic-reports-cals-per-form-grouping-instead-of-attributing-hits-to-the-requested-key).
+
+## R-095 — TgJob's concordance links proper-noun keys with a capital `N` (2026-12-02, #369)
+
+One `GET newconcord.php?text=81004&cset=S` (TgJob) on 2026-12-02, made through CAL-MCP's own
+client, returned HTTP 200 with 2061 lemma rows. Exactly six rows failed CAL-MCP's returned-key
+check, and `cal_text_concordance("81004")` therefore failed as `parser_drift` (the failure R-094
+noted). All six are proper-noun or place-name keys with an undocumented capital `N`: `)hrN PN`,
+`dtN PN`, `syxwN PN`, `tymN GN`, `byt@mrwN GN` and `qrN@hpwK PN` (which also has `K`). In
+all six, `N` ends its word. On this page the pattern is consistent: of 51 proper-noun and
+place-name keys, all 14 whose word ends in one of these letters use the capital (`)dM PN`,
+`(wC GN`, `swP GN`, ...), and none uses the lower-case letter. A capital can also stand
+mid-word elsewhere (R-045's `$lMn) PN`).
+
+**Implication:** extend the observed returned-key capitals from `C`/`K`/`M` (R-045, R-072) to
+`C`/`K`/`M`/`N`, and require that a key using them still contain a CAL consonant (including
+`)`, `(`, `$`, `&` and `+`); otherwise `NAME PN` would pass as the vowel codes `AE`. Keys such
+as `$M PN` (Shem) or `)N GN` (On), whose only other letter is written as punctuation, stay
+accepted, and keys without these capitals, such as `($ N` ("moth"), are unaffected. Keys are
+kept verbatim. As before, the KWIC tools still reject such a key as
+input and point to the row's `kwic_url`, and any other undocumented capital still fails closed.
+With the change the full saved TgJob page parses (2061 rows). Request volume does not change.
+Reduced fixture: `text_concordance_81004_capital_n_current.html`.
