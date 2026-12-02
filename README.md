@@ -23,7 +23,7 @@ You don't need to know the tool names: ask in plain language and your assistant 
 | Texts | Find texts by catalogue or topic, read a page, see a text's edition and source details, and read line comments and translations. | `cal_text_catalogue`, `cal_text_search`, `cal_text_page`, `cal_text_information`, `cal_text_line_comments` |
 | Word analysis | See CAL's analysis of one word in a text. | `cal_token_analysis` |
 | Concordance | List a text's words by frequency, or see where a word occurs in chosen texts or dialects, in context. | `cal_text_concordance`, `cal_kwic_texts`, `cal_kwic_dialects`, `cal_kwic_dialect`, `cal_kwic_full_context` |
-| Bibliography | Find scholarship by author, text or subject, or word; see CAL's list of recent publications (new in 0.2.0). | `cal_bibliography_authors`, `cal_bibliography_author`, `cal_bibliography_keyword`, `cal_bibliography_lemma`, `cal_bibliography_recent` |
+| Bibliography | Find scholarship by author, text or subject, or word; see CAL's list of recent publications (from version 0.2.0). | `cal_bibliography_authors`, `cal_bibliography_author`, `cal_bibliography_keyword`, `cal_bibliography_lemma`, `cal_bibliography_recent` |
 | Dictionaries | See which CAL entries match a page of a printed dictionary. | `cal_dictionary_collation` |
 | Citations from other sources | Find CAL citations from texts that are not in CAL's online corpus. | `cal_external_citation_dialects`, `cal_external_citation_sources`, `cal_external_citations` |
 | Targum | Compare a biblical verse across the Targums, count a word in the Targums and see examples, and trace a Hebrew word to its Targum equivalents. | `cal_targum_parallel`, `cal_targum_concordance`, `cal_targum_concordance_examples`, `cal_targum_hebrew_lemmas`, `cal_targum_hebrew_reflexes`, `cal_targum_reflex_examples` |
@@ -36,7 +36,7 @@ Some things to try:
 - "Find the Tel Dan inscription in CAL and show me its text."
 - "What does CAL say about the first word of that line?"
 
-Each request is one step. When you want more (the next page, a fuller context, another text), ask for it and the assistant makes another request.
+Each tool call fetches one thing from CAL, and CAL-MCP never follows links or fetches anything in the background. To see more (the next page, a fuller context, another text), the assistant makes another call.
 
 ## Versions
 
@@ -59,15 +59,15 @@ Then add CAL-MCP to your MCP client as a local server: the command is `cal-mcp`,
 
 Each client has its own place for these settings; see [Installation](docs/installation.md) and [Standalone MCP](docs/integrations/standalone-mcp.md), which also cover networks that need a proxy.
 
-CAL-MCP has also been added to the [Agora](docs/integrations/agora.md) plugin registry. That change is merged, but Agora's candidate v1.1 marketplace release is not yet published, so install CAL-MCP directly for now.
+CAL-MCP has also been added to the [Agora](docs/integrations/agora.md) plugin registry. Agora is optional: CAL-MCP does not need it. The registry change is merged, but Agora's candidate v1.1 marketplace release is not yet published, so install CAL-MCP directly.
 
 ## How CAL-MCP treats CAL
 
-- **Live, and only on request.** CAL-MCP contacts CAL only when you ask for something. It does not download, copy or store the CAL database, so it is not an offline lexicon or a hosted service.
-- **Every result shows its source.** Results include the CAL page they came from and when they were retrieved. CAL is a work in progress and asks scholars to cite the date they consulted it; see [Provenance and citation](docs/concepts/provenance-and-citation.md).
+- **Live, and only on request.** CAL-MCP contacts CAL only when a tool is called. It does not download, copy or store the CAL database, so it is not an offline lexicon or a hosted service.
+- **Every result from CAL shows its source.** Results include the CAL page they came from and when they were retrieved. CAL is a work in progress and asks scholars to cite the date they consulted it; see [Provenance and citation](docs/concepts/provenance-and-citation.md).
 - **CAL is the authority.** Results are passed on as CAL gives them. CAL-MCP does not correct them or add its own linguistic analysis, and when CAL offers several possible readings you get all of them.
 - **Light on CAL's servers.** Requests are spaced out and capped. See [Configuration](docs/configuration.md).
-- **Clear failures.** If CAL is unreachable or its pages change, a tool reports an error instead of a partial or wrong answer. See [Limitations](docs/limitations.md).
+- **Clear failures.** If CAL is unreachable or its pages change in a way CAL-MCP does not recognise, a tool reports an error rather than guessing. See [Limitations](docs/limitations.md).
 
 ## Documentation
 

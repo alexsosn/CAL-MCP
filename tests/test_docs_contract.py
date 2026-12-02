@@ -90,6 +90,7 @@ def test_readme_stays_a_new_user_landing_page() -> None:
     readme = README.read_text(encoding="utf-8")
 
     assert re.search(r"(?<![\w/])#\d+\b", readme) is None
+    assert re.search(r"/(?:issues|pull)/\d+", readme) is None
     found = [term for term in README_MAINTAINER_TERMS if term in readme.lower()]
     assert found == []
 
