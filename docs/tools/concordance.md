@@ -36,7 +36,12 @@ The result preserves CAL's ordered rows with:
 
 Some CAL keys use capital letters that are not documented CAL code letters (for example the Palmyrene proper noun `bwlbrK PN`). Concordance rows return them verbatim. CAL's KWIC-by-text form drops such letters and finds nothing, so the `cal_kwic_*` tools reject these keys as `invalid_input` without a CAL request. Open the row's `kwic_url`, which is CAL's own working link, instead. Only the observed capitals `C`, `K` and `M` are accepted inside keys CAL returns (for example `prC PN` in Peshitta Matthew, text `62040`); any other undocumented capital in a returned key fails closed as `parser_drift`. Other tools that take a `lemma_key` (for example `cal_bibliography_lemma` and `cal_targum_concordance`) also reject such keys as `invalid_input`.
 
-CAL lemma keys write ṭ as `+` (for example `)s+l N`, "stole"), while CAL's documented input code writes it as `T`. `cal_kwic_dialect` and `cal_kwic_texts` accept the `+` key as returned by CAL and keep it in results and provenance. `cal_kwic_texts` submits it to CAL's text form as `)sTl`, because that form drops `+` and would otherwise search a different key. `cal_kwic_dialect` submits the key unchanged. Both accept CAL's heading `Looking for )sTl N`. A heading that drops the `+` or names another key still fails as `parser_drift`. `cal_kwic_dialects` has not been checked with a `+` key: if CAL's dialect-discovery page echoes such a key as `T`, that call fails as `parser_drift` rather than returning another lemma's counts.
+CAL writes ṭ as `+` or `T` on different surfaces. For example, the
+Peshitta James concordance returns `)sTl N` for "stole, garment", and CAL
+also uses the key `)s+l N`. `cal_kwic_dialect` and `cal_kwic_dialects`
+submit either spelling as provided. `cal_kwic_texts` submits `+` as
+`T` because CAL's text form drops `+`. The tool results and provenance
+keep the supplied key.
 
 `script` accepts:
 
@@ -118,11 +123,17 @@ CAL currently reports one-dialect KWIC **per lemma form**, and a result may incl
 - each hit's `form_lemma_key`: the CAL form whose summary covers that hit;
 - `total`: the sum over forms, which is CAL's grand total when CAL renders one;
 - `empty_scope_ids`: `[dialect_id]` when every form reports no examples;
-- `requested_form_listed`: `true` when CAL lists the requested form among its forms, `false` when CAL lists only other forms, and `null` when CAL reports no per-form summaries (always `null` for text-scoped KWIC).
+- `requested_form_listed`: `true` when a CAL form summary carries the exact submitted key, `false` when summaries carry only other keys, and `null` when CAL reports no per-form summaries (always `null` for text-scoped KWIC).
 
 On CAL's earlier table layout, a dialect page that renders only `total examples: N` and no per-form summaries returns `forms: []` and `form_lemma_key: null` on its hits, because CAL reported no forms.
 
-In some dialects CAL lists **only other forms** and no summary at all for the requested spelling. For example, `n)qh N` in dialect 71 (Babylonian Talmud) lists `n)qt) N` with 1 example and `nqh N` with 0. The result then has `requested_form_listed: false`, and none of its hits is for the requested spelling. CAL-MCP does not invent a zero count for the requested form.
+In dialect 71 (Babylonian Talmud), requesting `n)qh N` returns summaries for
+`n)qt) N` with 1 example and `nqh N` with 0. The result has
+`requested_form_listed: false`. In dialect 6, CAL reports 45 hits with
+`)sTl N` as the sole form when submitted with `T`. With `)s+l N`, CAL
+reports 47 hits across the forms it lists, including 45 under `)s+l N`
+(observed 2026-12-02). Both responses use the same `T` heading. The flag
+comes from the form summaries.
 
 CAL-MCP does not decide which forms are related. It only reports CAL's grouping. Each summary must name the requested dialect and a canonical CAL key, forms may not repeat, the requested form appears at most once, each form's count must equal its **rendered hits plus exact CAL-reported unrenderable-hit notices** preceding its summary, no hit or notice may follow the last summary, and an optional grand total must equal the sum. Any disagreement raises `ConcordanceParseError`.
 

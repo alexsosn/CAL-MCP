@@ -90,6 +90,7 @@ Capture/recheck dates: **2026-09-04–2026-09-11** for the original set; later r
 | `bibliography_empty.html` | bounded nonexistent queries against CAL bibliography result endpoints | earlier layout: explicit shared bibliography no-data marker |
 | `bibliography_lemma_br_n_current.html` | `https://cal.huc.edu/getbiblemma.php?myauthor=br+N` (2026-09-24) | current layout: legacy `<TITLE>` plus three `<p>` records inside one result card; link lists shortened |
 | `bibliography_lemma_ayin_escaped_current.html` | `https://cal.huc.edu/getbiblemma.php?myauthor=(bd V` (2026-10-10; #257) | heading echo `\(bd V` with both verbatim records |
+| `bibliography_lemma_qtl_tet_current.html` | `https://cal.huc.edu/getbiblemma.php?myauthor=q%2Bl+V` (2026-12-02; #366) | `qTl V` heading, one citation with one CAL subject link |
 | `bibliography_lemma_shin_escaped_empty_current.html` | `https://cal.huc.edu/getbiblemma.php?myauthor=$lm N` (2026-10-10; #257) | heading and no-data marker echoing `\$lm N` |
 | `bibliography_author_sokoloff_current.html` | `https://cal.huc.edu/getbibauthor.php?myauthor=Sokoloff%2C+Michael` (2026-09-24) | current layout: two `<p>` records in CAL order, the first ending in CAL's empty placeholder link |
 | `bibliography_empty_current.html` | `https://cal.huc.edu/getbiblemma.php?myauthor=qqqqzz+N` (2026-09-24) | current no-data marker alone inside the result card |
@@ -135,6 +136,8 @@ Capture/recheck dates: **2026-09-04–2026-09-11** for the original set; later r
 | `targum_reflex_onqelos_1751.html` | `POST https://cal.huc.edu/getOmtlemma.php` (`R1=1751`) | selected MT Hebrew lemma plus Onqelos CAL lemma correspondence, frequency, and example URL |
 | `targum_reflex_neofiti_1751.html` | `POST https://cal.huc.edu/getNmtlemma.php` (`R1=1751`) | selected MT Hebrew lemma plus multiple ordered Neofiti CAL lemma correspondences |
 | `targum_concordance_klb_current.html` | `POST https://cal.huc.edu/showtargumKWIC.php` (`lemma=klb`, `pos=N`; 2026-09-24) | current layout: title-only identifying heading, `<h3>` statement, `<td>` section row, `<div>`-wrapped cells, CAL's truncated `texts=… 5102` selector, and an in-table total adjusted to the four retained rows |
+| `targum_concordance_qtl_tet_current.html` | `POST https://cal.huc.edu/showtargumKWIC.php` (`lemma=q+l`, `pos=V`; 2026-12-02; #366) | `qTl V` title and statement, `qTl` links for Onqelos and TgJob, total reduced to 218 |
+| `targum_concordance_examples_qtl_81004_tet_current.html` | `https://cal.huc.edu/show1dialectKWIC.php?lemma=q%2Bl&pos=V&texts=81004&charset=H` (2026-12-02; #366) | `qTl V` heading, first Hebrew-script hit, `q+l V` positive summary and grand total reduced to 1, three zero summaries |
 | `targum_reflex_onqelos_1751_current.html` | `POST https://cal.huc.edu/getOmtlemma.php` (`R1=1751`; 2026-09-24) | current `<h3>` source/result heading and `<td>` header row |
 | `targum_reflex_examples_onqelos_743_hpk_v04_current.html` | `GET https://cal.huc.edu/getOMT.php?MT=743&cal=hpk V04` (2026-12-02; #362) | verbatim body start, both headings, and the first two of 13 MT/Onqelos example pairs (Gen 3:24, Exod 7:15); the lexicon link is labelled `hpk V04` but links `lemma=hpk V` |
 | `targum_reflex_invalid_id.html` | bounded invalid Onqelos selector probe (`R1=999999`) | current broad invalid-ID fallback with missing selected Hebrew lemma, which must fail closed |

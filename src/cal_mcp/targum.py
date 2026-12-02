@@ -14,7 +14,7 @@ from cal_mcp.biblical import (
     cal_biblical_heading_matches,
 )
 from cal_mcp.client import CalHttpClient, CalRequest, CalResponse
-from cal_mcp.concordance import _validate_lemma_key
+from cal_mcp.concordance import _cal_code_tet_spelling, _validate_lemma_key
 from cal_mcp.errors import CalInputError, CalParseError
 
 
@@ -626,16 +626,18 @@ def parse_targum_concordance_page(
     parser.close()
     _require_complete_table_parser(parser)
 
-    expected_heading = f"{_CONCORDANCE_HEADING_PREFIX}{lemma_key}"
+    expected_keys = {lemma_key, _cal_code_tet_spelling(lemma_key)}
     # The same identifying text may appear more than once (e.g. repeated <title>, or a
     # <title> plus a body heading); every occurrence must name the submitted lemma.
     headings = {
-        heading for heading in parser.headings if heading.startswith(_CONCORDANCE_HEADING_PREFIX)
+        heading.removeprefix(_CONCORDANCE_HEADING_PREFIX)
+        for heading in parser.headings
+        if heading.startswith(_CONCORDANCE_HEADING_PREFIX)
     }
-    if headings != {expected_heading}:
+    if len(headings) != 1 or not headings <= expected_keys:
         raise TargumParseError("CAL Targum concordance heading does not match the submitted lemma")
     statement_keys = _CONCORDANCE_STATEMENT_RE.findall(_clean_text(" ".join(parser.all_parts)))
-    if any(key != lemma_key for key in statement_keys):
+    if any(key not in expected_keys for key in statement_keys):
         raise TargumParseError("CAL Targum concordance statement names another lemma")
     if parser.table_count != 1:
         raise TargumParseError("CAL Targum concordance lacks one recognizable result table")
@@ -670,7 +672,7 @@ def parse_targum_concordance_page(
         count_text = _cell_text(cells[1])
         if not label or not count_text.isdecimal() or len(cells[0].hrefs) != 1 or cells[1].hrefs:
             raise TargumParseError("CAL Targum concordance row lacks required semantics")
-        example_url = _validated_concordance_url(response.url, cells[0].hrefs[0], lemma_key)
+        example_url = _validated_concordance_url(response.url, cells[0].hrefs[0], expected_keys)
         rows.append(
             TargumConcordanceRow(
                 section=current_section,
@@ -1017,7 +1019,7 @@ def _is_table_header(cells: tuple[_TableCell, ...], first: str, second: str) -> 
     )
 
 
-def _validated_concordance_url(source_url: str, href: str, lemma_key: str) -> str:
+def _validated_concordance_url(source_url: str, href: str, expected_keys: set[str]) -> str:
     resolved = _validated_same_origin_url(
         source_url,
         href,
@@ -1033,7 +1035,7 @@ def _validated_concordance_url(source_url: str, href: str, lemma_key: str) -> st
     texts = _single_query_value(query, "texts", "Targum concordance example")
     charset = _single_query_value(query, "charset", "Targum concordance example")
     _validate_concordance_text_selector(texts)
-    if charset != "H" or f"{lemma} {pos}" != lemma_key:
+    if charset != "H" or f"{lemma} {pos}" not in expected_keys:
         raise TargumParseError("CAL Targum concordance example link contradicts its result row")
     return resolved
 

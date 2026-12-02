@@ -1555,3 +1555,61 @@ check is unchanged. CAL-MCP does not interpret the number and keeps CAL's full r
 the result. The rule is not limited to `V`, but only `V` suffixes (`V01`, `V02`, `V04`) were
 observed on Onqelos example pages; Neofiti pages were not rechecked. Request volume does not
 change. Reduced fixture: `targum_reflex_examples_onqelos_743_hpk_v04_current.html`.
+
+## R-093 — CAL echoes `q+l V` as `qTl V` on three specialist surfaces (2026-12-02, #366)
+
+Three sequential requests confirmed that each endpoint accepts the submitted `+` key:
+
+- `POST https://cal.huc.edu/showtargumKWIC.php` with `lemma=q+l`, `pos=V` returned 21 rows
+  and a total of 1,798. The identifying title and count statement say `qTl V`. Links
+  use `lemma=qTl` with the original POS, text selectors, and `charset=H`. CAL counted
+  210 for Onqelos and 8 for TgJob.
+- [TgJob examples](https://cal.huc.edu/show1dialectKWIC.php?lemma=q%2Bl&pos=V&texts=81004&charset=H)
+  used `qTl V` in the heading, `q+l V` in the positive summary, and listed eight
+  Hebrew-script hits, beginning at `8100401151`. The same response includes zero
+  counts for `k+l V`, `q+lw N`, and `qtl V`, followed by a grand total of 8. The
+  former exact-total check also rejected those zero summaries after the heading
+  was corrected in the capture.
+- [Bibliography for `q+l V`](https://cal.huc.edu/getbiblemma.php?myauthor=q%2Bl+V)
+  used `qTl V` in the heading and returned one record, by J. Tropper in JNSL.
+
+The three adapters accept the submitted key and the spelling obtained by replacing
+every `+` with `T` in those echoes. Bibliography still accepts the escapes in R-075.
+Targum examples validate the exact source group, the sole positive form's key and
+hit boundaries, and the optional grand total. The adapters preserve CAL's links,
+records, source coordinates, and the submitted key in the result and provenance.
+Each tool still makes one logical CAL request. Reduced fixtures are listed in the
+[fixture index](tests/fixtures/cal/README.md).
+
+The candidate wheel launched over MCP stdio and listed all 37 tools. CAL returned
+HTTP 429 to the first live tool request, so live verification stopped after one
+transport attempt. Replaying the three full CAL responses through the installed
+MCP server verified the 1,798 concordance count, eight TgJob hits, the bibliography
+record, the submitted key, and source URLs and timestamps.
+
+## R-094 — Dialect KWIC can group the `T` and `+` keys differently (2026-12-02, #367)
+
+Five sequential checks established that `T` occurs in ordinary CAL concordance
+links and that both key spellings are valid dialect selectors:
+
+- [Peshitta James concordance](https://cal.huc.edu/newconcord.php?text=60040&cset=S)
+  exposes the ordinary row `lemma=%29sTl+N` for "stole, garment". The page parses
+  as 1,422 rows and returns `)sTl N` as this row's key with frequency 1.
+  The [TgJob concordance](https://cal.huc.edu/newconcord.php?text=81004&cset=S)
+  also exposes an ordinary link `lemma=qTl+V` for "to kill", with frequency 9.
+  That full page hits the text-concordance parser's existing invalid-key guard.
+- CAL dialect discovery for [`)sTl N`](https://cal.huc.edu/dKWIC.php?lemma=%29sTl+N)
+  and [`)s+l N`](https://cal.huc.edu/dKWIC.php?lemma=%29s%2Bl+N) each returned
+  21 dialect options and preserved the submitted spelling in the hidden lemma selector.
+- [Syriac dialect KWIC for `)sTl N`](https://cal.huc.edu/show1dialectKWIC.php?lemma=%29sTl&pos=N&texts=6)
+  used `)sTl N` for both the heading and the sole form summary, with 45 hits.
+  For the [`)s+l N` request](https://cal.huc.edu/show1dialectKWIC.php?lemma=%29s%2Bl&pos=N&texts=6),
+  R-091 recorded the same heading and 47 hits across four forms, including 45 for
+  `)s+l N` and 2 for `)c+l) N`. The fixture showing the latter page represents
+  CAL's response to the `+` request.
+
+Keep both spellings as CAL supplies them. The identical heading establishes an
+echo spelling and the different form groups establish that substituting across
+query keys can change the evidence returned. `requested_form_listed` checks the
+exact key in CAL's form summaries, so it is true for each of the two live
+responses. See [D-014](wiki/decisions.md#d-014--dialect-kwic-reports-cals-per-form-grouping-instead-of-attributing-hits-to-the-requested-key).
