@@ -1514,3 +1514,26 @@ semicolons inside text. Legacy whitespace-surrounded in-text punctuation remains
 ambiguous; keep strict count validation instead of guessing. Public models,
 provenance and request policy do not change. See the test-first
 [issue plan](docs/plans/issue-336-legacy-citation-semicolons.md).
+
+## R-091 — KWIC needs CAL's `T` spelling for ṭ lemma keys (2026-12-02, #360)
+
+CAL lemma keys write ṭ as `+` (`)s+l N`, headwords `ˀsṭl`, `ˀsṭlˀ`); CAL's documented input
+code writes the same letter as `T`. Three bounded requests on 2026-12-02 showed the two KWIC
+forms treat `+` differently:
+
+- `GET show1dialectKWIC.php?lemma=%29s%2Bl&pos=N&texts=6` searched the key correctly
+  (45 examples for `)s+l N`, 2 for `)c+l) N`, two empty forms, grand total 47). Its heading
+  echoes the key as `Looking for )sTl N in 6`, but the form summaries keep `+`.
+- `POST showdialectKWIC.php` with `lemma=)s+l`, `pos=N`, `texts=60040`, `charset=S` dropped
+  the `+`: `Looking for )sl N in dialect 60040`, 0 examples. This matches R-045, where the
+  same form drops undocumented capitals.
+- The same POST with `lemma=)sTl` found the lemma: `Looking for )sTl N in dialect 60040`, one
+  hit at target `6004011436`.
+
+**Implication:** `cal_kwic_dialect` keeps submitting the key unchanged and accepts a heading
+that spells the requested key's `+` as `T`. `cal_kwic_texts` submits the lemma with `+`
+written as `T` and accepts the same heading. Results, provenance and `lemma_key` keep the
+canonical `+` key. Only this one substitution is accepted: a heading with `+` dropped, or
+naming any other key, still fails closed. Request volume does not change. Other lemma-key
+forms (Targum concordance and examples, bibliography lemma) were not rechecked. Reduced
+fixtures: `kwic_dialect_astl_tet_heading_current.html`, `kwic_texts_astl_60040_tet_current.html`.
