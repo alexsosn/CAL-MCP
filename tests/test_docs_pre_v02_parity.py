@@ -3,6 +3,7 @@
 All checks are deterministic and must not contact CAL.
 """
 
+import re
 from pathlib import Path
 
 from cal_mcp.release_surface import CURRENT_PUBLIC_TOOLS, V01_PUBLIC_TOOLS
@@ -14,16 +15,20 @@ def _doc(path: str) -> str:
     return (ROOT / path).read_text(encoding="utf-8")
 
 
-def test_readme_published_tool_table_matches_frozen_manifest() -> None:
+def test_readme_tool_table_matches_current_surface() -> None:
     readme = _doc("README.md")
     assert len(V01_PUBLIC_TOOLS) == 36
     assert len(CURRENT_PUBLIC_TOOLS) == 37
     assert {"cal_bibliography_recent"} == CURRENT_PUBLIC_TOOLS - V01_PUBLIC_TOOLS
 
     # Scope this to the table, not to other documentation or references.
-    table = readme.split("## v0.1 public surface", 1)[1].split("## System boundary", 1)[0]
-    missing = sorted(name for name in V01_PUBLIC_TOOLS if f"`{name}`" not in table)
-    assert missing == []
+    table = readme.split("## What you can do", 1)[1].split("## Versions", 1)[0]
+    assert set(re.findall(r"`(cal_[a-z0-9_]+)`", table)) == CURRENT_PUBLIC_TOOLS
+    # The tool new in 0.2.0 must say so, and the README must not pin an unpublished version.
+    recent_rows = [line for line in table.splitlines() if "`cal_bibliography_recent`" in line]
+    assert len(recent_rows) == 1
+    assert "0.2.0" in recent_rows[0]
+    assert "cal-mcp==0.2.0" not in readme
     assert "release candidate" in readme.lower()
     assert "0.2.0" in readme
     assert "0.2.0.dev0" not in readme

@@ -103,6 +103,12 @@ For every item the matrix records one state:
 - **deferred** — intentionally omitted with a reviewed decision, rationale, and user-facing limitation;
 - **gap** — must become a blocking focused issue before v0.1 freeze.
 
+### Resulting v0.1.0 tool surface
+
+The executable tool schemas are the technical source of truth. The immutable v0.1.0 contract (`V01_PUBLIC_TOOLS`) contains 36 public tools: the issue-#12 audit's 26 CAL-backed tools, the release-blocking deterministic conversion tool added by issue #52, the specialized CAL indexed gloss-field search added by issue #107, the explicit CAL text-information metadata follow-up added by issue #106, the explicit Syriac GROUP follow-up added by issue #105, the typed KWIC full-context follow-up added by issue #113, the explicit text-line comments/translations follow-up added by issue #108, the explicit linked-lexicon-citation context follow-up added by issue #127, the bounded lexicon prefix browser added by issue #112, the explicit MT/Targum reflex-example follow-up added by issue #247, and the source-group Targum concordance example follow-up added by issue #246.
+
+v0.2.0 adds `cal_bibliography_recent` (issue #39) for 37 tools (`CURRENT_PUBLIC_TOOLS`). It is not part of the v0.1.0 distribution. The user-facing grouping of all tools is in the [README](../README.md#what-you-can-do) and the [capability matrix](../docs/index.md#public-capability-matrix).
+
 ## Release gates
 
 ### Gate A — Core usable MCP

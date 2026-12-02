@@ -39,11 +39,12 @@ flowchart TB
 
 **`README.md`**
 
-- 5-minute orientation;
-- status, goals, non-goals;
-- minimal architecture diagrams;
+- written for a **new user**: a 5-minute orientation in plain language — what CAL-MCP does, what researchers can do with it, how to install and connect it;
+- version status, and a plain-language summary of how CAL-MCP treats CAL (goals and non-goals; `PRODUCT_GOALS.md` holds the full statement);
+- one simple context diagram (detailed diagrams live in `wiki/architecture.md`);
 - prominent link into `docs/index.md` for user documentation;
 - CAL/Agora relationship and disclaimer;
+- no maintainer or implementation detail: issue history, request-policy internals, release gates, smoke counts and development commands belong in `docs/`, `wiki/` or `CHANGELOG.md`, with at most a link from the README;
 - must stay short enough to remain a landing page rather than becoming a second documentation site.
 
 **`research.md`**

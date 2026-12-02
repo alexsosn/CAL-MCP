@@ -63,7 +63,6 @@ def test_readme_release_surface_tracks_public_tools() -> None:
     readme = README.read_text(encoding="utf-8")
 
     assert f"{PUBLIC_TOOL_COUNT} public tools" in readme
-    assert f"{PUBLIC_TOOL_COUNT}-tool surface" in readme
     assert "`cal_convert_to_code`" in readme
     assert "`cal_lexicon_browse`" in readme
     assert "`cal_lexicon_citation_context`" in readme
@@ -72,6 +71,28 @@ def test_readme_release_surface_tracks_public_tools() -> None:
     assert "`cal_text_line_comments`" in readme
     assert "`cal_kwic_full_context`" in readme
     assert "`cal_syriac_group`" in readme
+
+
+README_MAINTAINER_TERMS = (
+    "smoke",
+    "ruff",
+    "mypy",
+    "pytest",
+    "single-flight",
+    "parser drift",
+    "transport attempt",
+    "release_surface",
+)
+
+
+def test_readme_stays_a_new_user_landing_page() -> None:
+    """Issue history, test gates and request-policy internals belong in docs/ or wiki/."""
+    readme = README.read_text(encoding="utf-8")
+
+    assert re.search(r"(?<![\w/])#\d+\b", readme) is None
+    assert re.search(r"/(?:issues|pull)/\d+", readme) is None
+    found = [term for term in README_MAINTAINER_TERMS if term in readme.lower()]
+    assert found == []
 
 
 def test_docs_index_links_every_tool_page_and_records_deferred_capability() -> None:
