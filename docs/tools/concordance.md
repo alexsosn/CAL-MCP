@@ -41,7 +41,10 @@ Peshitta James concordance returns `)sTl N` for "stole, garment", and CAL
 also uses the key `)s+l N`. `cal_kwic_dialect` and `cal_kwic_dialects`
 submit either spelling as provided. `cal_kwic_texts` submits `+` as
 `T` because CAL's text form drops `+`. The tool results and provenance
-keep the supplied key.
+keep the supplied key. `cal_kwic_dialect` and `cal_kwic_texts` accept CAL's
+heading with every `+` of the key written as `T`; a heading that drops the
+`+` signs, converts only some of them, or names another key still fails as
+`parser_drift`.
 
 `script` accepts:
 

@@ -162,3 +162,46 @@ async def test_targum_examples_keep_single_form_requirement_for_a_key_without_pl
     async with _client(EXAMPLES, "mlk N", ("qTl V", "mlk N"), ("q+l V", "mlk N")) as client:
         with pytest.raises(TargumConcordanceExamplesParseError, match="total"):
             await TargumConcordanceExamplesService(client).examples("mlk N", ["81004"])
+
+
+# Guards the #368 review found untested (each survived a mutation removing it).
+
+
+@pytest.mark.anyio
+async def test_targum_concordance_rejects_title_and_heading_in_different_spellings() -> None:
+    # A deliberately conservative choice, not an observed CAL rule: each spelling alone is
+    # accepted, but the <title> and a body heading must name the key the same way. (The
+    # attestation statement may differ; R-093 records CAL mixing spellings across a page.)
+    heading = "<body>\n<h1>CAL: Targum KWIC counts for q+l V</h1>"
+    async with _client(CONCORDANCE, "q+l V", ("<body>", heading)) as client:
+        with pytest.raises(TargumParseError, match="heading does not match"):
+            await TargumService(client).concordance("q+l V")
+
+
+@pytest.mark.anyio
+async def test_targum_examples_reject_a_second_positive_form_with_only_unrendered_hits() -> None:
+    # Totals agree (1 + 1 = 2), but the second form's hit is only CAL's "line not found"
+    # notice, so it would otherwise be dropped without trace.
+    second_form = (
+        "<div>error: line not found for 8100402011</div><br>"
+        "<div><b>1</b> examples found for <b>k+l V"
+    )
+    async with _client(
+        EXAMPLES,
+        "q+l V",
+        ("<div>No examples found for <b>k+l V", second_form),
+        ("Grand total: <b>1", "Grand total: <b>2"),
+    ) as client:
+        with pytest.raises(TargumConcordanceExamplesParseError, match="total"):
+            await TargumConcordanceExamplesService(client).examples("q+l V", ["81004"])
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("echo", ["\\$Tr N", "$Tr N", "\\$+r N", "$+r N"])
+async def test_bibliography_lemma_accepts_escaped_and_t_spelled_echoes_together(echo: str) -> None:
+    # CAL backslash-escapes "$" (R-075) and may also write "+" as "T" (R-093).
+    async with _client(BIBLIOGRAPHY, "$+r N", ("qTl V", echo)) as client:
+        result = await BibliographyService(client).lemma("$+r N")
+
+    assert result.query == "$+r N"
+    assert result.heading == f"CAL Bibliography for {echo}"
