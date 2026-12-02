@@ -194,6 +194,13 @@ includes the actual CAL source URL and retrieval timestamp in provenance.
 Invalid selectors are rejected before any CAL request. The upstream
 lexicon link is validated but never followed automatically.
 
+Many reflex keys end in a two-digit number, such as `hpk V04` or
+`qTl V01`. Pass them exactly as Step 2 returned them; the response keeps
+the full key. CAL labels the lexicon link with the full key but links the
+entry without the number (`oneentry.php?lemma=hpk V`). CAL-MCP accepts
+that one difference; a link naming another lemma, part of speech or
+number still fails as `parser_drift`.
+
 ## CAL labels and Unicode fidelity
 
 CAL-MCP preserves CAL's source/version labels and returned order. It does not harmonize names such as `Onqelos:`, `Pseudo Jonathan:`, `Neofiti:`, or fragment labels into a local ontology, and it does not infer equivalence between versions.

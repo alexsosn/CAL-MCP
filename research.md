@@ -1537,3 +1537,20 @@ canonical `+` key. Only this one substitution is accepted: a heading with `+` dr
 naming any other key, still fails closed. Request volume does not change. Other lemma-key
 forms (Targum concordance and examples, bibliography lemma) were not rechecked. Reduced
 fixtures: `kwic_dialect_astl_tet_heading_current.html`, `kwic_texts_astl_60040_tet_current.html`.
+
+## R-092 — Reflex example entry links drop a numbered key's two digits (2026-12-02, #362)
+
+`cal_targum_hebrew_reflexes` returns CAL reflex keys whose suffix often ends in a two-digit
+number (`qTl V01`, `qTl V02` for MT הרג, id 747; `hpk V04`, `hpk V01`, `$ny V01` for MT הפך,
+id 743; Onqelos). Two bounded `GET getOMT.php` requests on 2026-12-02 (`MT=747&cal=qTl V01`,
+`MT=743&cal=hpk V04`) rendered `is rendered by Aramaic <a href="/oneentry.php?lemma=qTl V&cits=all">qTl V01</a>`
+and `… lemma=hpk V … >hpk V04</a>`. The heading, link label and source selectors carry the
+full key, but the lexicon-entry link names the entry without the number. The same happens
+for a ṭ key (`qTl`) and a plain one (`hpk`), so it is not tied to the ṭ spelling tracked in #360.
+
+**Implication:** when the requested reflex key's suffix is letters followed by exactly two
+digits, accept an entry link naming the same lemma and letters without those digits, in
+addition to the full key. The label must still equal the full key, and every other link
+check is unchanged. CAL-MCP does not interpret the number and keeps CAL's full reflex key in
+the result. Request volume does not change. Reduced fixture:
+`targum_reflex_examples_onqelos_743_hpk_v04_current.html`.

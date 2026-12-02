@@ -7,6 +7,7 @@ IDs, deduplicate examples, or walk the returned lexical link.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from html.parser import HTMLParser
 from urllib.parse import parse_qs, urlsplit
@@ -24,6 +25,8 @@ from cal_mcp.targum import (
 
 _EXAMPLE_PATHS = {"onqelos": "getOMT.php", "neofiti": "getNMT.php"}
 _SOURCE_HEADINGS = {"onqelos": "Onqelos", "neofiti": "Neofiti"}
+# A reflex key whose suffix ends in a two-digit number ("hpk V04", "qTl V01").
+_NUMBERED_REFLEX_KEY_RE = re.compile(r"(?P<lemma>\S+) (?P<pos>[A-Za-z]+)\d{2}")
 
 
 class TargumReflexExamplesParseError(CalParseError):
@@ -212,10 +215,23 @@ def _check_lexicon_link(href: str | None, label: str, lemma_key: str) -> None:
         or target.fragment
         or set(query) != {"cits", "lemma"}
         or query["cits"] != ["all"]
-        or query["lemma"] != [lemma_key]
+        or query["lemma"] not in ([key] for key in _entry_link_lemmas(lemma_key))
         or label != lemma_key
     ):
         raise TargumReflexExamplesParseError("CAL reflex example lemma link contradicts request")
+
+
+def _entry_link_lemmas(lemma_key: str) -> set[str]:
+    """Entry-link lemmas CAL renders for one reflex key.
+
+    CAL labels the link with the full key but links a numbered reflex key without its
+    two-digit number: ``hpk V04`` links ``oneentry.php?lemma=hpk V`` (R-092).
+    """
+    accepted = {lemma_key}
+    numbered = _NUMBERED_REFLEX_KEY_RE.fullmatch(lemma_key)
+    if numbered is not None:
+        accepted.add(f"{numbered['lemma']} {numbered['pos']}")
+    return accepted
 
 
 def parse_targum_reflex_examples_page(
