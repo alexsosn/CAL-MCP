@@ -199,7 +199,9 @@ Many reflex keys end in a two-digit number, such as `hpk V04` or
 the full key. CAL labels the lexicon link with the full key but links the
 entry without the number (`oneentry.php?lemma=hpk V`). CAL-MCP accepts
 that one difference; a link naming another lemma, part of speech or
-number still fails as `parser_drift`.
+number still fails as `parser_drift`. This was observed on Onqelos
+example pages for verb keys (`V01`, `V02`, `V04`); Neofiti pages were
+not rechecked.
 
 ## CAL labels and Unicode fidelity
 
