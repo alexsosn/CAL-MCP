@@ -1552,5 +1552,6 @@ for a ṭ key (`qTl`) and a plain one (`hpk`), so it is not tied to the ṭ spel
 digits, accept an entry link naming the same lemma and letters without those digits, in
 addition to the full key. The label must still equal the full key, and every other link
 check is unchanged. CAL-MCP does not interpret the number and keeps CAL's full reflex key in
-the result. Request volume does not change. Reduced fixture:
-`targum_reflex_examples_onqelos_743_hpk_v04_current.html`.
+the result. The rule is not limited to `V`, but only `V` suffixes (`V01`, `V02`, `V04`) were
+observed on Onqelos example pages; Neofiti pages were not rechecked. Request volume does not
+change. Reduced fixture: `targum_reflex_examples_onqelos_743_hpk_v04_current.html`.

@@ -52,10 +52,13 @@ def test_v04_reflex_with_cal_entry_link_without_the_number_parses() -> None:
     assert page.lemma_key == "hpk V04"
     assert page.source_label == "Onqelos"
     assert page.mt_hebrew_lemma == "הפךְ"
-    assert len(page.examples) == 1
+    # CAL's order is kept: Gen 3:24, then Exod 7:15.
+    assert len(page.examples) == 2
     assert page.examples[0].mt_text.startswith("וַיְגָרֶשׁ אֶת־הָאָדָם")
     assert page.examples[0].mt_text.endswith("Gen 3:24")
     assert "דְמִתהַפכָא" in page.examples[0].targum_text
+    assert all(line.endswith("Gen 3:24") for line in page.examples[0].mt_text.splitlines())
+    assert all(line.endswith("Exod 7:15") for line in page.examples[1].mt_text.splitlines())
 
 
 def test_v01_reflex_with_the_observed_qtl_link_shape_parses() -> None:
@@ -75,6 +78,15 @@ def test_an_entry_link_naming_the_full_key_is_still_accepted() -> None:
     assert page.lemma_key == "hpk V04"
 
 
+def test_a_homograph_number_is_kept_when_the_suffix_number_is_dropped() -> None:
+    page = _parse(
+        _body('href="/oneentry.php?lemma=tyq%232+N&cits=all" target="lex">tyq#2 N01</a>'),
+        lemma_key="tyq#2 N01",
+    )
+
+    assert page.lemma_key == "tyq#2 N01"
+
+
 @pytest.mark.parametrize(
     ("lemma_key", "link"),
     [
@@ -87,9 +99,13 @@ def test_an_entry_link_naming_the_full_key_is_still_accepted() -> None:
         ("hpk V04", 'href="/oneentry.php?lemma=hpk&cits=all" target="lex">hpk V04</a>'),
         # The label must still be the full reflex key (the heading check rejects it first).
         ("hpk V04", 'href="/oneentry.php?lemma=hpk V&cits=all" target="lex">hpk V</a>'),
-        # Only a two-digit number may be dropped.
+        # Only a whole, exactly two-digit number may be dropped.
         ("hpk V4", 'href="/oneentry.php?lemma=hpk V&cits=all" target="lex">hpk V4</a>'),
-        ("hpk V", 'href="/oneentry.php?lemma=hp V&cits=all" target="lex">hpk V</a>'),
+        ("hpk V104", 'href="/oneentry.php?lemma=hpk V&cits=all" target="lex">hpk V104</a>'),
+        ("hpk V104", 'href="/oneentry.php?lemma=hpk V1&cits=all" target="lex">hpk V104</a>'),
+        # A homograph number is part of the lemma and is never dropped.
+        ("tyq#2 N01", 'href="/oneentry.php?lemma=tyq+N&cits=all" target="lex">tyq#2 N01</a>'),
+        ("tyq#2 N01", 'href="/oneentry.php?lemma=tyq%233+N&cits=all" target="lex">tyq#2 N01</a>'),
     ],
 )
 def test_entry_link_naming_anything_else_still_fails_closed(lemma_key: str, link: str) -> None:
