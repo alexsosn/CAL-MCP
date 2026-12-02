@@ -45,15 +45,26 @@ def test_observed_capital_n_keys_are_kept_verbatim_in_cal_order() -> None:
         (1, ")hl#2 N", "ˀhl, ˀhlˀ n.m.", "aloe (?)"),
         (1, ")hrN PN", ")hrN PN", "proper noun"),
         (14, ")w c", "ˀw conj.", "or"),
+        # No capital and no lower-case letter: a lower-case-letter rule would wrongly reject it.
+        (1, "($ N", "ˁš, ˁšˀ n.m.", "moth"),
         (3, "qrN@hpwK PN", "qrN@hpwK PN", "proper noun"),
         (1, "qrs A", "qrs adj.", "dry"),
     ]
     assert page.lemmas[1].kwic_url == (
         "https://cal.huc.edu/showKWIC.php?lemma=%29hrN+PN&charset=S&texts=81004"
     )
-    assert page.lemmas[3].kwic_url == (
+    assert page.lemmas[4].kwic_url == (
         "https://cal.huc.edu/showKWIC.php?lemma=qrN%40hpwK+PN&charset=S&texts=81004"
     )
+
+
+@pytest.mark.parametrize(("key", "expected"), [("%24M+PN", "$M PN"), ("%29N+GN", ")N GN")])
+def test_a_capital_beside_only_a_punctuation_consonant_is_accepted(key: str, expected: str) -> None:
+    # Shaped like Shem ("$M") or On (")N"): their only other letter is a CAL consonant
+    # written as punctuation, which the consonant rule must keep accepting.
+    body = FIXTURE.read_bytes().replace(b"lemma=%29hrN+PN", f"lemma={key}".encode())
+
+    assert _parse(body).lemmas[1].lemma_key == expected
 
 
 def test_an_unobserved_capital_in_a_returned_key_still_fails_closed() -> None:
@@ -63,9 +74,9 @@ def test_an_unobserved_capital_in_a_returned_key_still_fails_closed() -> None:
         _parse(body)
 
 
-@pytest.mark.parametrize("key", ["NE+PN", "AN+PN", "N%40N+GN"])
-def test_capital_n_needs_lower_case_letters_around_it(key: str) -> None:
-    # "N" plus CAL vowel codes ("E", "A") or only connectors would otherwise validate.
+@pytest.mark.parametrize("key", ["NE+PN", "AN+PN"])
+def test_capital_n_needs_a_cal_consonant_beside_it(key: str) -> None:
+    # "N" plus only CAL vowel codes ("E", "A") would otherwise validate.
     body = FIXTURE.read_bytes().replace(b"lemma=%29hrN+PN", f"lemma={key}".encode())
 
     with pytest.raises(ConcordanceParseError, match="invalid lemma key"):
