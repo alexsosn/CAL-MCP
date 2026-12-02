@@ -2,7 +2,7 @@
 
 An independent, read-only Model Context Protocol (MCP) adapter for the [Comprehensive Aramaic Lexicon (CAL)](https://cal.huc.edu/).
 
-> **Version guide:** [v0.1.0](https://pypi.org/project/cal-mcp/0.1.0/) contains 36 public tools. **v0.2.0** contains 37, adding `cal_bibliography_recent()`. The **release candidate** validation checks all 37 tool routes before tagging. Verify current distribution availability on [PyPI](https://pypi.org/project/cal-mcp/) and [GitHub Releases](https://github.com/alexsosn/CAL-MCP/releases), then pin a version that is actually published. A merged source commit does not itself publish a package.
+> **Version guide:** [v0.1.0](https://pypi.org/project/cal-mcp/0.1.0/) contains 36 public tools. **v0.2.0** contains 37, adding `cal_bibliography_recent()`. The **release candidate** is published only after the tag-triggered release pipeline checks all 37 tools against live CAL on the exact built wheel. Verify current distribution availability on [PyPI](https://pypi.org/project/cal-mcp/) and [GitHub Releases](https://github.com/alexsosn/CAL-MCP/releases), then pin a version that is actually published. A merged source commit does not itself publish a package.
 
 **User documentation:** start at [`docs/index.md`](docs/index.md) for the dated capability matrix, getting started, tool reference, workflows, provenance/error semantics, and limitations.
 
@@ -75,7 +75,7 @@ See [`docs/configuration.md`](docs/configuration.md), [`docs/concepts/errors-and
 
 ## Standalone installation
 
-Requirements: Python 3.11+.
+Requirements: Python 3.11+. Normal CI runs the full offline test suite on Python 3.11 and 3.14.
 
 From a repository checkout:
 
@@ -108,16 +108,18 @@ pytest
 
 Development is issue-driven and test-driven. New behavior requires current-source research where relevant, a committed plan, deterministic RED before implementation, full offline GREEN, user/architecture documentation, and a logically independent adversarial review of the exact final PR head before guarded merge.
 
-See [`AGENTS.md`](AGENTS.md) and [`wiki/agentic-dev-loop.md`](wiki/agentic-dev-loop.md).
+See [`AGENTS.md`](AGENTS.md), [`PRODUCT_GOALS.md`](PRODUCT_GOALS.md), and [`wiki/agentic-dev-loop.md`](wiki/agentic-dev-loop.md).
 
 ## Maintainer documentation
 
+- [`PRODUCT_GOALS.md`](PRODUCT_GOALS.md) — researcher journeys, minimum usable release, and scope/priority rules.
+- [`docs/agentic-development-policy.md`](docs/agentic-development-policy.md) — how autonomous agents select and scope work against those goals.
 - [`research.md`](research.md) — dated cross-project upstream evidence.
 - [`plan.md`](plan.md) — staged implementation/release plan.
 - [`wiki/README.md`](wiki/README.md) — maintainer documentation index.
 - [`wiki/architecture.md`](wiki/architecture.md) — actual system/component/request architecture.
 - [`wiki/testing.md`](wiki/testing.md) — TDD, fixtures, CI, and live-smoke policy.
-- [`wiki/release-checklist.md`](wiki/release-checklist.md) — pre-v0.2 documentation, artifact and publication handoff gates.
+- [`wiki/release-checklist.md`](wiki/release-checklist.md) — v0.2.0 documentation, tagged-wheel live-smoke and publication gates.
 - [`wiki/documentation.md`](wiki/documentation.md) — user/maintainer documentation ownership and executable docs contract.
 - [`wiki/decisions.md`](wiki/decisions.md) — durable architecture decisions.
 - [`wiki/backlog.md`](wiki/backlog.md) — issue/release map.

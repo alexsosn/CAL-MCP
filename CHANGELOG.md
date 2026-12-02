@@ -1,16 +1,29 @@
 # Changelog
 
-## 0.2.0 — release candidate validation and publication notes
+## 0.2.0 — release candidate
 
-- Accept the current CAL Tel Dan line-comments record's narrowly evidenced romanized source with one nested `span.uncertain`, preserve reading order and expose `has_uncertain_reading` per record; reject other nested markup and keep canonical CAL identity checks (#343). The live installed-wheel parser check passed on current CAL with two actual starts; full all-tool development-wheel acceptance passed, while stable tagged-wheel acceptance remains pending.
-- Reconcile pre-v0.2 README and researcher documentation with the frozen 36-tool v0.1.0 manifest, the v0.2.0 recent-bibliography tool, implemented Targum example follow-ups, and merged-but-unpublished Agora registry candidate; add a maintainer release checklist and offline documentation parity regressions (#334). Documentation commits alone do not publish distributions; only the tagged release workflow can do that.
-- Extend the reviewed **future** installed-wheel release smoke from 12 to 13 fixed cases by including `cal_bibliography_recent()`, with a stricter 12-actual-CAL-transport minimum and nonempty citation validation. Preserve the frozen v0.1.0 twelve-case reference, 25-attempt cap and zero-retry policy; no full live suite in normal CI (#330).
-- Fail closed on noncanonical bibliography typed follow-up links (extra/duplicate query fields, aliases, fragments or invalid percent/UTF-8 query decoding and raw whitespace/control normalization), preserving exact CAL link values and the existing public record model (#328).
-- Add `cal_bibliography_recent()` for CAL's current ordered, duplicate-preserving recent bibliography listing, with one fixed bounded GET, no year filter/pagination/traversal, full existing record/link metadata and provenance. CAL owns its published years; it currently returns 2021–2025 in 2026.
-- Distinguish the evolving development-source 37-tool registry from the **immutable** v0.1.0 36-tool manifest. Future source builds use the current manifest; this change does not alter published `cal-mcp==0.1.0` distributions or tagged tests.
-- As a post-v0.1 operation, the new tool is unavailable in the v0.1.0 release until a newer package version passes separate release gates.
+Adds CAL's recent-bibliography listing to the frozen 36-tool v0.1.0 surface, for **37 public tools**, and fixes parsing and configuration edge cases found since v0.1.0. The Python requirement (`>=3.11`), runtime dependencies, `cal-mcp` stdio entry point and CAL request policy are unchanged. This version is published only after the tagged release pipeline below passes; check [PyPI](https://pypi.org/project/cal-mcp/) for the versions actually available.
 
-- The nonpublishing installed-wheel full-surface smoke passed **37/37 tools** in **47/47 scenarios** on one development wheel, with **49 actual CAL HTTP attempts** in three serial admission-limited batches. The eventual stable tagged wheel must pass its own full gate before publication (#340, #351).
+### Added
+
+- `cal_bibliography_recent()` returns CAL's current ordered, duplicate-preserving recent-bibliography listing with the existing record/link metadata and provenance (#39). It makes one fixed bounded GET, with no year filter, pagination or traversal. CAL chooses the years shown; in 2026 it returns 2021–2025. The tool is not in the v0.1.0 distribution.
+- The source registry of current public tools (37) is kept separate from the immutable v0.1.0 manifest (36). Published `cal-mcp==0.1.0` distributions and their tagged tests are unchanged.
+
+### Fixed
+
+- `cal_text_line_comments` accepts the current CAL Tel Dan record, whose romanized source contains one nested `span.uncertain`. Reading order is preserved and each record exposes `has_uncertain_reading`; other nested markup is still rejected and canonical CAL identity checks are unchanged (#343).
+- Legacy lexicon citations are no longer split at a semicolon inside the citation text; only a semicolon with whitespace on both sides separates legacy citations (#337).
+- Bibliography typed follow-up links that are not in CAL's canonical form (extra or duplicate query fields, aliases, fragments, invalid percent or UTF-8 query decoding, raw whitespace or control characters) now fail closed. Exact CAL link values and the public record model are unchanged (#328).
+- A programmatic `CalClientConfig` with an oversized integer setting now raises that field's validation error instead of an `OverflowError` (#321).
+
+### Release validation
+
+- The tag-triggered release pipeline now checks all 37 tools on the exact built wheel before PyPI publication: 47 MCP scenarios in three sequential processes (21 dependent, 13 independent, 13 representative). Each process keeps its own cap of 25 actual CAL transport attempts, concurrency 1 and zero retries, and stops on HTTP 429 or parser drift; cases and batches are at least 60 seconds apart, within a 90-minute job (#351). The representative suite grew from 12 to 13 cases with `cal_bibliography_recent()` (#330). Normal CI stays offline.
+- Before tagging, a development wheel of this release candidate passed **37/37 tools** in **47/47 scenarios** with **49 actual CAL HTTP attempts** in three serial admission-limited batches (#340). The tagged wheel must pass the same gate before publication.
+
+### Documentation
+
+- README and researcher documentation distinguish the published 36-tool v0.1.0 from the 37-tool v0.2.0 source, document the Targum example follow-ups, and describe the merged Agora registry entry, whose candidate v1.1 marketplace release is separate. A maintainer release checklist and offline documentation-parity tests guard these claims (#334, #351).
 
 ## 0.1.0 — 2026-10-12
 
