@@ -21,7 +21,7 @@ You don't need to know the tool names: ask in plain language and your assistant 
 | Lexicon | Look up a word, root or headword and read its CAL entry; browse entries alphabetically; open the full passage behind a citation. | `cal_lexicon_lookup`, `cal_lexicon_browse`, `cal_lexicon_citation_context` |
 | English search | Find Aramaic words by their English meaning, search specialised gloss fields, or search the English text of CAL's citations. | `cal_gloss_search`, `cal_gloss_field`, `cal_citation_text_search` |
 | Texts | Find texts by catalogue or topic, read a page, see a text's edition and source details, and read line comments and translations. | `cal_text_catalogue`, `cal_text_search`, `cal_text_page`, `cal_text_information`, `cal_text_line_comments` |
-| Word analysis | See CAL's analysis of one word in a text. | `cal_token_analysis` |
+| Word analysis | See CAL's analysis of one word in a text. CAL currently refuses this page to automated clients it has not listed, including CAL-MCP; the tool then gives you the link to open it in your browser. | `cal_token_analysis` |
 | Concordance | List a text's words by frequency, or see where a word occurs in chosen texts or dialects, in context. | `cal_text_concordance`, `cal_kwic_texts`, `cal_kwic_dialects`, `cal_kwic_dialect`, `cal_kwic_full_context` |
 | Bibliography | Find scholarship by author, text or subject, or word; see CAL's list of recent publications (from version 0.2.0). | `cal_bibliography_authors`, `cal_bibliography_author`, `cal_bibliography_keyword`, `cal_bibliography_lemma`, `cal_bibliography_recent` |
 | Dictionaries | See which CAL entries match a page of a printed dictionary. | `cal_dictionary_collation` |

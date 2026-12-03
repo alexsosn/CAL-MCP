@@ -1635,3 +1635,32 @@ kept verbatim. As before, the KWIC tools still reject such a key as
 input and point to the row's `kwic_url`, and any other undocumented capital still fails closed.
 With the change the full saved TgJob page parses (2061 rows). Request volume does not change.
 Reduced fixture: `text_concordance_81004_capital_n_current.html`.
+
+## R-096 — CAL's robots policy closes getlex.php to CAL-MCP (2026-12-02, #372)
+
+The `v0.2.0` release run [46966653885](https://github.com/alexsosn/CAL-MCP/actions/runs/46966653885)
+stopped when `cal_token_analysis` got HTTP 403 from `getlex.php?coord=7102601002203&word=0`. The
+other 27 CAL requests in that job, paced about 60 s apart, all returned 200. On 2026-12-02
+the same call from a second machine and network, a second coordinate
+(`getlex.php?coord=620430101&word=1`, which worked in R-081), and one `curl -i` with CAL-MCP's
+User-Agent all returned 403. The 403 was nginx's bare default page. A maintainer
+confirmed that `getlex.php` still opens in a web browser.
+
+One read of `https://cal.huc.edu/robots.txt` (HTTP 200, `Last-Modified: Fri, 20 Nov 2026
+01:43:16 GMT`, after the #340 acceptance run of 2026-11-15) explains it:
+
+- a "Live User-Driven AI (Human explicitly requested)" section allows `/` for named agents only:
+  `ChatGPT-User`, `Claude-User`, `PerplexityBot` and `Claude-SearchBot`;
+- `User-agent: *` disallows `/getlex.php` (with `/cgi-bin/`, `/gifs/`, `/J/`, `/levy`,
+  `/Schulthess`) and sets `Crawl-delay: 60`.
+
+CAL-MCP identifies as `CAL-MCP/<version> (+https://github.com/alexsosn/CAL-MCP)`, so it falls
+under `*`. Of the paths CAL-MCP requests, only `getlex.php` is disallowed, so only
+`cal_token_analysis` is affected. Live requests to `getlex.php` stopped after the
+four described; finding what the rule matches would mean probing CAL's access control.
+
+**Implication:** CAL-MCP keeps its honest User-Agent and does not borrow a listed agent's name.
+The maintainers have been asked to list CAL-MCP. Until then a 403 from `getlex.php` gets an
+explicit public message pointing to the page in a browser, and the release smoke accepts
+exactly that refusal for its token-analysis case (D-027). The request itself is unchanged
+(one user-driven GET), so token analysis recovers without a release if CAL lists CAL-MCP.

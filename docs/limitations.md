@@ -67,6 +67,10 @@ See [Targum Studies](tools/targum.md) and [Syriac Studies](tools/syriac.md) for 
 
 The immutable v0.1.0 release implements targeted author/text-subject/lemma bibliography queries, but not the recent-years snapshot. v0.2.0 adds [`cal_bibliography_recent()`](tools/bibliography.md) for one CAL-owned ordered snapshot, with no selectable years and no computed recency boundary. CAL showed 2021–2025 in 2026. Unknown pagination or missing entries fail closed as parser drift; there is no local archive traversal.
 
+## Token analysis needs CAL's permission
+
+Since 20 November 2026 CAL's `robots.txt` disallows `getlex.php` for automated clients it has not listed, and CAL refuses it to CAL-MCP with HTTP 403. `cal_token_analysis` then reports that refusal with the page's link, which may still open in a browser. CAL-MCP does not disguise itself to get past the rule; the tool works again once CAL allows CAL-MCP. See [Token analysis](tools/token-analysis.md#cal-access-policy-for-getlexphp).
+
 ## Static/legacy CAL documents are not wrapped automatically
 
 A public CAL link does not automatically justify an MCP tool. Static bibliography addenda, front matter, help pages, and historical documents remain ordinary references unless a focused issue demonstrates a research operation that benefits from a bounded typed adapter.

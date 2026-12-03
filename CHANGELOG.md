@@ -20,8 +20,13 @@ Adds CAL's recent-bibliography listing to the frozen 36-tool v0.1.0 surface, for
 - Bibliography typed follow-up links that are not in CAL's canonical form (extra or duplicate query fields, aliases, fragments, invalid percent or UTF-8 query decoding, raw whitespace or control characters) now fail closed. Exact CAL link values and the public record model are unchanged (#328).
 - A programmatic `CalClientConfig` with an oversized integer setting now raises that field's validation error instead of an `OverflowError` (#321).
 
+### Known limitation
+
+- `cal_token_analysis` is refused by CAL. Since 20 November 2026 CAL's `robots.txt` disallows `getlex.php` for automated clients it has not listed, and CAL answers CAL-MCP with HTTP 403, while the page still opens in a web browser. The tool now says so and returns the page's link instead of an unexplained 403. CAL-MCP keeps identifying itself honestly, and the tool works again, without a new release, once CAL allows CAL-MCP (#372).
+
 ### Release validation
 
+- Because of CAL's `getlex.php` policy, the release smoke accepts, for its token-analysis scenario only, exactly CAL's 403 that reached CAL on that scenario's own `getlex.php` request URL, and reports it as not verified live. Any other failure still blocks publication (#372).
 - The tag-triggered release pipeline now checks all 37 tools on the exact built wheel before PyPI publication: 47 MCP scenarios in three sequential processes (21 dependent, 13 independent, 13 representative). Each process keeps its own cap of 25 actual CAL transport attempts, concurrency 1 and zero retries, and stops on HTTP 429 or parser drift; cases and batches are at least 60 seconds apart, within a 90-minute job (#351). The representative suite grew from 12 to 13 cases with `cal_bibliography_recent()` (#330). Normal CI stays offline.
 - Before tagging, a development wheel of this release candidate, built before the #360 and #362 fixes, passed **37/37 tools** in **47/47 scenarios** with **49 actual CAL HTTP attempts** in three serial admission-limited batches (#340). The tagged wheel must pass the same gate before publication.
 
