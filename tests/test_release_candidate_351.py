@@ -37,6 +37,7 @@ def test_documentation_distinguishes_patch_candidate_and_historical_releases() -
         content = (ROOT / path).read_text(encoding="utf-8")
         assert "0.2.1" in content, path
         assert "0.2.0" in content, path
+        assert "release candidate" in content.lower(), path
         assert "0.2.0.dev0" not in content, path
         assert "0.1.0" in content, path
     readme = (ROOT / "README.md").read_text(encoding="utf-8")

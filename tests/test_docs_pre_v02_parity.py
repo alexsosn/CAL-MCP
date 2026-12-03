@@ -100,7 +100,7 @@ def test_future_package_readme_does_not_repeat_stale_pypi_release_claims() -> No
     # The README is the PyPI long description: pin the exact patch, conditional on publication.
     assert 'pip install "cal-mcp==0.2.1"' in readme
     assert 'pip install "cal-mcp==0.1.0"' not in readme
-    assert "until the patch is available on" in readme
+    assert "does not list 0.2.1 yet" in readme
     checklist = _doc("wiki/release-checklist.md")
     assert "long description" in checklist
     assert "METADATA" in checklist

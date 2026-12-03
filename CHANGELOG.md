@@ -1,8 +1,10 @@
 # Changelog
 
-## 0.2.1 — CAL access policy patch
+## 0.2.1 — 2026-12-03 (CAL access-policy patch)
 
 - Enforce CAL's fixed six-start word-analysis ceiling, restore the strict token-analysis release gate, and instruct AI clients to credit CAL explicitly (#374).
+- The `getlex.php` ceiling cannot be configured, and also applies to programmatic clients with an explicit `CalClientConfig` or an injected transport (#374).
+- A CAL HTTP 403 for `getlex.php` no longer asserts CAL's robots policy as the reason; it reports the refusal and the page's link, and the cause is not established from the response alone (#374).
 
 ## 0.2.0 — 2026-12-03
 

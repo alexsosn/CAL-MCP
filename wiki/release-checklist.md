@@ -38,7 +38,7 @@ The actual [.github/workflows/release.yml](https://github.com/alexsosn/CAL-MCP/b
 - [ ] Confirm the tagged pipeline's gated **PyPI** trusted-publisher step succeeded before claiming a new distribution; then confirm the **GitHub Release** references the same distributions and exact tag. A passing repository PR alone is not evidence.
 - [ ] In a fresh environment, install the final pin from PyPI (not from the checkout), verify `cal-mcp --version`, execute stdio `list_tools` against the installed package **without contacting CAL**, and compare exact tool identities to the approved release manifest (37 if the reviewed v0.2 contract is unchanged).
 - [ ] Verify the actual wheel/sdist hashes and archive metadata against publication evidence. Verify installer constraints/launch documentation; do not redistribute CAL data.
-- [ ] Only **after confirmed publication**, update user-facing default install recommendations and downstream marketplace pins in separately reviewed changes. Preserve historical v0.1.0 instructions and evidence where useful.
+- [ ] Only **after confirmed publication**, update downstream marketplace pins (Agora) and remove release-candidate wording in separately reviewed changes. Before publication, the README (which becomes the PyPI long description) and the installation guide may name the exact upcoming pin only with conditional wording: install it once PyPI lists it, otherwise use a reviewed source checkout. Preserve historical v0.1.0 instructions and evidence where useful.
 - [ ] Record release URL, PyPI version, commit/tag SHA, artifacts, CI and bounded live smoke evidence in the release record. If any gate fails, report release as **blocked** or **not published**, not successful.
 
 ## Referenced policy

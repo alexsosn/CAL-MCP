@@ -50,13 +50,13 @@ Check [PyPI](https://pypi.org/project/cal-mcp/) or [GitHub Releases](https://git
 
 ## Install
 
-You need Python 3.11 or newer and internet access to `cal.huc.edu`. For the newly agreed CAL access policy, use the 0.2.1 release candidate from a [reviewed source checkout](docs/installation.md#install-from-a-repository-checkout) until the patch is available on [PyPI](https://pypi.org/project/cal-mcp/). Once it is published, install the exact patch version:
+You need Python 3.11 or newer and internet access to `cal.huc.edu`. Install the 0.2.1 patch, which enforces the request limits agreed with CAL:
 
 ```bash
 python -m pip install "cal-mcp==0.2.1"
 ```
 
-Earlier releases do not enforce the six-request-per-minute `getlex.php` ceiling; avoid them for automated word analysis unless you independently enforce the agreed limits.
+If [PyPI](https://pypi.org/project/cal-mcp/) does not list 0.2.1 yet, install it from a [reviewed source checkout](https://github.com/alexsosn/CAL-MCP/blob/main/docs/installation.md#install-from-a-repository-checkout) until it does; the release candidate is published only after its release checks pass. Earlier releases do not enforce the six-request-per-minute `getlex.php` ceiling; avoid them for automated word analysis unless you independently enforce the agreed limits.
 
 Then add CAL-MCP to your MCP client as a local server: the command is `cal-mcp`, with no arguments, using the standard input/output (stdio) transport. Your client starts it when needed. Run `cal-mcp --version` to check the installation.
 
