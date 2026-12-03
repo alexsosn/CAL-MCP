@@ -44,7 +44,7 @@ Each tool call fetches one thing from CAL, and CAL-MCP never follows links or fe
 | --- | --- | --- |
 | [0.1.0](https://pypi.org/project/cal-mcp/0.1.0/) | First release, October 2026 | 36 public tools |
 | [0.2.0](https://github.com/alexsosn/CAL-MCP/releases/tag/v0.2.0) | Released December 2026; 47/47 live scenarios passed | 37: adds `cal_bibliography_recent` |
-| 0.2.1 | Access-policy patch; install only when listed on PyPI | Same 37; fixed six-start word-analysis ceiling |
+| 0.2.1 | Access-policy patch; install only when listed on PyPI | Same 37; fixed six-request word-analysis ceiling |
 
 Check [PyPI](https://pypi.org/project/cal-mcp/) or [GitHub Releases](https://github.com/alexsosn/CAL-MCP/releases) for the versions you can install, and the [changelog](CHANGELOG.md) for what changed.
 
