@@ -495,3 +495,9 @@ starts working in the released version as soon as CAL lists CAL-MCP. A release m
 rule has not verified token analysis live, and its notes must say so. Revisit when CAL answers:
 if CAL lists CAL-MCP, restore the strict gate; if CAL declines, document the tool as
 unavailable.
+
+## D-028 — Maintainer-authorized CAL access, fixed getlex budget and attribution (#374, 2026-12-03)
+
+R-097 supersedes the active refusal assumption and release exception in D-027. Retain the honest User-Agent and the ordinary 3-second/8-start rolling policy. The existing transport admission lock also protects a separate fixed six-start rolling 60-second timestamp deque for normalized `getlex.php`, including retries and explicit configurations. Cached/coalesced results and denied transport hooks consume no slot. The policy is client-local and cannot guarantee a shared upstream quota; do not use separate clients to bypass it. A fresh 403 has an unknown cause and cannot pass the release gate. Require a successful positive token-analysis scenario on the exact candidate. Keep the maintainer informed about planned functionality additions and explicitly credit CAL in AI answers with source URL and retrieval time; access does not confer redistribution rights.
+
+The already-published v0.2.0 artifact is historical and does not implement D-028. Its tagged live run verified token analysis positively; publish a new patch version after final-head review and installed-wheel acceptance rather than rewriting the existing tag.

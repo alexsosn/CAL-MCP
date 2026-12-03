@@ -149,16 +149,12 @@ def classify_public_tool_error(operation: str, error: BaseException) -> PublicTo
             and error.status_code == 403
             and (urlsplit(source_url).path == "/getlex.php")
         ):
-            # CAL's robots.txt has disallowed getlex.php for unlisted automated clients
-            # since 2026-11-20, and CAL enforces it with 403; browsers still got the page
-            # (R-096, D-027). Explain the observed 403 instead of leaving it bare. The advice
-            # comes before the URL, so the public length cap can never cut it off. CAL-MCP
-            # does not disguise itself to get past the rule.
+            # The maintainer has authorized CAL-MCP within its limits; a new refusal
+            # does not establish its cause. Keep the link and do not suggest bypassing CAL.
             message = (
-                "CAL returned HTTP 403 for its word-analysis page. This matches CAL's "
-                "robots.txt, which since 2026-11-20 disallows getlex.php for automated "
-                "clients it has not listed. The page may still open in a web browser: "
-                f"{source_url}"
+                "CAL returned HTTP 403 for its word-analysis page. CAL refused access; "
+                "the reason is not established by this response. Respect CAL's access "
+                f"rules and rate limits. The page may be available in a web browser: {source_url}"
             )
         elif source_url is not None:
             message = f"{message} for {source_url}"

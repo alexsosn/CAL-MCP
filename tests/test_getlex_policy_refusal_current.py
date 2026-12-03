@@ -1,11 +1,4 @@
-"""Issue #372: CAL's robots policy refuses getlex.php to CAL-MCP with HTTP 403.
-
-Since 2026-11-20 CAL's robots.txt disallows ``/getlex.php`` for agents it has not listed,
-and nginx answers CAL-MCP with 403 there while browsers still get the page (R-096, D-027).
-CAL-MCP keeps identifying honestly and makes the same single user-driven request, so token
-analysis recovers by itself if CAL allows CAL-MCP. Until then the tool says so explicitly,
-and the release smoke accepts exactly this refusal for its token-analysis case.
-"""
+"""A CAL getlex refusal is a truthful nonpassing result after access authorization (#374)."""
 
 from __future__ import annotations
 
@@ -29,7 +22,7 @@ def _batch():
 # --- the tool's public error -------------------------------------------------------------
 
 
-def test_getlex_403_explains_cal_policy_and_points_to_the_browser_page() -> None:
+def test_getlex_403_reports_refusal_without_guessing_cause_and_points_to_page() -> None:
     error = classify_public_tool_error("cal_token_analysis", CalUpstreamError(403, GETLEX))
 
     assert error is not None
@@ -38,7 +31,7 @@ def test_getlex_403_explains_cal_policy_and_points_to_the_browser_page() -> None
     assert error.upstream_reached is True
     assert error.retryable is False
     assert error.source_url == GETLEX
-    assert "robots.txt" in error.message
+    assert "reason is not established" in error.message
     assert "browser" in error.message
     assert GETLEX in error.message
 
@@ -121,18 +114,16 @@ def _run(fake, monkeypatch) -> tuple[SmokeOutcome, ...]:
     return asyncio.run(batch.run_cases(fake, sleep=no_sleep))
 
 
-def test_the_cal_policy_refusal_is_reported_and_the_batch_continues(monkeypatch) -> None:
+def test_the_cal_policy_refusal_stops_and_fails_the_batch(monkeypatch) -> None:
     batch = _batch()
     fake = _FakeClient(_error_result(403, GETLEX))
 
     outcomes = _run(fake, monkeypatch)
 
-    assert [case.tool for case in batch.BATCH_CASES] == fake.calls
-    token = next(item for item in outcomes if item.case == "token_analysis")
-    assert token.category == "upstream_policy"
-    assert "not verified" in token.message
-    assert all(item.category == "ok" for item in outcomes if item.case != "token_analysis")
-    assert batch.complete_batch(outcomes, 13)
+    assert outcomes[-1].case == "token_analysis"
+    assert outcomes[-1].category == "unavailable"
+    assert fake.calls[-1] == "cal_token_analysis"
+    assert not batch.complete_batch(outcomes, 13)
 
 
 @pytest.mark.parametrize(
@@ -164,7 +155,7 @@ def test_any_other_token_analysis_failure_still_fails_the_batch(result, monkeypa
     assert not batch.complete_batch(outcomes, 13)
 
 
-def test_the_refusal_is_accepted_only_for_the_token_analysis_case(monkeypatch) -> None:
+def test_refusal_on_another_tool_also_fails_the_batch(monkeypatch) -> None:
     batch = _batch()
     fake = _FakeClient(_error_result(403, GETLEX), failing_tool="cal_kwic_texts")
 
@@ -175,21 +166,21 @@ def test_the_refusal_is_accepted_only_for_the_token_analysis_case(monkeypatch) -
     assert not batch.complete_batch(outcomes, 13)
 
 
-def test_complete_batch_allows_upstream_policy_only_for_token_analysis() -> None:
+def test_complete_batch_rejects_unavailable_for_every_case() -> None:
     batch = _batch()
     passed = [SmokeOutcome(case.name, "ok", "success") for case in batch.BATCH_CASES]
     token_index = next(
         index for index, case in enumerate(batch.BATCH_CASES) if case.name == "token_analysis"
     )
     with_refusal = list(passed)
-    with_refusal[token_index] = SmokeOutcome("token_analysis", "upstream_policy", "refused")
-    assert batch.complete_batch(tuple(with_refusal), 13)
+    with_refusal[token_index] = SmokeOutcome("token_analysis", "unavailable", "refused")
+    assert not batch.complete_batch(tuple(with_refusal), 13)
 
     for index, case in enumerate(batch.BATCH_CASES):
         if case.name == "token_analysis":
             continue
         elsewhere = list(passed)
-        elsewhere[index] = SmokeOutcome(case.name, "upstream_policy", "refused")
+        elsewhere[index] = SmokeOutcome(case.name, "unavailable", "refused")
         assert not batch.complete_batch(tuple(elsewhere), 13)
 
 
@@ -201,7 +192,7 @@ def test_a_long_url_cannot_push_the_advice_out_of_the_public_message() -> None:
     assert error is not None
     assert len(error.message) <= 500
     assert error.message.startswith("CAL returned HTTP 403")
-    assert "robots.txt" in error.message
+    assert "reason is not established" in error.message
     assert "web browser" in error.message
     assert error.source_url == long_url
 
@@ -283,7 +274,7 @@ def _with_error(result, **changes):
     return SimpleNamespace(is_error=True, structured_content=payload, content=result.content)
 
 
-def test_real_server_403_is_accepted_as_cal_policy_refusal(monkeypatch) -> None:
+def test_real_server_403_fails_the_release_gate(monkeypatch) -> None:
     tools, result = _real_token_403(monkeypatch)
     batch = _batch()
 
@@ -293,8 +284,8 @@ def test_real_server_403_is_accepted_as_cal_policy_refusal(monkeypatch) -> None:
     outcomes = _run_with_real_token_evaluation(monkeypatch, result, tools)
 
     token = next(item for item in outcomes if item.case == "token_analysis")
-    assert token.category == "upstream_policy"
-    assert batch.complete_batch(outcomes, 13)
+    assert token.category == "unavailable"
+    assert not batch.complete_batch(outcomes, 13)
 
 
 @pytest.mark.parametrize(

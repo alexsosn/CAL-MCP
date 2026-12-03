@@ -59,6 +59,13 @@ Until superseded by an explicit, documented CAL policy decision:
 
 Any change that materially increases request volume, concurrency, prefetching, or cache persistence requires an explicit architecture decision update.
 
+### CAL maintainer agreement (2026-12-03)
+
+- CAL-MCP is authorized to access CAL within agreed limits. Use the honest project User-Agent, at least three seconds between ordinary requests, at most eight actual CAL starts per rolling 60 seconds per running client, and at most six actual `getlex.php` starts in that window (including retries). Never distribute requests to circumvent upstream limits; honor stricter upstream feedback and stop on refusal or backpressure.
+- Keep the CAL maintainer informed of planned functionality additions before introducing them. Do not publish private correspondence or imply endorsement or redistribution rights.
+- Explicitly instruct AI clients to credit the Comprehensive Aramaic Lexicon, link actual CAL sources, include retrieval dates, and distinguish CAL evidence from generated interpretations. Keep provenance fields in tool results; do not claim the host is guaranteed to follow instructions.
+- Preserve no-crawling, no-prefetch and no-mirroring boundaries. Require a positive live token-analysis result for new release candidates; the previous D-027 exception is superseded.
+
 ## Definition of done
 
 An implementation PR is complete only when:

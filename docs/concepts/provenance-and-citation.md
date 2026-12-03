@@ -69,3 +69,7 @@ See [Errors and upstream drift](errors-and-upstream-drift.md) for the distinctio
 ## Data-rights boundary
 
 The MIT license covers CAL-MCP software and repository documentation. It does not grant rights to CAL data, CAL website content, underlying text editions, or third-party dictionaries. Provenance fields help identify the upstream source but do not change those rights.
+
+## Attribution in AI answers
+
+When presenting CAL evidence to a researcher, name the **Comprehensive Aramaic Lexicon (CAL)**, cite the actual result's `source_url` and `retrieved_at`, and distinguish CAL's own analyses and citations from interpretations or generated material. Credit CAL rather than presenting CAL data as an assistant's own knowledge or as data authored by CAL-MCP. The MCP server instructs assistants to do so; host applications ultimately control their displayed answers. Access authorization is not a new data redistribution licence.
