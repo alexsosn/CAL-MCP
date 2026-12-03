@@ -479,12 +479,15 @@ token analysis, so CAL's policy blocked a release whose other 36 tools pass.
    CAL to list CAL-MCP, and its maintainers have been asked.
 2. The request is unchanged: one user-driven GET per call. A 403 from `getlex.php` keeps the
    public error kind `upstream_http` and status 403, with a message saying that CAL's
-   robots.txt disallows the page for unlisted automated clients and that it opens in a browser
-   (`source_url`). The error schema does not change.
+   robots.txt disallows the page for unlisted automated clients and that it may still open in a
+   browser (`source_url`); the advice precedes the URL so the length cap cannot remove it. The
+   error schema does not change.
 3. The independent release-smoke batch accepts exactly this refusal for its `token_analysis`
-   case: `upstream_http`, status 403, and a `source_url` that is that case's own
-   `https://cal.huc.edu/getlex.php` page with the same `coord` and `word`. It is reported as
-   category `upstream_policy`, "not verified live". The batch continues, and every other
+   case: `upstream_http`, status 403, `upstream_reached: true`, the case's own `operation`,
+   and a `source_url` exactly equal to that case's own request URL
+   (`https://cal.huc.edu/getlex.php?coord=...&word=...`; no re-encoded, reordered or
+   otherwise varied form). It is reported as category `upstream_policy`, "not verified
+   live", and the release checklist and release record must say so. The batch continues, and every other
    failure of any case still fails the release.
 
 **Consequences.** A release no longer depends on CAL's listing decision, and token analysis

@@ -191,3 +191,132 @@ def test_complete_batch_allows_upstream_policy_only_for_token_analysis() -> None
         elsewhere = list(passed)
         elsewhere[index] = SmokeOutcome(case.name, "upstream_policy", "refused")
         assert not batch.complete_batch(tuple(elsewhere), 13)
+
+
+def test_a_long_url_cannot_push_the_advice_out_of_the_public_message() -> None:
+    long_url = "https://cal.huc.edu/getlex.php?coord=" + "7" * 600 + "&word=0"
+
+    error = classify_public_tool_error("cal_token_analysis", CalUpstreamError(403, long_url))
+
+    assert error is not None
+    assert len(error.message) <= 500
+    assert error.message.startswith("CAL returned HTTP 403")
+    assert "robots.txt" in error.message
+    assert "web browser" in error.message
+    assert error.source_url == long_url
+
+
+# --- end to end: real server, real error mapping, real evaluator (review of #373) ----------
+
+
+def _real_token_403(monkeypatch) -> tuple[object, object]:
+    """Call the real in-process server with CAL answering getlex.php with 403."""
+    from datetime import UTC, datetime
+
+    from mcp import Client
+
+    import cal_mcp.server as server_module
+    from cal_mcp.client import CalClientConfig, CalHttpClient, CalResponse
+
+    async def transport(request, config):
+        del config
+        assert request.path == "getlex.php"
+        return CalResponse(
+            status_code=403,
+            url=GETLEX,
+            body=b"<html><body>403 Forbidden</body></html>",
+            content_type="text/html",
+            retrieved_at=datetime(2026, 12, 2, tzinfo=UTC),
+        )
+
+    def client_factory() -> CalHttpClient:
+        return CalHttpClient(
+            config=CalClientConfig(max_retries=0, retry_backoff_seconds=0), transport=transport
+        )
+
+    monkeypatch.setattr(server_module, "CalHttpClient", client_factory)
+
+    async def call():
+        async with Client(server_module.mcp, raise_exceptions=True) as client:
+            tools = {tool.name: tool for tool in (await client.list_tools()).tools}
+            result = await client.call_tool(
+                "cal_token_analysis", {"coordinate": "7102601002203", "word_index": 0}
+            )
+        return tools, result
+
+    return asyncio.run(call())
+
+
+def _run_with_real_token_evaluation(monkeypatch, token_result, tools) -> tuple[SmokeOutcome, ...]:
+    batch = _batch()
+    real_evaluate = batch.evaluate_tool_result
+
+    class Client:
+        async def list_tools(self):
+            return SimpleNamespace(tools=list(tools.values()))
+
+        async def call_tool(self, name, arguments):
+            if name == "cal_token_analysis":
+                return token_result
+            case = next(case for case in batch.BATCH_CASES if case.tool == name)
+            key = batch.REQUIRED_CONTENT_FIELDS[case.name]
+            return SimpleNamespace(
+                is_error=False, structured_content={key: [{"value": "row"}], "status": "found"}
+            )
+
+    def evaluate(case, tool, result):
+        # The real evaluator for token analysis; the other cases are not under test here.
+        if case.tool == "cal_token_analysis":
+            return real_evaluate(case, tool, result)
+        return SmokeOutcome(case.name, "ok", "success")
+
+    async def no_sleep(_seconds: float) -> None:
+        return None
+
+    monkeypatch.setattr(batch, "evaluate_tool_result", evaluate)
+    return asyncio.run(batch.run_cases(Client(), sleep=no_sleep))
+
+
+def _with_error(result, **changes):
+    payload = dict(result.structured_content)
+    payload["error"] = {**payload["error"], **changes}
+    return SimpleNamespace(is_error=True, structured_content=payload, content=result.content)
+
+
+def test_real_server_403_is_accepted_as_cal_policy_refusal(monkeypatch) -> None:
+    tools, result = _real_token_403(monkeypatch)
+    batch = _batch()
+
+    error = result.structured_content["error"]
+    assert error["upstream_reached"] is True
+    assert error["source_url"] == GETLEX
+    outcomes = _run_with_real_token_evaluation(monkeypatch, result, tools)
+
+    token = next(item for item in outcomes if item.case == "token_analysis")
+    assert token.category == "upstream_policy"
+    assert batch.complete_batch(outcomes, 13)
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"upstream_reached": False},
+        {"upstream_reached": None},
+        {"source_url": "https://cal.huc.edu/getlex.php?coord=%37102601002203&word=0"},
+        {"source_url": "https://cal.huc.edu:/getlex.php?coord=7102601002203&word=0"},
+        {"source_url": GETLEX + "#"},
+        {"source_url": "https://CAL.huc.edu/getlex.php?coord=7102601002203&word=0"},
+        {"source_url": "https://cal.huc.edu/getlex.php?word=0&coord=7102601002203"},
+        {"source_url": "https://cal.huc.edu/getlex.php?coord=7102601002203&word=0&word=0"},
+        {"operation": "cal_kwic_texts"},
+    ],
+)
+def test_real_evaluator_variants_of_the_refusal_fail_the_batch(changes, monkeypatch) -> None:
+    tools, result = _real_token_403(monkeypatch)
+    batch = _batch()
+
+    outcomes = _run_with_real_token_evaluation(monkeypatch, _with_error(result, **changes), tools)
+
+    assert outcomes[-1].case == "token_analysis"
+    assert outcomes[-1].category in {"unavailable", "harness"}
+    assert not batch.complete_batch(outcomes, 13)

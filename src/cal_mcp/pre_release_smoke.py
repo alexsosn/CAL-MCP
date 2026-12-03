@@ -17,7 +17,7 @@ from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import asdict
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import urlencode
 
 from jsonschema import Draft202012Validator  # type: ignore[import-untyped]
 from jsonschema.exceptions import SchemaError  # type: ignore[import-untyped]
@@ -144,34 +144,33 @@ def terminal_backpressure(result: CallToolResult) -> bool:
     )
 
 
+def _expected_getlex_url(case: SmokeCase) -> str:
+    """The exact getlex.php URL CAL-MCP requests for this case."""
+    query = urlencode(
+        (("coord", str(case.arguments["coordinate"])), ("word", str(case.arguments["word_index"])))
+    )
+    return f"https://cal.huc.edu/getlex.php?{query}"
+
+
 def cal_policy_refusal(case: SmokeCase, result: CallToolResult) -> bool:
     """CAL's robots policy refusing getlex.php to CAL-MCP, for the token-analysis case only.
 
     Since 2026-11-20 CAL disallows getlex.php for unlisted automated clients and answers
-    CAL-MCP with 403 (R-096). D-027 accepts exactly that refusal of this case's own page,
-    so a release is not blocked by CAL's policy; every other failure still fails the batch.
+    CAL-MCP with 403 (R-096). D-027 accepts exactly that refusal: CAL was actually reached,
+    and the source is byte-for-byte this case's own request URL. Every other failure, and
+    any variant of that URL, still fails the batch.
     """
     if case.tool != "cal_token_analysis" or not result.is_error:
         return False
     payload = result.structured_content
     error = payload.get("error") if isinstance(payload, dict) else None
-    if not isinstance(error, dict) or error.get("kind") != "upstream_http":
-        return False
-    source_url = error.get("source_url")
-    if error.get("status_code") != 403 or not isinstance(source_url, str):
-        return False
-    url = urlsplit(source_url)
     return (
-        url.scheme == "https"
-        and url.hostname == "cal.huc.edu"
-        and url.port is None
-        and url.path == "/getlex.php"
-        and not url.fragment
-        and parse_qs(url.query, keep_blank_values=True)
-        == {
-            "coord": [str(case.arguments["coordinate"])],
-            "word": [str(case.arguments["word_index"])],
-        }
+        isinstance(error, dict)
+        and error.get("kind") == "upstream_http"
+        and error.get("status_code") == 403
+        and error.get("upstream_reached") is True
+        and error.get("operation") == case.tool
+        and error.get("source_url") == _expected_getlex_url(case)
     )
 
 
