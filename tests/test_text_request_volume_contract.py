@@ -39,6 +39,17 @@ async def test_core_text_public_descriptions_are_cache_aware(tool_name: str) -> 
 
 
 @pytest.mark.anyio
+async def test_text_search_description_identifies_the_indexed_fields() -> None:
+    server_module = importlib.import_module("cal_mcp.server")
+
+    async with Client(server_module.mcp, raise_exceptions=True) as client:
+        tools = {tool.name: tool for tool in (await client.list_tools()).tools}
+
+    description = " ".join((tools["cal_text_search"].description or "").lower().split())
+    assert "names and descriptions" in description
+
+
+@pytest.mark.anyio
 async def test_text_information_description_preserves_no_link_following_boundary() -> None:
     server_module = importlib.import_module("cal_mcp.server")
 

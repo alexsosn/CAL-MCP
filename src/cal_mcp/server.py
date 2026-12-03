@@ -410,14 +410,17 @@ async def cal_text_catalogue(
 
 @mcp.tool(
     name="cal_text_search",
-    title="Search CAL texts by topic",
+    title="Search CAL text names and descriptions",
     structured_output=True,
 )
 async def cal_text_search(
     query: str,
     ctx: Context[AppContext],
 ) -> dict[str, object]:
-    """Search CAL's current text/topic index without expanding or reranking the query.
+    """Search CAL's index of text names and descriptions.
+
+    CAL indexes labels, abbreviations, and extended catalogue descriptions. Use the
+    concordance tools for occurrences of a lemma in the texts.
 
     One explicit call submits at most one new logical CAL request and returns CAL file/subtext
     identifiers suitable for explicit follow-up retrieval. Each match's ``follow_up_tool``

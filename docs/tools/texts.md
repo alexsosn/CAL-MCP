@@ -8,7 +8,7 @@ CAL-MCP exposes five bounded tools for discovering CAL texts, retrieving CAL's e
 | --- | --- |
 | Browse the root CAL text catalogue | `cal_text_catalogue()` |
 | Expand one catalogue category returned by CAL | `cal_text_catalogue(category_id=...)` |
-| Find CAL texts by the topic/search phrase accepted by CAL | `cal_text_search(query)` |
+| Find CAL texts by name, abbreviation, or description | `cal_text_search(query)` |
 | Retrieve CAL's detailed source/edition/editorial notes for one text or subtext | `cal_text_information(file_id, subtext_id=None)` |
 | Retrieve CAL citations/comments/translations for one returned line coordinate | `cal_text_line_comments(coordinate)` |
 | Retrieve one CAL text page | `cal_text_page(file_id, subtext_id=None, page=1)` |
@@ -54,7 +54,7 @@ CAL's "View in" script control on a catalogue page (for example `Syriac`/`Roman`
 cal_text_search(query: string)
 ```
 
-This tool submits one query to CAL's current text/topic search surface. It does not expand synonyms, perform semantic search, rerank results, or fetch the returned texts.
+This tool submits one query to [CAL's index of text names and descriptions](https://cal.huc.edu/searching/searchtopic.html). CAL can match a text's label, abbreviation, or extended catalogue description. Use the [concordance tools](concordance.md) to find occurrences of a lemma in texts. Search results retain CAL's order and point to explicit follow-up operations.
 
 The result contains:
 
