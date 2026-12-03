@@ -544,6 +544,11 @@ def _parse_inline_text_concordance_rows(
                 cal_reports_no_data=no_data,
             )
         )
+    # CAL may leave a gloss blank (R-101), but if no row of a multi-row page has one, the glosses
+    # have probably moved out of the row markup (#390). One row alone cannot show this, so a
+    # one-row page with a blank gloss is still accepted.
+    if len(lemmas) > 1 and not any(item.gloss for item in lemmas):
+        raise ConcordanceParseError("CAL inline concordance page: no row has a gloss")
     return tuple(lemmas)
 
 

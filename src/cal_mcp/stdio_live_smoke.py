@@ -156,8 +156,13 @@ def _has_representative_content(case_name: str, data: dict[str, object]) -> bool
             or provenance.get("operation") != "bibliography_recent"
         ):
             return False
+    # A blank gloss is valid on some rows (R-101); a page without any rendered gloss on an
+    # ordinary row is layout drift (#390).
     return case_name != "text_concordance" or any(
-        row.get("cal_reports_no_data") is False for row in rows
+        row.get("cal_reports_no_data") is False
+        and isinstance(row.get("gloss"), str)
+        and bool(row["gloss"].strip())
+        for row in rows
     )
 
 

@@ -52,7 +52,11 @@ def test_schema_valid_empty_representative_results_are_drift(name: str, field: s
     [
         ("bibliography", "records", [{"citation": "one"}]),
         ("gloss", "matches", [{"lemma_key": "mlk N"}]),
-        ("text_concordance", "lemmas", [{"lemma_key": "mlk N", "cal_reports_no_data": False}]),
+        (
+            "text_concordance",
+            "lemmas",
+            [{"lemma_key": "mlk N", "cal_reports_no_data": False, "gloss": "king"}],
+        ),
         ("dictionary", "entries", [{"display_lemma": "mlk"}]),
         ("external_citations", "dialects", [{"dialect_id": "x"}]),
     ],
@@ -77,6 +81,35 @@ def test_representative_results_require_usable_record_identity(
     name: str, field: str, items: list[object]
 ) -> None:
     assert _evaluate(name, field, items) == "drift"
+
+
+@pytest.mark.parametrize(
+    "items",
+    [
+        [{"lemma_key": "mlk N", "cal_reports_no_data": False}],
+        [{"lemma_key": "mlk N", "cal_reports_no_data": False, "gloss": ""}],
+        [
+            {"lemma_key": "mlk N", "cal_reports_no_data": False, "gloss": "  "},
+            {"lemma_key": "br N", "cal_reports_no_data": False, "gloss": None},
+        ],
+        [
+            {"lemma_key": "mlk N", "cal_reports_no_data": False, "gloss": ""},
+            {"lemma_key": "br N", "cal_reports_no_data": True, "gloss": "no data found for br N"},
+        ],
+    ],
+)
+def test_text_concordance_smoke_requires_a_rendered_gloss(items: list[object]) -> None:
+    """Issue #390: all-blank glosses are layout drift even though #389 allows one blank row."""
+
+    assert _evaluate("text_concordance", "lemmas", items) == "drift"
+
+
+def test_text_concordance_smoke_accepts_a_blank_gloss_beside_a_rendered_one() -> None:
+    items: list[object] = [
+        {"lemma_key": "mlk N", "cal_reports_no_data": False, "gloss": ""},
+        {"lemma_key": "br N", "cal_reports_no_data": False, "gloss": "son"},
+    ]
+    assert _evaluate("text_concordance", "lemmas", items) == "ok"
 
 
 def test_two_bibliography_records_with_citations_are_accepted() -> None:

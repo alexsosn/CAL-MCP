@@ -6,7 +6,12 @@ from pathlib import Path
 import pytest
 
 from cal_mcp.client import CalResponse
-from cal_mcp.concordance import ConcordanceParseError, parse_text_concordance_page
+from cal_mcp.concordance import (
+    ConcordanceParseError,
+    ConcordanceProvenance,
+    TextConcordanceResult,
+    parse_text_concordance_page,
+)
 
 FIXTURES = Path(__file__).parent / "fixtures" / "cal"
 SOURCE_URL = "https://cal.huc.edu/newconcord.php?text=13250&cset=S"
@@ -88,6 +93,8 @@ def test_current_inline_mode_rejects_kwic_row_without_frequency() -> None:
 # Blank gloss layout observed on 2026-12-03 in CAL text 71022:
 # https://cal.huc.edu/newconcord.php?text=71022&cset=S
 # The row contents below are synthetic.
+# A one-row page with a blank gloss stays accepted (#390): one row cannot show whether CAL left
+# the gloss blank or moved it, and rejecting it could break a real single-lemma index.
 @pytest.mark.parametrize("gloss_markup", ["", " &nbsp; "])
 def test_current_inline_mode_preserves_empty_gloss(gloss_markup: str) -> None:
     body = f"""
@@ -110,6 +117,22 @@ def test_current_inline_mode_preserves_empty_gloss(gloss_markup: str) -> None:
     assert (row.frequency, row.lemma_key, row.label, row.gloss) == (4, ")b N", "term", "")
     assert row.kwic_url == "https://cal.huc.edu/showKWIC.php?lemma=%29b+N&charset=S&texts=13250"
     assert row.cal_reports_no_data is False
+
+    result = TextConcordanceResult(
+        text_id="13250",
+        script="semitic",
+        lemmas=page.lemmas,
+        provenance=ConcordanceProvenance(
+            source="CAL",
+            source_url=SOURCE_URL,
+            retrieved_at=datetime(2026, 9, 6, tzinfo=UTC),
+            operation="text_concordance",
+            text_id="13250",
+        ),
+    )
+    lemmas = result.to_dict()["lemmas"]
+    assert isinstance(lemmas, list)
+    assert lemmas[0]["gloss"] == ""
 
 
 @pytest.mark.parametrize(
@@ -138,3 +161,76 @@ def test_current_inline_mode_rejects_malformed_blank_gloss_row(
             requested_text_id="13250",
             requested_charset="S",
         )
+
+
+_ROWS = (
+    (4, "%29b+N", ")b N", "father"),
+    (2, "br+N", "br N", "son"),
+    (1, "lylyt%29+N", "lylyt) N", "night"),
+)
+
+
+def _inline_page(glosses: tuple[str, ...]) -> str:
+    rows = "\n".join(
+        f'{frequency}:.......<a href="/showKWIC.php?lemma={key}&amp;charset=S&amp;texts=13250">'
+        f"{label}</a>:{gloss}<br>"
+        for (frequency, key, label, _), gloss in zip(_ROWS, glosses, strict=False)
+    )
+    return f"""
+    <html><body>
+    <div>Frequencies of lemmas in text 13250</div>
+    <span>
+    {rows}
+    </span>
+    </body></html>
+    """
+
+
+# Synthetic layout drift (#390): CAL moves or drops every gloss, so each row ends at the colon.
+@pytest.mark.parametrize(
+    "glosses",
+    [
+        ("", ""),
+        ("", "", ""),
+        (" &nbsp; ", " ", "&nbsp;"),
+    ],
+)
+def test_current_inline_mode_rejects_page_where_every_gloss_is_blank(
+    glosses: tuple[str, ...],
+) -> None:
+    with pytest.raises(ConcordanceParseError, match="no row has a gloss"):
+        parse_text_concordance_page(
+            _response(_inline_page(glosses)),
+            requested_text_id="13250",
+            requested_charset="S",
+        )
+
+
+# Real 71022 shape (R-101): one blank gloss among glossed rows stays an empty string.
+@pytest.mark.parametrize("blank_index", [0, 1, 2])
+def test_current_inline_mode_keeps_one_blank_gloss_among_glossed_rows(blank_index: int) -> None:
+    glosses = tuple("" if index == blank_index else f" {row[3]}" for index, row in enumerate(_ROWS))
+
+    page = parse_text_concordance_page(
+        _response(_inline_page(glosses)),
+        requested_text_id="13250",
+        requested_charset="S",
+    )
+
+    assert [item.gloss for item in page.lemmas] == [
+        "" if index == blank_index else row[3] for index, row in enumerate(_ROWS)
+    ]
+    assert [item.lemma_key for item in page.lemmas] == [")b N", "br N", "lylyt) N"]
+
+
+def test_current_inline_mode_counts_cal_no_data_marker_as_a_gloss() -> None:
+    page = parse_text_concordance_page(
+        _response(_inline_page(("", " no data found for br N"))),
+        requested_text_id="13250",
+        requested_charset="S",
+    )
+
+    assert [(item.gloss, item.cal_reports_no_data) for item in page.lemmas] == [
+        ("", False),
+        ("no data found for br N", True),
+    ]

@@ -30,7 +30,7 @@ The result preserves CAL's ordered rows with:
 - `frequency`;
 - canonical `lemma_key`, taken from the validated CAL KWIC link, or `null` on a row CAL marks as having no data when CAL's link key is not a valid key;
 - `label`, the lemma text CAL displays for the row (currently a headword/POS label such as `ˀb, ˀbˀ n.m.`, or the key itself for some rows such as proper nouns). It is presentation text, and CAL-MCP does not derive or check it against the key;
-- rendered `gloss`, which is an empty string when CAL leaves the gloss blank;
+- rendered `gloss`. In CAL's current inline layout, it is an empty string when CAL leaves a row's gloss blank (for example one row of Bava Batra, text `71022`). If none of the rows on a page of two or more rows has a gloss, the result is `parser_drift`, because the glosses have probably moved out of the rows. A one-row page with a blank gloss is still returned. CAL's older table layout still requires a gloss on every row;
 - the CAL `kwic_url` exposed by that row;
 - `cal_reports_no_data`: `true` when CAL's gloss is its own `no data found for <label>` marker. CAL lists these rows (for example 6 rows in Palmyrene text 41201) but has no lexical data for them. CAL-MCP keeps them in CAL's order and does not repair their keys.
 
