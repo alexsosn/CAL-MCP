@@ -36,10 +36,12 @@ Choose the smallest concordance scope that matches the research question:
 
 - one known text → `cal_text_concordance`;
 - one lemma over explicit text IDs → `cal_kwic_texts`;
-- discover dialect-level counts → `cal_kwic_dialects`;
+- discover CAL's dialect choices → `cal_kwic_dialects`;
 - inspect one chosen dialect → `cal_kwic_dialect`.
 
-Detailed source context remains a separate `cal_text_page` request. CAL-MCP does not follow every KWIC/citation link automatically.
+For one-dialect KWIC with per-form summaries, `total` sums all forms CAL listed; without summaries it is CAL's reported aggregate. Read the matching `forms` entry only if `requested_form_listed` is `true`: that entry may explicitly report zero. `false` means CAL listed other forms but supplied no count for the exact submitted key, even if the aggregate is zero. `null` means no per-form summaries (including text-scoped KWIC), so the exact-form count is unavailable. Do not equate any of these results with a complete census of the corpus.
+
+For example, the 2026-12-03 [Lilith investigation](../research/issue-381-kwic-exact-form-guidance.md) found an index frequency of 131 for `lyly#2 N` in JBABowl, while CAL's linked KWIC omitted that key. Cite the response's source and retrieval date and distinguish CAL's index from its KWIC report. If needed, use one explicit `cal_text_concordance` for the text in question or inspect a selected hit with `cal_kwic_full_context`; use `cal_token_analysis` on a known page coordinate and token index where supported. Detailed source reading remains an explicit follow-up, such as `cal_text_page`. CAL-MCP does not follow every KWIC/citation link automatically.
 
 See [Concordance and KWIC](../tools/concordance.md) and [Corpus context](corpus-context.md).
 

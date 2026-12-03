@@ -88,7 +88,7 @@ The result preserves:
 - absolute `full_context_url`;
 - `form_lemma_key`: always `null` for text-scoped KWIC, because CAL does not report forms there;
 - `forms`: always empty for text-scoped KWIC;
-- `requested_form_listed`: always `null` for text-scoped KWIC;
+- `requested_form_listed`: always `null` for text-scoped KWIC; CAL supplies no per-form summaries here, so `total` is not an exact-form count;
 - `empty_scope_ids` for requested texts CAL explicitly reports as having no examples.
 
 CAL-MCP does **not** deduplicate, rerank, or statistically summarize hits. It also does not follow `full_context_url` automatically. To inspect one selected hit, pass that hit's typed `file_id`, `target_coordinate`, `charset`, and optional `subtext_id` to `cal_kwic_full_context`. Arbitrary caller-supplied URLs are not accepted by that follow-up.
@@ -116,7 +116,7 @@ cal_kwic_dialect(
 
 This operation requests one exact CAL lemma key in one explicit decimal dialect ID. It submits at most one new logical CAL request to the shared client and never expands to neighboring/all dialects.
 
-The returned hit model is the same scholarly KWIC model used by text-scoped search: ordered hits, duplicates preserved, CAL file/subtext IDs, target coordinates, rendered context, the highlighted `target_text`, per-hit charset, and full-context URL. `total` here is the sum of CAL's per-form counts, as described under [Lemma forms](#lemma-forms). It equals CAL's grand total when CAL renders one; on single-form and all-zero pages CAL renders no grand total, and CAL-MCP computes the sum. When CAL displays a literal `error: line not found for <coordinate>` inside a dialect form, the result keeps that notice in an additional ordered `unrendered_hits` array, each with `coordinate`, verbatim `message` and owning `form_lemma_key`. Such an item is **not** a rendered `hit`, has no fabricated text, target token, or full-context URL, and contributes one to CAL's declared form and overall `total`. The `hits` array contains only genuinely rendered linked targets, so its length may be smaller than `total` when CAL could not render some examples. Unrecognized notices and contradictory form counts remain parser drift; text-scoped KWIC does not accept this diagnostic without separate source research. Full context for one selected rendered hit remains a separate explicit `cal_kwic_full_context` call.
+The returned hit model is the same scholarly KWIC model used by text-scoped search: ordered hits, duplicates preserved, CAL file/subtext IDs, target coordinates, rendered context, the highlighted `target_text`, per-hit charset, and full-context URL. When CAL supplies per-form summaries, `total` here is their sum, as described under [Lemma forms](#lemma-forms). Otherwise it is CAL's reported aggregate total. It equals CAL's grand total when CAL renders one; on single-form and all-zero pages CAL renders no grand total, and CAL-MCP computes the sum. When CAL displays a literal `error: line not found for <coordinate>` inside a dialect form, the result keeps that notice in an additional ordered `unrendered_hits` array, each with `coordinate`, verbatim `message` and owning `form_lemma_key`. Such an item is **not** a rendered `hit`, has no fabricated text, target token, or full-context URL, and contributes one to CAL's declared form and overall `total`. The `hits` array contains only genuinely rendered linked targets, so its length may be smaller than `total` when CAL could not render some examples. Unrecognized notices and contradictory form counts remain parser drift; text-scoped KWIC does not accept this diagnostic without separate source research. Full context for one selected rendered hit remains a separate explicit `cal_kwic_full_context` call.
 
 ### Lemma forms
 
@@ -124,9 +124,19 @@ CAL currently reports one-dialect KWIC **per lemma form**, and a result may incl
 
 - `forms`: CAL's ordered per-form summaries as `{lemma_key, total}`, including forms with zero examples;
 - each hit's `form_lemma_key`: the CAL form whose summary covers that hit;
-- `total`: the sum over forms, which is CAL's grand total when CAL renders one;
+- `total`: when summaries are present, the sum over forms, which is CAL's grand total when CAL renders one; otherwise CAL's reported aggregate total;
 - `empty_scope_ids`: `[dialect_id]` when every form reports no examples;
 - `requested_form_listed`: `true` when a CAL form summary carries the exact submitted key, `false` when summaries carry only other keys, and `null` when CAL reports no per-form summaries (always `null` for text-scoped KWIC).
+
+**Interpreting the exact submitted key:** use the matching entry in `forms`, never the aggregate `total` as a substitute. The following abbreviated examples illustrate the three states (other response fields omitted):
+
+| `requested_form_listed` | `forms` | `total` | What CAL reports for `n)qh N` |
+| --- | --- | --- | --- |
+| `false` | `[{"lemma_key":"n)qt) N","total":1},{"lemma_key":"nqh N","total":0}]` | 1 | No exact count supplied; not zero. |
+| `true` | `[{"lemma_key":"n)qh N","total":0},{"lemma_key":"nqh N","total":1}]` | 1 | Explicit zero for the requested form; one for a related form. |
+| `null` | `[]` | 0 | No per-form summaries; exact-form count unavailable (even if aggregate total is zero). |
+
+The first two rows illustrate the dialect 71 and 6 examples; the third is an illustrative text-scoped empty result. An explicit CAL zero is a report from CAL, not proof that the form is absent from the underlying corpus. Use the original response's `provenance.source_url`, or an explicit `cal_text_concordance` for a selected text; inspect a selected line/token with the existing context or token-analysis tools when appropriate. Keep counts from different scopes and routes separate. See [the dated discrepancy evidence](../research/issue-381-kwic-exact-form-guidance.md).
 
 On CAL's earlier table layout, a dialect page that renders only `total examples: N` and no per-form summaries returns `forms: []` and `form_lemma_key: null` on its hits, because CAL reported no forms.
 
