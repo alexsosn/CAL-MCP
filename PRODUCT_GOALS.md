@@ -14,11 +14,11 @@ Researchers of Aramaic, Syriac and Targum traditions should be able to use the e
 
 ## Minimum usable release
 
-An independently installed MCP server launches over stdio and a researcher/client can complete representative real, bounded CAL requests across the published tool surface with typed results, source links, honest unavailable/uncertain states, clear failures and documented rate/resource limits. Offline contract checks and limited live CAL smoke both matter. Distinguish released v0.1.0 from a source-only v0.2.0 candidate until PyPI/GitHub distribution is actually verified.
+An independently installed MCP server launches over stdio and a researcher/client can complete representative real, bounded CAL requests across the published tool surface with typed results, source links, honest unavailable/uncertain states, clear failures and documented rate/resource limits. Offline contract checks and limited live CAL smoke both matter. Distinguish published v0.1.0 and v0.2.0 from the access-policy patch v0.2.1 until its PyPI/GitHub distribution is actually verified.
 
 ## Scope boundary and priority
 
-CAL owns lexicon, text, bibliography and scholarly judgment. This service must not mirror, crawl, scrape in bulk, prefetch entire CAL corpora, persist CAL contents or manufacture linguistic analyses. Use one existing stdio/MCP transport, not separate adapters per CAL page. Keep Agora optional. Priority: finish and verify a truthful v0.2.0 release and first-researcher workflows before adding more specialized tools or generalized middleware.
+CAL owns lexicon, text, bibliography and scholarly judgment. This service must not mirror, crawl, scrape in bulk, prefetch entire CAL corpora, persist CAL contents or manufacture linguistic analyses. Use one existing stdio/MCP transport, not separate adapters per CAL page. Keep Agora optional. Priority: publish and verify the CAL access-policy patch v0.2.1 and first-researcher workflows before adding more specialized tools or generalized middleware.
 
 ## Autonomous-development decision rules
 

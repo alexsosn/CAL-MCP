@@ -1,4 +1,4 @@
-"""Prepublication contract for the reviewed v0.2.0 researcher release candidate.
+"""Prepublication contract for the reviewed v0.2.1 CAL access-policy patch.
 
 Pure local inspection: no CAL requests, no PyPI publication, no git tagging.
 """
@@ -16,14 +16,14 @@ def test_stable_candidate_version_without_mutating_historical_v01_contract() -> 
     project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]
     assert project["name"] == "cal-mcp"
     assert project["readme"] == "README.md"
-    assert project["version"] == "0.2.0"
+    assert project["version"] == "0.2.1"
     assert len(V01_PUBLIC_TOOLS) == 36
     assert len(CURRENT_PUBLIC_TOOLS) == 37
     assert V01_PUBLIC_TOOLS <= CURRENT_PUBLIC_TOOLS
     assert {"cal_bibliography_recent"} == CURRENT_PUBLIC_TOOLS - V01_PUBLIC_TOOLS
 
 
-def test_documentation_names_stable_unpublished_candidate_and_historical_pin() -> None:
+def test_documentation_distinguishes_patch_candidate_and_historical_releases() -> None:
     current_documents = (
         "README.md",
         "CHANGELOG.md",
@@ -35,6 +35,7 @@ def test_documentation_names_stable_unpublished_candidate_and_historical_pin() -
     )
     for path in current_documents:
         content = (ROOT / path).read_text(encoding="utf-8")
+        assert "0.2.1" in content, path
         assert "0.2.0" in content, path
         assert "release candidate" in content.lower(), path
         assert "0.2.0.dev0" not in content, path
@@ -47,8 +48,15 @@ def test_documentation_names_stable_unpublished_candidate_and_historical_pin() -
     assert "36" in readme and "37" in readme
     assert "v0.2.0 release candidate (not yet published)" not in installation.lower()
     assert "current confirmed pypi package pin remains" not in installation.lower()
-    assert 'pip install "cal-mcp==0.1.0"' in installation
-    assert 'pip install "cal-mcp==0.2.0"' not in installation
+    for document in (readme, installation):
+        assert 'pip install "cal-mcp==0.2.1"' in document
+        assert 'pip install "cal-mcp==0.1.0"' not in document
+        assert 'pip install "cal-mcp==0.2.0"' not in document
+        assert "until" in document or "After confirming" in document
+        assert "PyPI" in document
+        assert "checkout" in document
+    assert "https://github.com/alexsosn/CAL-MCP/releases/tag/v0.2.0" in readme
+    assert "https://github.com/alexsosn/CAL-MCP/releases/tag/v0.2.0" in installation
 
 
 def test_release_tag_pipeline_checks_full_37_47_same_artifact_before_pypi() -> None:

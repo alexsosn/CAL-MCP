@@ -1,6 +1,6 @@
 # Standalone MCP
 
-**Version guide:** Historical `cal-mcp==0.1.0` exposes 36 tools; v0.2.0 adds a 37th and retains local stdio transport. Its **release candidate** underwent full-tool smoke. Check [PyPI](https://pypi.org/project/cal-mcp/) for availability before selecting the version pin; updating repository source alone does not publish a package.
+**Version guide:** Historical `cal-mcp==0.1.0` exposes 36 tools; published v0.2.0 has 37. The **0.2.1 release candidate** retains local stdio transport and implements the agreed CAL endpoint limit. Use a reviewed source checkout until 0.2.1 is listed on [PyPI](https://pypi.org/project/cal-mcp/); earlier versions lack the fixed endpoint cap. See [Installation](../installation.md).
 
 CAL-MCP is designed to run as a normal local MCP server without Agora. The v0.1 release coordinate is `cal-mcp==0.1.0`, and the required v0.1 transport is stdio.
 
@@ -28,12 +28,12 @@ Starting the process does not itself send a CAL query. CAL traffic begins only w
 
 ## Client configuration
 
-Exact client configuration syntax differs by MCP client and changes independently of CAL-MCP. The stable v0.1 launch contract is the pinned package plus executable, arguments, and transport rather than a copied client-specific JSON schema.
+Exact client configuration syntax differs by MCP client and changes independently of CAL-MCP. The stable launch contract is the pinned package plus executable, arguments, and transport rather than a copied client-specific JSON schema.
 
-Release pin:
+Patch release pin (only once available on PyPI):
 
 ```text
-package: cal-mcp==0.1.0
+package: cal-mcp==0.2.1
 command: cal-mcp
 arguments: none
 transport: stdio
@@ -47,7 +47,7 @@ arguments: -m cal_mcp
 transport: stdio
 ```
 
-The client should launch the command in an environment where CAL-MCP and its dependencies are installed. Downstream metadata should pin the published `cal-mcp==0.1.0` package, not infer a release from the version string in a source checkout.
+The client should launch the command in an environment where CAL-MCP and its dependencies are installed. Downstream metadata must pin an actually published and verified package; do not infer a release from the version string in a source checkout. The previous `cal-mcp==0.1.0` downstream coordinate remains historical until a reviewed integration upgrade.
 
 ## Proxy and certificate environments
 
