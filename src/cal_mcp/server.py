@@ -556,7 +556,9 @@ async def cal_text_concordance(
 
     ``script`` is ``semitic`` (default) or ``transliteration``. Following a lemma into
     KWIC requires another explicit tool call. Rows CAL itself marks "no data found" have
-    ``cal_reports_no_data: true`` and may have a null ``lemma_key``.
+    ``cal_reports_no_data: true`` and may have a null ``lemma_key``. ``status`` is
+    ``not_found`` with no lemmas when CAL reports no data for the whole text; CAL does
+    this both for texts it has not lemmatized and for IDs that are not CAL texts.
 
     One explicit call submits at most one new logical CAL request. A completed cache hit
     performs no new upstream I/O.

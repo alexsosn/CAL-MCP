@@ -1698,3 +1698,13 @@ The [Bava Batra frequency index](https://cal.huc.edu/newconcord.php?text=71022&c
 **Implication.** For a complete inline row, preserve the blank gloss as an empty string. The required delimiter and link identity still verify the row. A blank gloss has no explicit CAL no-data marker.
 
 **Installed MCP verification.** The candidate wheel returned all 1,730 rows, including one blank `gloss` with `cal_reports_no_data: false`. A separate `cal_kwic_texts` call using the index key `lylyt) N` returned one hit at `7102201073127`. Both responses carried CAL URLs and retrieval timestamps. The successful run measured two sequential transport starts with retries disabled. An earlier index-only verification stopped after one request because the raw-HTML count of colon-ended rows overestimated the number of blank glosses.
+
+## R-102 — Text concordances report "no data found" for the whole text (2026-12-03, #392)
+
+`cal_text_concordance("74420")` (Mandaic, plain text rows per R-042) failed with `parser_drift: CAL text concordance contains no recognizable lemma rows`. Three bounded `newconcord.php` requests on 2026-12-03, sent one after another through `CalHttpClient` with caching off:
+
+- [`text=74420&cset=S`](https://cal.huc.edu/newconcord.php?text=74420&cset=S): HTTP 200, 2,202 bytes. The summary card has the heading `Frequencies of lemmas in text 74420`, the usual instruction line and one line `no data found for 74420`. There are no lemma rows and no KWIC links.
+- [`text=99999&cset=S`](https://cal.huc.edu/newconcord.php?text=99999&cset=S), an ID that is not a CAL text: HTTP 200 and the same page byte for byte apart from the ID.
+- [`text=55430&cset=S`](https://cal.huc.edu/newconcord.php?text=55430&cset=S) (Christian Palestinian Aramaic, plain text rows per R-042): HTTP 200, 109,066 bytes, an ordinary linked index (for example `ˀb, ˀbˀ n.m.: father`).
+
+**Implication.** CAL’s page-level `no data found for <text_id>` line is an explicit CAL no-data state, as with `NO LINES FOR … ARE CURRENTLY STORED` for text pages (D-018). Report it as `status: not_found` with no lemmas when it is the only content besides the matching heading. It does not show whether the text exists, because CAL renders it for an unused ID too. Plain text rows do not predict an empty index. The row-level `no data found for <label>` gloss (R-045) is unchanged.

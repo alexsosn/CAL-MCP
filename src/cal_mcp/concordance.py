@@ -66,6 +66,11 @@ class KwicScopeKind(StrEnum):
     DIALECT = "dialect"
 
 
+class TextConcordanceStatus(StrEnum):
+    FOUND = "found"
+    NOT_FOUND = "not_found"
+
+
 @dataclass(frozen=True, slots=True)
 class ConcordanceLemma:
     frequency: int
@@ -79,6 +84,7 @@ class ConcordanceLemma:
 @dataclass(frozen=True, slots=True)
 class TextConcordancePage:
     lemmas: tuple[ConcordanceLemma, ...]
+    status: TextConcordanceStatus = TextConcordanceStatus.FOUND
 
 
 @dataclass(frozen=True, slots=True)
@@ -144,11 +150,13 @@ class TextConcordanceResult:
     script: str
     lemmas: tuple[ConcordanceLemma, ...]
     provenance: ConcordanceProvenance
+    status: TextConcordanceStatus = TextConcordanceStatus.FOUND
 
     def to_dict(self) -> dict[str, object]:
         return {
             "text_id": self.text_id,
             "script": self.script,
+            "status": self.status.value,
             "lemmas": [_concordance_lemma_to_dict(item) for item in self.lemmas],
             "provenance": _provenance_to_dict(self.provenance),
         }
@@ -412,6 +420,22 @@ def parse_text_concordance_page(
     ]
     if len(markers) != 1 or markers[0].group(1) != requested_text_id:
         raise ConcordanceParseError("CAL text concordance marker does not match the request")
+
+    # CAL renders "no data found for <text id>" instead of rows both for a text it has not
+    # lemmatized (74420) and for an ID that is not a CAL text (99999), so this is CAL's
+    # explicit no-data state, not a claim about whether the text exists (R-102).
+    no_data_marker = f"{_NO_DATA_GLOSS_PREFIX}{requested_text_id}"
+    no_data_lines = [line for line in lines if line.text == no_data_marker]
+    if no_data_lines:
+        if len(no_data_lines) != 1 or any(
+            _FREQUENCY_RE.match(line.text) is not None
+            or any(_is_path(link.href, "showKWIC.php") for link in line.links)
+            for line in lines
+        ):
+            raise ConcordanceParseError(
+                "CAL text concordance mixes its no-data marker with lemma rows"
+            )
+        return TextConcordancePage(lemmas=(), status=TextConcordanceStatus.NOT_FOUND)
 
     inline_lemmas = _parse_inline_text_concordance_rows(
         lines,
@@ -746,6 +770,7 @@ class ConcordanceService:
             script=script,
             lemmas=result.value.lemmas,
             provenance=provenance,
+            status=result.value.status,
         )
 
     async def kwic_texts(
@@ -2059,6 +2084,7 @@ __all__ = [
     "KwicScopeKind",
     "TextConcordancePage",
     "TextConcordanceResult",
+    "TextConcordanceStatus",
     "parse_kwic_dialect_options",
     "parse_kwic_full_context_page",
     "parse_kwic_result",

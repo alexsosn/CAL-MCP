@@ -25,7 +25,14 @@ cal_text_concordance(
 
 This is CAL's **one-text lemma-frequency index**. It is not itself a KWIC hit list.
 
-The result preserves CAL's ordered rows with:
+The result has a `status`:
+
+- `found`: CAL returned the index rows described below;
+- `not_found` with an empty `lemmas` array: CAL's index page says `no data found for <text_id>` instead of listing rows. CAL shows this for a text it has not lemmatized (for example Mandaic `74420`) and identically for an ID that is not a CAL text (for example `99999`). So `not_found` does not tell you whether the text exists; use `cal_text_catalogue` or `cal_text_page` for that. A text whose page shows plain, unlinked rows can still have an index: Christian Palestinian Aramaic `55430` does.
+
+`not_found` is not parser drift. It is accepted only when the page has the heading for the requested text, exactly one `no data found for <text_id>` line for that same ID, and no lemma rows or KWIC links. A marker for another ID, a repeated marker, a marker next to lemma rows, or a heading with neither rows nor the marker fails closed as `parser_drift`.
+
+For `found`, the result preserves CAL's ordered rows with:
 
 - `frequency`;
 - canonical `lemma_key`, taken from the validated CAL KWIC link, or `null` on a row CAL marks as having no data when CAL's link key is not a valid key;
@@ -228,6 +235,7 @@ These states remain distinct:
 
 - a CAL result with an explicit zero total/no-examples marker is a valid empty KWIC result;
 - an exact full-context target-not-found marker for the requested coordinate is a valid typed `not_found` result;
+- an exact text-concordance `no data found for <text_id>` line for the requested text, with no lemma rows or KWIC links, is a valid typed `not_found` result;
 - caller validation errors fail before transport;
 - network, timeout, HTTP, maintenance/content, redirect, and oversized-response failures remain typed request-layer failures;
 - a successful-looking CAL page whose totals, target links, scope IDs, selector fields, route identity, target identity, lexical/comment links, or required semantic markers disagree raises `ConcordanceParseError`.
