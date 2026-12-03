@@ -583,6 +583,11 @@ async def cal_kwic_texts(
     ``cal_kwic_full_context`` shows the line's own tokens. ``script`` is
     ``roman``, ``hebrew``, or ``syriac``. Full context is never fetched automatically.
 
+    CAL provides no per-form summaries on this route: ``forms`` is empty and
+    ``requested_form_listed`` is null. ``total`` is the returned KWIC total, not an exact-form count.
+    For independent evidence, use one explicit ``cal_text_concordance`` lookup for the
+    selected text or inspect a selected hit's full context.
+
     One explicit call submits at most one new logical CAL request. A completed cache hit
     performs no new upstream I/O.
     """
@@ -631,10 +636,15 @@ async def cal_kwic_dialect(
     CAL reports this search per lemma form and may include related forms it groups with
     the requested key (for example ``nqh N`` hits for ``n)qh N``). Every hit is kept and
     carries CAL's ``form_lemma_key``; ``forms`` lists CAL's per-form counts, and ``total``
-    is their sum. In some dialects CAL lists only other forms (for example ``n)qt) N``
-    for ``n)qh N`` in dialect 71). ``requested_form_listed`` checks for the exact submitted
-    key among CAL's form summaries. CAL can return different form groups for keys with
-    ``T`` and ``+``. Each hit's ``target_text`` is the token CAL
+    is their sum, not necessarily the requested lemma's count. In some dialects CAL lists
+    only other forms (for example ``n)qt) N`` for ``n)qh N`` in dialect 71).
+    ``requested_form_listed`` false means no exact count for the submitted lemma, not zero.
+    When true, use the summary for the exact submitted key (including an explicit zero).
+    When null, CAL supplies no per-form summaries and the exact count is unavailable.
+    A zero aggregate total alone does not establish an exact-form zero. Inspect CAL's source
+    or use one explicit text concordance lookup in a selected text for independent evidence.
+    CAL can return different form groups for keys with ``T`` and ``+``.
+    Each hit's ``target_text`` is the token CAL
     highlights, as rendered and not verified: CAL sometimes highlights a neighbouring word
     or nothing (``null``).
 
