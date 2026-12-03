@@ -519,7 +519,8 @@ async def cal_token_analysis(
 
     ``coordinate`` is CAL's opaque machine coordinate and ``word_index`` is zero-based,
     matching the token metadata returned by ``cal_text_page``. Most current coordinates are
-    decimal; CPA can embed one lowercase subtext suffix between decimal segments, current
+    decimal. Jerusalem Talmud file 53300 includes a folio-side letter such as the b in
+    533001202b0802. CPA can embed a lowercase subtext suffix between decimal segments. Current
     Mandaic 74421/col embeds the literal col selector in its returned coordinate, and direct
     Mandaic files 74425 and 74429 expose their own evidence-backed letter forms. CAL-MCP preserves
     those returned handles verbatim rather than decoding or normalizing them. When CAL

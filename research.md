@@ -1460,6 +1460,14 @@ Focused evidence and bounded request details are recorded in `docs/research/issu
 
 **Implication:** Syriac category parsing preserves three navigation kinds: direct `text`, grouped `group`, and shallow `catalogue`. Peshitta book rows use `catalogue` and compose explicitly through `cal_text_catalogue(category_id=<returned upstream_id>)`; CAL-MCP does not prefetch chapters or expose private selector/form controls.
 
+## R-100 — Jerusalem Talmud line coordinates include a folio-side letter (2026-12-03, #382)
+
+The [Galilean catalogue](https://cal.huc.edu/showsubtexts.php?subtext=53) lists Shabbat as file `53300`, subtext `12`. Its [first page](https://cal.huc.edu/get_a_chapter.php?file=53300&sub=12&page=0) returns 48 lines and reports 18 pages. The token links on that page carry 14-character coordinates such as `533001202b0802`. They start with file `53300`, two tractate digits and two folio digits, followed by one of CAL’s observed side letters `a`–`d` and four digits.
+
+[Word index 1 on that line](https://cal.huc.edu/getlex.php?coord=533001202b0802&word=1) returns a linked analysis for `)ty V` through the existing token-analysis parser. CAL supplies an explicit no-data response for indexes 4 and 6. Index 0 returns a separate post-table markup shape that the existing token-analysis parser rejects. That failure concerns the lexical response, after the coordinate has already been accepted.
+
+**Implication.** Validate the observed shape on Jerusalem Talmud text pages and bind it to the requested file and tractate. Preserve the coordinate and word index exactly for the existing token-analysis request. Both operations keep their current request budgets.
+
 ## R-081 — Current Peshitta token sense outlines omit closing dialect tags
 
 **Observed:** 2026-10-10, Peshitta John 1:1–4, `getlex.php?coord=620430101&word=1`; see release-blocking issue #261 and `docs/research/issue-261-unclosed-dial-outline.md`. CAL emits an unclosed inner `<dial title="except for OA">-OA</sup>` inside a `span.dial-tag > sup` sense outline after a valid linked `)yt V` token result table. A blind depth counter treated the legitimate following `<hr>` as still inside the outline, rejecting common verbs and particles as parser drift. The parser must implicitly close only the direct `sup > dial` mismatch when `sup` closes; other unbalanced markup, stray post-table text and in-outline `<hr>` stay parser drift. This is a bounded structural repair, not a new source model or tolerance for arbitrary malformed CAL HTML. A complete 37-token live acceptance also depends on request pacing issue #262 and is deliberately separate from offline fixture tests.

@@ -111,6 +111,11 @@ Only that recognized semantic state maps to `status: "not_found"`. An HTTP-succe
 
 This operation is an explicit scholarly-provenance follow-up. `cal_text_catalogue`, `cal_text_search`, and `cal_text_page` do not prefetch it.
 
+For Jerusalem Talmud file `53300`, pass the tractate ID returned by the catalogue.
+For example, Shabbat uses `subtext_id="12"`. The page preserves folio-side coordinates
+such as `533001202b0802`, which you can pass with the returned word index to
+`cal_token_analysis`.
+
 ## `cal_text_line_comments`
 
 ```text
