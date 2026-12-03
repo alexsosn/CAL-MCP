@@ -584,7 +584,8 @@ async def cal_kwic_texts(
     ``roman``, ``hebrew``, or ``syriac``. Full context is never fetched automatically.
 
     CAL provides no per-form summaries on this route: ``forms`` is empty and
-    ``requested_form_listed`` is null. ``total`` is the returned KWIC total, not an exact-form count.
+    ``requested_form_listed`` is null. ``total`` is the returned KWIC total,
+    not an exact-form count.
     For separate evidence, use one explicit ``cal_text_concordance`` lookup for the
     selected text or inspect a selected hit's full context.
 
