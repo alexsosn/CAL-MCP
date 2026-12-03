@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import bisect
 import math
 import time
 from collections import deque
@@ -36,6 +37,7 @@ _RATE_LIMIT_COOLDOWN_SECONDS = 60
 _ROLLING_WINDOW_SECONDS = 60.0
 _DEFAULT_ROLLING_WINDOW_ATTEMPTS = 8
 _GETLEX_ROLLING_WINDOW_ATTEMPTS = 6
+_GETLEX_PATH = "getlex.php"
 _MAX_ROLLING_WINDOW_ATTEMPTS = 25
 
 
@@ -138,6 +140,14 @@ class CalFetchResult(Generic[T]):
     retrieved_at: datetime
     cache_hit: bool
     cache_age_seconds: float | None = None
+
+
+def _is_getlex_path(path: str) -> bool:
+    """Whether a validated, normalized request path may reach a CAL getlex.php script.
+
+    Conservative: any path segment named getlex.php (in any letter case) counts.
+    """
+    return _GETLEX_PATH in path.casefold().split("/")
 
 
 def _is_finite_config_number(value: int | float) -> bool:
@@ -339,7 +349,10 @@ class CalHttpClient:
         self._next_attempt_at = 0.0
         self._rate_limited_until = 0.0
         self._recent_transport_starts: deque[float] = deque()
-        self._recent_getlex_starts: deque[float] = deque()
+        # getlex.php requests are counted from when each transport call returned
+        # (requests still in flight hold a slot); see _check_getlex_window.
+        self._recent_getlex_returns: deque[float] = deque()
+        self._getlex_in_flight = 0
         self._semaphore = asyncio.Semaphore(self.config.max_concurrency)
         cache_entries = self.config.cache_max_entries if self.config.cache_enabled else 0
         self._cache: MemoryResponseCache[Any] = MemoryResponseCache(
@@ -711,18 +724,43 @@ class CalHttpClient:
             remaining = starts[0] + _ROLLING_WINDOW_SECONDS - now
             raise CalLocalRequestBudgetError(max(1, math.ceil(remaining)))
 
+    def _check_getlex_window(self, now: float) -> None:
+        # CAL limits getlex.php to six requests per minute as they arrive. A request
+        # reaches CAL no later than its transport call returns, so a slot is held while
+        # the call is in flight and freed only strictly more than 60 s after it returned.
+        # Then no closed 60 s interval at CAL can contain a seventh request, whatever the
+        # network delay.
+        returns = self._recent_getlex_returns
+        cutoff = now - _ROLLING_WINDOW_SECONDS
+        while returns and returns[0] < cutoff:
+            returns.popleft()
+        used = len(returns) + self._getlex_in_flight
+        if used < _GETLEX_ROLLING_WINDOW_ATTEMPTS:
+            return
+        must_expire = used - _GETLEX_ROLLING_WINDOW_ATTEMPTS + 1
+        if must_expire <= len(returns):
+            remaining = returns[must_expire - 1] + _ROLLING_WINDOW_SECONDS - now
+        else:
+            # In-flight requests return within the total timeout.
+            remaining = self.config.total_timeout_seconds + _ROLLING_WINDOW_SECONDS
+        raise CalLocalRequestBudgetError(math.floor(remaining) + 1)
+
     def _check_rolling_window(self, now: float, *, is_getlex: bool) -> None:
         limit = self.config.max_cal_attempts_per_60s
         if limit is not None:
             self._check_window(self._recent_transport_starts, limit, now)
         if is_getlex:
-            self._check_window(self._recent_getlex_starts, _GETLEX_ROLLING_WINDOW_ATTEMPTS, now)
+            self._check_getlex_window(now)
 
     def _record_transport_start(self, now: float, *, is_getlex: bool) -> None:
         if self.config.max_cal_attempts_per_60s is not None:
             self._recent_transport_starts.append(now)
         if is_getlex:
-            self._recent_getlex_starts.append(now)
+            self._getlex_in_flight += 1
+
+    def _record_getlex_return(self) -> None:
+        self._getlex_in_flight -= 1
+        bisect.insort(self._recent_getlex_returns, self._clock())
 
     async def _reserve_attempt(
         self,
@@ -772,13 +810,20 @@ class CalHttpClient:
         *,
         rate_limit_retry_guard: tuple[float, CalUpstreamError] | None = None,
     ) -> CalResponse:
+        is_getlex = _is_getlex_path(request.path)
         async with self._semaphore:
             async with asyncio.timeout(self.config.total_timeout_seconds):
                 await self._reserve_attempt(
-                    is_getlex=request.path == "getlex.php",
+                    is_getlex=is_getlex,
                     rate_limit_retry_guard=rate_limit_retry_guard,
                 )
-                return await self._transport(request, self.config)
+                if not is_getlex:
+                    return await self._transport(request, self.config)
+                # _reserve_attempt counted this getlex request as in flight.
+                try:
+                    return await self._transport(request, self.config)
+                finally:
+                    self._record_getlex_return()
 
     async def _backoff(self, attempt: int) -> None:
         delay = min(
