@@ -443,11 +443,13 @@ def parse_text_concordance_page(
         marker_index = page_no_data[0][0]
         between = lines[heading_index + 1 : marker_index]
         # The unlinked marker follows the heading, after at most CAL's unlinked instruction
-        # line. The raw-body check also sees KWIC links with empty text, which _parse_lines drops.
+        # line, and only linked page chrome (CAL's footer) follows it. The raw-body check also
+        # sees KWIC links with empty text, which _parse_lines drops.
         if (
             marker_index <= heading_index
             or len(between) > 1
             or any(line.links for line in (*between, lines[marker_index]))
+            or any(not line.links for line in lines[marker_index + 1 :])
             or b"showkwic" in response.body.lower()
             or any(_FREQUENCY_RE.match(line.text) is not None for line in lines)
         ):

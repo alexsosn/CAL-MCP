@@ -68,6 +68,21 @@ def test_cal_no_data_marker_tolerates_surrounding_whitespace() -> None:
     assert page.status is TextConcordanceStatus.NOT_FOUND
 
 
+def test_cal_no_data_marker_may_be_followed_by_linked_page_chrome() -> None:
+    page = parse_text_concordance_page(
+        _response(
+            _page(
+                _MARKER,
+                '<div class="cal-footer"><a href="/newtextmenu.html">Text Browser</a></div>',
+            )
+        ),
+        requested_text_id="74420",
+        requested_charset="S",
+    )
+
+    assert page.status is TextConcordanceStatus.NOT_FOUND
+
+
 def test_cal_no_data_marker_may_follow_the_heading_directly() -> None:
     page = parse_text_concordance_page(
         _response(_page(_MARKER, instruction="")),
@@ -155,6 +170,18 @@ _KWIC_ROW = (
         pytest.param(
             _page('<p><a href="/newtextmenu.html">no data found for 74420</a></p>', instruction=""),
             id="marker-as-footer-link-text",
+        ),
+        pytest.param(
+            _page(_MARKER, "<p>ˀb, ˀbˀ n.m.: father</p>"),
+            id="marker-then-unlinked-row",
+        ),
+        pytest.param(
+            _page(_MARKER, "<p>ˀb, ˀbˀ n.m. (4): father</p>"),
+            id="marker-then-row-with-trailing-frequency",
+        ),
+        pytest.param(
+            _page(_MARKER, "<!-- see showKWIC.php -->"),
+            id="marker-with-showkwic-anywhere-in-body",
         ),
         pytest.param(_page(), id="heading-without-marker-or-rows"),
         pytest.param(

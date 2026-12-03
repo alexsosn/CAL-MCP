@@ -297,8 +297,9 @@ comment coordinates. All plain rows have empty token lists.
 
 **Amendment (2026-12-03, issue #392, R-102).** A text-concordance page that carries
 CAL’s heading for the requested text, then (after at most one unlinked line) exactly one
-unlinked `no data found for <text_id>` line, and no frequency rows or `showKWIC` links,
-returns `status: not_found` with no lemmas. CAL renders the same page for an unlemmatized
+unlinked `no data found for <text_id>` line followed only by linked lines, with no
+frequency rows and no `showkwic` text anywhere in the raw page, returns
+`status: not_found` with no lemmas. CAL renders the same page for an unlemmatized
 text and for an arbitrary ID, so the status does not assert whether the text exists. A
 page-level no-data line for another ID, and any other empty or mixed page, stay parser
 drift.

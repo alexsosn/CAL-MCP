@@ -34,10 +34,11 @@ The result has a `status`:
 
 - the page has the heading for the requested text;
 - exactly one unlinked `no data found for <text_id>` line names that same ID;
-- that line follows the heading directly, or after one unlinked line (CAL's current instruction line);
-- the page has no frequency rows and no `showKWIC` link anywhere, including links with no text.
+- that line follows the heading directly, or after one other unlinked line (currently CAL's instruction line);
+- every line after it carries a link (currently only CAL's footer);
+- no line starts with a frequency (`<number>:`), and the raw page contains the text `showKWIC` nowhere, in any letter case (this also catches KWIC links with no visible text).
 
-Any other page-level `no data found for <number>` line, a repeated marker, a marker in another position, a marker next to lemma rows, or a heading with neither rows nor the marker fails closed as `parser_drift`.
+Any other page-level `no data found for <number>` line, a repeated marker, a marker in another position, a marker followed by unlinked content, a marker next to lemma rows, or a heading with neither rows nor the marker fails closed as `parser_drift`.
 
 For `found`, the result preserves CAL's ordered rows with:
 
@@ -242,7 +243,7 @@ These states remain distinct:
 
 - a CAL result with an explicit zero total/no-examples marker is a valid empty KWIC result;
 - an exact full-context target-not-found marker for the requested coordinate is a valid typed `not_found` result;
-- an exact, unlinked text-concordance `no data found for <text_id>` line for the requested text, directly after its heading or CAL's instruction line, on a page with no lemma rows or KWIC links, is a valid typed `not_found` result;
+- an exact, unlinked text-concordance `no data found for <text_id>` line for the requested text, in the position and on the otherwise empty page described under `cal_text_concordance`, is a valid typed `not_found` result;
 - caller validation errors fail before transport;
 - network, timeout, HTTP, maintenance/content, redirect, and oversized-response failures remain typed request-layer failures;
 - a successful-looking CAL page whose totals, target links, scope IDs, selector fields, route identity, target identity, lexical/comment links, or required semantic markers disagree raises `ConcordanceParseError`.
