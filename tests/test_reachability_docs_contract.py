@@ -28,7 +28,7 @@ def _boundary_section() -> str:
     return section if next_heading < 0 else section[:next_heading]
 
 
-def test_public_index_recognizes_completed_followups_and_unreleased_snapshot() -> None:
+def test_public_index_recognizes_completed_followups_and_published_patch() -> None:
     section = _boundary_section().casefold()
     assert "targum" in section
     assert "cal_targum_concordance_examples" in section
@@ -36,7 +36,8 @@ def test_public_index_recognizes_completed_followups_and_unreleased_snapshot() -
     assert "published v0.1.0" in section
     assert "completed" in section and "#39" in section
     assert "v0.2.0" in section
-    assert "release candidate" in section
+    assert "published v0.2.1" in section
+    assert "release candidate" not in section
     assert "cal_bibliography_recent" in section
 
     # Do not resurrect historical resolved routes as outstanding reachability gaps.

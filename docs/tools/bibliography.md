@@ -1,6 +1,6 @@
 # CAL bibliography search
 
-The published **v0.2.0** tool set exposes five bounded bibliography operations (four in v0.1.0). The **0.2.1 release candidate** retains these tools and implements the updated CAL access policy; see [Installation](../installation.md) and check [PyPI](https://pypi.org/project/cal-mcp/) for patch availability. Each valid explicit operation submits at most one new logical CAL request to the shared client. Author-prefix discovery and exact-author retrieval are intentionally separate calls; CAL-MCP does not choose an author, follow bibliography tags, traverse the archive, or build a local index.
+The published **v0.2.0** and **v0.2.1** tool sets expose five bounded bibliography operations (four in v0.1.0). v0.2.1 also implements the updated CAL access policy; see [Installation](../installation.md). Each valid explicit operation submits at most one new logical CAL request to the shared client. Author-prefix discovery and exact-author retrieval are intentionally separate calls; CAL-MCP does not choose an author, follow bibliography tags, traverse the archive, or build a local index.
 
 ## Which tool to use
 

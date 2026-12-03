@@ -1,6 +1,6 @@
 # Installation
 
-**Version guide:** Published [`cal-mcp==0.1.0`](https://pypi.org/project/cal-mcp/0.1.0/) has 36 tools; [v0.2.0](https://github.com/alexsosn/CAL-MCP/releases/tag/v0.2.0) has 37 and passed all 47 live scenarios in [release run 47001268962](https://github.com/alexsosn/CAL-MCP/actions/runs/47001268962). The **0.2.1 release candidate** retains those tools, adds the fixed six-request `getlex.php` ceiling, and requires positive token analysis at release. Verify [PyPI](https://pypi.org/project/cal-mcp/) before installing the patch. Earlier distributions lack the new endpoint cap; do not use them for automated word analysis without independently enforcing the agreed rate.
+**Version guide:** Published [`cal-mcp==0.1.0`](https://pypi.org/project/cal-mcp/0.1.0/) has 36 tools; [v0.2.0](https://github.com/alexsosn/CAL-MCP/releases/tag/v0.2.0) has 37 and passed all 47 live scenarios in [release run 47001268962](https://github.com/alexsosn/CAL-MCP/actions/runs/47001268962). The current **[v0.2.1 release](https://github.com/alexsosn/CAL-MCP/releases/tag/v0.2.1)** retains those tools, adds the fixed six-request `getlex.php` ceiling, and passed the strict 47-scenario gate with a positive token analysis in [release run 47080434606](https://github.com/alexsosn/CAL-MCP/actions/runs/47080434606) before [PyPI](https://pypi.org/project/cal-mcp/0.2.1/) publication. Earlier distributions lack the new endpoint cap; do not use them for automated word analysis without independently enforcing the agreed rate.
 
 The v0.1 release coordinate is `cal-mcp==0.1.0`. The repository release workflow publishes that exact version from the `v0.1.0` tag after deterministic tests, built-artifact validation, and the bounded CAL live smoke pass.
 
@@ -23,13 +23,13 @@ These historical compatibility results concern their tested artifacts, not every
 
 ## Install the released package
 
-After confirming 0.2.1 is published on PyPI, install the exact access-policy patch:
+Install the exact current release, the access-policy patch:
 
 ```bash
 python -m pip install "cal-mcp==0.2.1"
 ```
 
-If it is not yet available, use the reviewed repository checkout below. Avoid an unpinned install when reproducible integration metadata is required. The v0.1 and v0.2.0 release coordinates are historical; neither implements the new fixed endpoint cap.
+Avoid an unpinned install when reproducible integration metadata is required. The v0.1.0 and v0.2.0 release coordinates are historical; neither implements the fixed endpoint cap.
 
 ## Install from a repository checkout
 
@@ -97,7 +97,7 @@ The v0.1 release pipeline builds one wheel and one source distribution. Before p
 
 The v0.1.0 package was actually published through the linked tagged workflow. A later source merge alone never changes the already published release artifacts. The [v0.1.0 publication record](research/issue-15-publication.md) binds the immutable release to its validated distributions.
 
-The **v0.2.0 release pipeline** upgrades the tag-triggered exact-wheel publication gate to **all 37 tools across 47 scenarios**: 21 dependent, 13 independent and 13 representative cases run sequentially on the same installed wheel. Each runner enforces its separate 25-CAL-attempt ceiling, no retries, and at least 60 seconds between CAL operations; the release job waits another minute between suites. The nonpublishing development-wheel full smoke passed with **49 measured CAL HTTP attempts** (22+13+14), distinct from the **46 CAL-backed tool invocations**. The historical v0.1.0 release behavior above remains unchanged. The actual v0.2.0 tagged pipeline passed all 47 scenarios, with token analysis explicitly successful (49 CAL starts), and the publishing jobs succeeded. A new exact tagged artifact must pass the same strict gate for 0.2.1; source metadata by itself does not establish publication.
+The **v0.2.0 release pipeline** upgrades the tag-triggered exact-wheel publication gate to **all 37 tools across 47 scenarios**: 21 dependent, 13 independent and 13 representative cases run sequentially on the same installed wheel. Each runner enforces its separate 25-CAL-attempt ceiling, no retries, and at least 60 seconds between CAL operations; the release job waits another minute between suites. The nonpublishing development-wheel full smoke passed with **49 measured CAL HTTP attempts** (22+13+14), distinct from the **46 CAL-backed tool invocations**. The historical v0.1.0 release behavior above remains unchanged. The actual v0.2.0 tagged pipeline passed all 47 scenarios, with token analysis explicitly successful (49 CAL starts), and the publishing jobs succeeded. The v0.2.1 tagged pipeline ([run 47080434606](https://github.com/alexsosn/CAL-MCP/actions/runs/47080434606)) passed the same strict gate on its exact wheel, 47/47 scenarios with 49 CAL starts (22+13+14) and a positive token analysis, before PyPI publication. Source metadata by itself does not establish publication.
 
 ## Development checks
 

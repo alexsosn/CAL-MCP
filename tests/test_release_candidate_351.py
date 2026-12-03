@@ -23,7 +23,7 @@ def test_stable_candidate_version_without_mutating_historical_v01_contract() -> 
     assert {"cal_bibliography_recent"} == CURRENT_PUBLIC_TOOLS - V01_PUBLIC_TOOLS
 
 
-def test_documentation_distinguishes_patch_candidate_and_historical_releases() -> None:
+def test_documentation_distinguishes_published_patch_and_historical_releases() -> None:
     current_documents = (
         "README.md",
         "CHANGELOG.md",
@@ -37,7 +37,11 @@ def test_documentation_distinguishes_patch_candidate_and_historical_releases() -
         content = (ROOT / path).read_text(encoding="utf-8")
         assert "0.2.1" in content, path
         assert "0.2.0" in content, path
-        assert "release candidate" in content.lower(), path
+        current = content
+        if path == "CHANGELOG.md":
+            # Older sections keep historical candidate notes; the 0.2.1 section must not.
+            current = content.split("## 0.2.1", 1)[1].split("\n## ", 1)[0]
+        assert "release candidate" not in current.lower(), path
         assert "0.2.0.dev0" not in content, path
         assert "0.1.0" in content, path
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
@@ -52,9 +56,12 @@ def test_documentation_distinguishes_patch_candidate_and_historical_releases() -
         assert 'pip install "cal-mcp==0.2.1"' in document
         assert 'pip install "cal-mcp==0.1.0"' not in document
         assert 'pip install "cal-mcp==0.2.0"' not in document
-        assert "until" in document or "After confirming" in document
+        # Published on 2026-12-03: no pre-publication conditions remain.
+        assert "After confirming" not in document
+        assert "does not list 0.2.1 yet" not in document
         assert "PyPI" in document
-        assert "checkout" in document
+        assert "https://github.com/alexsosn/CAL-MCP/releases/tag/v0.2.1" in document
+    assert "checkout" in installation
     assert "https://github.com/alexsosn/CAL-MCP/releases/tag/v0.2.0" in readme
     assert "https://github.com/alexsosn/CAL-MCP/releases/tag/v0.2.0" in installation
 

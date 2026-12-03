@@ -2,7 +2,7 @@
 
 CAL-MCP is a read-only MCP adapter for the [Comprehensive Aramaic Lexicon](https://cal.huc.edu/). It sends bounded, user-initiated requests to CAL and returns structured CAL results with adapter provenance. It does not bundle, mirror, or reinterpret the CAL database.
 
-> **Version guide:** The [v0.1.0 release](https://github.com/alexsosn/CAL-MCP/releases/tag/v0.1.0) has 36 tools; [v0.2.0](https://github.com/alexsosn/CAL-MCP/releases/tag/v0.2.0) has 37 and passed all 47 live scenarios. The **0.2.1 release candidate** retains those tools and implements the agreed CAL word-analysis limit. Use a reviewed source checkout until the patch is listed on [PyPI](https://pypi.org/project/cal-mcp/); see [Installation](installation.md). Earlier versions lack the new fixed endpoint cap. Agora registration is merged, but its candidate v1.1 marketplace release is separate; see [Agora handoff](integrations/agora.md).
+> **Version guide:** The [v0.1.0 release](https://github.com/alexsosn/CAL-MCP/releases/tag/v0.1.0) has 36 tools; [v0.2.0](https://github.com/alexsosn/CAL-MCP/releases/tag/v0.2.0) has 37 and passed all 47 live scenarios. The current **[v0.2.1 release](https://github.com/alexsosn/CAL-MCP/releases/tag/v0.2.1)** keeps those tools and enforces the word-analysis limit agreed with CAL; install `cal-mcp==0.2.1` from [PyPI](https://pypi.org/project/cal-mcp/) (see [Installation](installation.md)). Earlier versions lack that endpoint cap. Agora registration is merged, but its candidate v1.1 marketplace release is separate; see [Agora handoff](integrations/agora.md).
 
 Start with [Getting started](getting-started.md). For local setup, see [Installation](installation.md) and [Standalone MCP](integrations/standalone-mcp.md).
 
@@ -32,7 +32,7 @@ Start with [Getting started](getting-started.md). For local setup, see [Installa
 
 The Targum concordance and Hebrew-reflex example follow-ups are already implemented and included in **published v0.1.0**, using `cal_targum_concordance_examples` and `cal_targum_reflex_examples`. Their selectors must come from a previous explicit CAL-backed call; examples are never prefetched.
 
-Completed [#39](https://github.com/alexsosn/CAL-MCP/issues/39) added `cal_bibliography_recent()` to the published **v0.2.0** tool set. The reviewed implementation does **not** change pinned v0.1.0 installs. The 0.2.1 release candidate retains the full 37-tool surface and adds the agreed `getlex.php` ceiling; it is published only after its own tagged release gate passes. Other CAL URLs are not automatically MCP-followable merely because they are preserved as provenance.
+Completed [#39](https://github.com/alexsosn/CAL-MCP/issues/39) added `cal_bibliography_recent()` to the published **v0.2.0** tool set. The reviewed implementation does **not** change pinned v0.1.0 installs. The **published v0.2.1** patch retains the full 37-tool surface and adds the agreed `getlex.php` ceiling; it passed its own tagged release gate. Other CAL URLs are not automatically MCP-followable merely because they are preserved as provenance.
 
 CAL's text-browser **show all** presentation is deliberately **not exposed** as a separate MCP operation because it removes the page bound. Use bounded `cal_text_page(..., page=...)` calls and explicit returned page navigation instead.
 
