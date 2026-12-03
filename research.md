@@ -1719,10 +1719,11 @@ After review, the check was tightened to the rule in `docs/tools/concordance.md`
 
 Offline, the captured full `74420` and `99999` pages still give `not_found`, and `55430` gives `found` with 1,047 rows.
 
-On 2026-12-04, three attempts to repeat the stdio check for `74420`, using a wheel built from an intermediate tightened commit, each ended in `network: CAL request timeout`. Those runs used the server's default client settings, which retry a timeout once, so they made at most six transport starts. No further attempts were made. The final code has therefore not been checked live, and the installed-stdio acceptance item of #392 is still open.
+Later on 2026-12-03 (UTC), while CAL was offline for a few hours, three attempts to repeat the stdio check for `74420`, using a wheel built from an intermediate tightened commit, each ended in `network: CAL request timeout`. Those runs used the server's default client settings, which retry a timeout once, so they made at most six transport starts. No further attempts were made while CAL was down. Once CAL was back, a wheel built from the final code (`0277145`) and installed in a fresh environment returned `status: not_found`, no lemmas and CAL provenance for `74420` over MCP stdio (retrieved 2026-12-03T23:36:19Z), in one request.
 
 Requests for #392 so far:
 - one connected-tool call for `74420`;
 - the three evidence requests above;
 - two stdio runs on the first candidate (three requests: the first run's client script failed after its `74420` request);
-- the three timed-out rechecks.
+- the three timed-out rechecks;
+- one successful final recheck.
