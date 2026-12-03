@@ -32,13 +32,17 @@ def _fixture() -> bytes:
     return (FIXTURES / "text_concordance_74420_no_data_current.html").read_bytes()
 
 
-def _page(*card_lines: str, text_id: str = "74420") -> bytes:
+_INSTRUCTION = "<p>Select a link to view a full KWIC of a particular lemma in this text.</p>"
+_MARKER = "<p>no data found for 74420</p>"
+
+
+def _page(*card_lines: str, text_id: str = "74420", instruction: str = _INSTRUCTION) -> bytes:
     lines = "\n".join(card_lines)
     return f"""
     <html><body>
     <div class="summary-card">
     <h3>Frequencies of lemmas in text {text_id}</h3>
-    <p>Select a link to view a full KWIC of a particular lemma in this text.</p>
+    {instruction}
     {lines}
     </div>
     </body></html>
@@ -57,6 +61,16 @@ def test_cal_no_data_index_is_not_found_with_no_lemmas() -> None:
 def test_cal_no_data_marker_tolerates_surrounding_whitespace() -> None:
     page = parse_text_concordance_page(
         _response(_page("<p>  no data found for\n 74420 </p>")),
+        requested_text_id="74420",
+        requested_charset="S",
+    )
+
+    assert page.status is TextConcordanceStatus.NOT_FOUND
+
+
+def test_cal_no_data_marker_may_follow_the_heading_directly() -> None:
+    page = parse_text_concordance_page(
+        _response(_page(_MARKER, instruction="")),
         requested_text_id="74420",
         requested_charset="S",
     )
@@ -99,6 +113,48 @@ _KWIC_ROW = (
                 "term</a></p>",
             ),
             id="marker-with-stray-kwic-link",
+        ),
+        pytest.param(
+            _page(f"<div>{_KWIC_ROW}</div>", "<p>no data found for 74421</p>"),
+            id="foreign-marker-beside-valid-rows",
+        ),
+        pytest.param(
+            _page(
+                _MARKER,
+                '<p><a href="/showKWIC.php?lemma=%29b+N&amp;charset=S&amp;texts=74420"></a></p>',
+            ),
+            id="marker-with-empty-text-kwic-link",
+        ),
+        pytest.param(
+            _page(_MARKER, '<p>(4) <a href="/showKWIC2.php?lemma=%29b+N">x</a> father</p>'),
+            id="marker-with-rows-in-another-format",
+        ),
+        pytest.param(
+            _page(
+                _MARKER,
+                "<table><tr><td>4</td><td>"
+                '<a href="/showKWIC.php?lemma=%29b+N&amp;charset=S&amp;texts=74420">term</a>'
+                "</td><td>: father</td></tr></table>",
+            ),
+            id="marker-with-legacy-table-row",
+        ),
+        pytest.param(
+            _page("<p>Index notes</p>", _MARKER),
+            id="marker-after-two-lines",
+        ),
+        pytest.param(
+            _page(_MARKER, instruction='<p><a href="/newtextmenu.html">Text Browser</a></p>'),
+            id="marker-after-a-linked-line",
+        ),
+        pytest.param(
+            _page(
+                instruction="",
+            ).replace(b"<h3>", b"<p>no data found for 74420</p><h3>"),
+            id="marker-before-heading",
+        ),
+        pytest.param(
+            _page('<p><a href="/newtextmenu.html">no data found for 74420</a></p>', instruction=""),
+            id="marker-as-footer-link-text",
         ),
         pytest.param(_page(), id="heading-without-marker-or-rows"),
         pytest.param(

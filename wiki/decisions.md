@@ -296,10 +296,12 @@ file identity and displayed coordinate agree. Surrounding rows use only CAL’s 
 comment coordinates. All plain rows have empty token lists.
 
 **Amendment (2026-12-03, issue #392, R-102).** A text-concordance page that carries
-CAL’s heading for the requested text and exactly one `no data found for <text_id>` line,
-with no lemma rows or KWIC links, returns `status: not_found` with no lemmas. CAL renders
-the same page for an unlemmatized text and for an unused ID, so the status does not
-assert whether the text exists. Any other empty or mixed page stays parser drift.
+CAL’s heading for the requested text, then (after at most one unlinked line) exactly one
+unlinked `no data found for <text_id>` line, and no frequency rows or `showKWIC` links,
+returns `status: not_found` with no lemmas. CAL renders the same page for an unlemmatized
+text and for an arbitrary ID, so the status does not assert whether the text exists. A
+page-level no-data line for another ID, and any other empty or mixed page, stay parser
+drift.
 
 ## D-019 — Mandaic subtext identity is distinct from pagination
 
