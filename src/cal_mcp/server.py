@@ -636,8 +636,9 @@ async def cal_kwic_dialect(
     CAL reports this search per lemma form and may include related forms it groups with
     the requested key (for example ``nqh N`` hits for ``n)qh N``). Every hit is kept and
     carries CAL's ``form_lemma_key``; ``forms`` lists CAL's per-form counts, and ``total``
-    is their sum when forms are supplied, not necessarily the requested lemma's count. In some dialects CAL lists
-    only other forms (for example ``n)qt) N`` for ``n)qh N`` in dialect 71).
+    is their sum when forms are supplied, not necessarily the requested lemma's count.
+    In some dialects CAL lists only other forms (for example ``n)qt) N`` for ``n)qh N``
+    in dialect 71).
     ``requested_form_listed`` false means no exact count for the submitted lemma, not zero.
     When true, use the summary for the exact submitted key (including an explicit zero).
     When null, CAL supplies no per-form summaries and the exact count is unavailable.
