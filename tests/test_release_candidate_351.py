@@ -37,8 +37,11 @@ def test_documentation_distinguishes_published_patch_and_historical_releases() -
         content = (ROOT / path).read_text(encoding="utf-8")
         assert "0.2.1" in content, path
         assert "0.2.0" in content, path
-        if path != "CHANGELOG.md":  # the changelog keeps historical candidate notes
-            assert "release candidate" not in content.lower(), path
+        current = content
+        if path == "CHANGELOG.md":
+            # Older sections keep historical candidate notes; the 0.2.1 section must not.
+            current = content.split("## 0.2.1", 1)[1].split("\n## ", 1)[0]
+        assert "release candidate" not in current.lower(), path
         assert "0.2.0.dev0" not in content, path
         assert "0.1.0" in content, path
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
