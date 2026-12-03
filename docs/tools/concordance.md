@@ -88,7 +88,7 @@ The result preserves:
 - absolute `full_context_url`;
 - `form_lemma_key`: always `null` for text-scoped KWIC, because CAL does not report forms there;
 - `forms`: always empty for text-scoped KWIC;
-- `requested_form_listed`: always `null` for text-scoped KWIC;
+- `requested_form_listed`: always `null` for text-scoped KWIC; CAL supplies no per-form summaries here, so `total` is not an exact-form count;
 - `empty_scope_ids` for requested texts CAL explicitly reports as having no examples.
 
 CAL-MCP does **not** deduplicate, rerank, or statistically summarize hits. It also does not follow `full_context_url` automatically. To inspect one selected hit, pass that hit's typed `file_id`, `target_coordinate`, `charset`, and optional `subtext_id` to `cal_kwic_full_context`. Arbitrary caller-supplied URLs are not accepted by that follow-up.
@@ -127,6 +127,16 @@ CAL currently reports one-dialect KWIC **per lemma form**, and a result may incl
 - `total`: the sum over forms, which is CAL's grand total when CAL renders one;
 - `empty_scope_ids`: `[dialect_id]` when every form reports no examples;
 - `requested_form_listed`: `true` when a CAL form summary carries the exact submitted key, `false` when summaries carry only other keys, and `null` when CAL reports no per-form summaries (always `null` for text-scoped KWIC).
+
+**Interpreting the exact submitted key:** use the matching entry in `forms`, never the aggregate `total` as a substitute. The following abbreviated examples illustrate the three states (other response fields omitted):
+
+| `requested_form_listed` | `forms` | `total` | What CAL reports for `n)qh N` |
+| --- | --- | --- | --- |
+| `false` | `[{"lemma_key":"n)qt) N","total":1},{"lemma_key":"nqh N","total":0}]` | 1 | No exact count supplied; not zero. |
+| `true` | `[{"lemma_key":"n)qh N","total":0},{"lemma_key":"nqh N","total":1}]` | 1 | Explicit zero for the requested form; one for a related form. |
+| `null` | `[]` | 0 | No per-form summaries; exact-form count unavailable (even if aggregate total is zero). |
+
+The first two rows illustrate the dialect 71 and 6 examples above/below; the third is an illustrative text-scoped empty result. An explicit CAL zero is a report from CAL, not proof that the form is absent from the underlying corpus. Use the original response's `provenance.source_url`, or an explicit `cal_text_concordance` for a selected text; inspect a selected line/token with the existing context or token-analysis tools when appropriate. Keep counts from different scopes and routes separate. See [the dated discrepancy evidence](../research/issue-381-kwic-exact-form-guidance.md).
 
 On CAL's earlier table layout, a dialect page that renders only `total examples: N` and no per-form summaries returns `forms: []` and `form_lemma_key: null` on its hits, because CAL reported no forms.
 
