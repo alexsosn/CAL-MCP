@@ -44,19 +44,19 @@ Each tool call fetches one thing from CAL, and CAL-MCP never follows links or fe
 | --- | --- | --- |
 | [0.1.0](https://pypi.org/project/cal-mcp/0.1.0/) | First release, October 2026 | 36 public tools |
 | [0.2.0](https://github.com/alexsosn/CAL-MCP/releases/tag/v0.2.0) | Released December 2026; 47/47 live scenarios passed | 37: adds `cal_bibliography_recent` |
-| 0.2.1 | Access-policy patch; install only when listed on PyPI | Same 37; fixed six-request word-analysis ceiling |
+| [0.2.1](https://github.com/alexsosn/CAL-MCP/releases/tag/v0.2.1) | Current release, December 2026: access-policy patch; 47/47 live scenarios passed | Same 37; six-request word-analysis ceiling agreed with CAL |
 
 Check [PyPI](https://pypi.org/project/cal-mcp/) or [GitHub Releases](https://github.com/alexsosn/CAL-MCP/releases) for the versions you can install, and the [changelog](CHANGELOG.md) for what changed.
 
 ## Install
 
-You need Python 3.11 or newer and internet access to `cal.huc.edu`. Install the 0.2.1 patch, which enforces the request limits agreed with CAL:
+You need Python 3.11 or newer and internet access to `cal.huc.edu`. Install the current release, which enforces the request limits agreed with CAL:
 
 ```bash
 python -m pip install "cal-mcp==0.2.1"
 ```
 
-If [PyPI](https://pypi.org/project/cal-mcp/) does not list 0.2.1 yet, install it from a [reviewed source checkout](https://github.com/alexsosn/CAL-MCP/blob/main/docs/installation.md#install-from-a-repository-checkout) until it does; the release candidate is published only after its release checks pass. Earlier releases do not enforce the six-request-per-minute `getlex.php` ceiling; avoid them for automated word analysis unless you independently enforce the agreed limits.
+Earlier releases (0.1.0 and 0.2.0) do not enforce the six-request-per-minute `getlex.php` ceiling; avoid them for automated word analysis unless you independently enforce the agreed limits.
 
 Then add CAL-MCP to your MCP client as a local server: the command is `cal-mcp`, with no arguments, using the standard input/output (stdio) transport. Your client starts it when needed. Run `cal-mcp --version` to check the installation.
 

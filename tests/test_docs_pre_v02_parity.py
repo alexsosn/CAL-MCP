@@ -29,7 +29,9 @@ def test_readme_tool_table_matches_current_surface() -> None:
     assert len(recent_rows) == 1
     assert "0.2.0" in recent_rows[0]
     assert "cal-mcp==0.2.0" not in readme
-    assert "release candidate" in readme.lower()
+    # 0.2.1 is the published current release; no stale release-candidate wording.
+    assert "https://github.com/alexsosn/CAL-MCP/releases/tag/v0.2.1" in readme
+    assert "release candidate" not in readme.lower()
     assert "0.2.0" in readme
     assert "0.2.0.dev0" not in readme
 
@@ -41,7 +43,8 @@ def test_docs_index_advertises_published_targum_example_followups() -> None:
     assert "not yet MCP-followable" not in index
     assert "[#109]" not in index
     assert "`cal_bibliography_recent()`" in index
-    assert "release candidate" in index.lower()
+    assert "https://github.com/alexsosn/CAL-MCP/releases/tag/v0.2.1" in index
+    assert "release candidate" not in index.lower()
 
 
 def test_getting_started_distinguishes_new_bibliography_from_published_v01() -> None:
@@ -97,10 +100,12 @@ def test_future_package_readme_does_not_repeat_stale_pypi_release_claims() -> No
     readme = _doc("README.md")
     assert "No versioned release has been published yet" not in readme
     assert "active pre-release development" not in readme
-    # The README is the PyPI long description: pin the exact patch, conditional on publication.
+    # The README is the PyPI long description: pin the exact published patch, without
+    # pre-publication conditions, and warn that earlier releases lack the getlex ceiling.
     assert 'pip install "cal-mcp==0.2.1"' in readme
     assert 'pip install "cal-mcp==0.1.0"' not in readme
-    assert "does not list 0.2.1 yet" in readme
+    assert "does not list 0.2.1 yet" not in readme
+    assert "Earlier releases (0.1.0 and 0.2.0) do not enforce" in readme
     checklist = _doc("wiki/release-checklist.md")
     assert "long description" in checklist
     assert "METADATA" in checklist

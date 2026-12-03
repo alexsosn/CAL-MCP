@@ -1,8 +1,8 @@
 # Limitations
 
-**Version guide:** The historical `cal-mcp==0.1.0` distribution has 36 tools; published **v0.2.0** has 37 and passed full live smoke. The **0.2.1 release candidate** adds the fixed six-request `getlex.php` ceiling and strict release gate. Earlier releases lack that ceiling; see [Installation](installation.md) and check [PyPI](https://pypi.org/project/cal-mcp/) for patch availability.
+**Version guide:** The historical `cal-mcp==0.1.0` distribution has 36 tools; published **v0.2.0** has 37 and passed full live smoke. The current **v0.2.1** release keeps them and adds the fixed six-request `getlex.php` ceiling and strict release gate. Earlier releases lack that ceiling; see [Installation](installation.md).
 
-CAL-MCP is a thin live adapter, not a local replacement for the Comprehensive Aramaic Lexicon. These boundaries apply to published v0.1.0 and v0.2.0 code, except where a newer 0.2.1 patch change is explicitly identified.
+CAL-MCP is a thin live adapter, not a local replacement for the Comprehensive Aramaic Lexicon. These boundaries apply to published v0.1.0, v0.2.0 and v0.2.1 code, except where a version-specific change is explicitly identified.
 
 ## CAL is a live upstream dependency
 
@@ -79,7 +79,7 @@ This avoids tool proliferation and accidental content redistribution.
 
 ## Published and development installation status
 
-The standalone [v0.1.0 release](https://github.com/alexsosn/CAL-MCP/releases/tag/v0.1.0) and [v0.2.0 release](https://github.com/alexsosn/CAL-MCP/releases/tag/v0.2.0) are published. The 0.2.1 patch requires its own strict bounded validation and publishing gates. Availability must be checked rather than inferred from source metadata.
+The standalone [v0.1.0 release](https://github.com/alexsosn/CAL-MCP/releases/tag/v0.1.0) , [v0.2.0](https://github.com/alexsosn/CAL-MCP/releases/tag/v0.2.0) and [v0.2.1](https://github.com/alexsosn/CAL-MCP/releases/tag/v0.2.1) releases are published; install the current `cal-mcp==0.2.1`, because earlier releases lack the agreed `getlex.php` ceiling. Future releases require their own strict bounded validation and publishing gates. Availability must be checked rather than inferred from source metadata.
 
 See [Installation](installation.md).
 

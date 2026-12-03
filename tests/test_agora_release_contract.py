@@ -54,7 +54,9 @@ def test_released_user_documentation_no_longer_calls_v010_prerelease() -> None:
     index = (ROOT / "docs" / "index.md").read_text(encoding="utf-8")
     installation = (ROOT / "docs" / "installation.md").read_text(encoding="utf-8")
     assert "v0.1.0 release" in index
-    assert "release candidate" in index.lower()
+    # v0.2.1 is published (2026-12-03): link the release, no stale candidate wording.
+    assert "https://github.com/alexsosn/CAL-MCP/releases/tag/v0.2.1" in index
+    assert "release candidate" not in index.lower()
     assert "pre-release" not in index.lower()
     assert "https://github.com/alexsosn/CAL-MCP/releases/tag/v0.1.0" in index
     assert "https://github.com/alexsosn/CAL-MCP/releases/tag/v0.1.0" in installation
