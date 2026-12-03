@@ -66,6 +66,8 @@ _TEXT_INFORMATION_HEADING = "Text Information"
 _TEXT_INFORMATION_MISSING_MARKER = "No information on record for this text."
 _LINE_COMMENTS_EMPTY_MARKER = "NO CITATIONS FOR THIS LINE ARE CURRENTLY BEING USED"
 _LINE_COMMENTS_IGNORED_TAGS = frozenset({"script", "style"})
+_JERUSALEM_TALMUD_FILE_ID = "53300"
+_JERUSALEM_TALMUD_COORDINATE_RE = re.compile(r"53300[0-9]{4}[a-d][0-9]{4}")
 _MANDAIC_COLLECTION_PREFIX = "74"
 _MANDAIC_CATEGORY_ID = "74"
 _MANDAIC_CATALOGUE_PATH = "show_Mandaic.php"
@@ -1034,7 +1036,9 @@ def _parse_text_page(
         allow_navigation_without_page_count=mandaic_page_route,
     )
     expected_coordinate_prefix: str | None
-    if requested_file_id == "74421" and requested_subtext_id == "col":
+    if requested_file_id == _JERUSALEM_TALMUD_FILE_ID:
+        expected_coordinate_prefix = requested_file_id + (requested_subtext_id or "")
+    elif requested_file_id == "74421" and requested_subtext_id == "col":
         expected_coordinate_prefix = "74421col"
     else:
         expected_coordinate_prefix = (
@@ -2337,6 +2341,14 @@ def _parse_text_machine_coordinate(
         if require_positive_decimal:
             return _parse_positive_id(value, "coordinate")
         return _parse_id(value, "coordinate")
+    if expected_coordinate_prefix.startswith(_JERUSALEM_TALMUD_FILE_ID):
+        if _JERUSALEM_TALMUD_COORDINATE_RE.fullmatch(value) is None:
+            raise TextParseError("CAL returned an invalid Jerusalem Talmud coordinate")
+        if not value.startswith(expected_coordinate_prefix):
+            raise TextParseError(
+                "CAL Jerusalem Talmud coordinate differs from the requested tractate"
+            )
+        return value
     if expected_coordinate_prefix in _MANDAIC_SPECIAL_COORDINATE_PREFIXES:
         if not is_cal_mandaic_machine_coordinate(value):
             raise TextParseError("CAL returned an invalid special-Mandaic machine coordinate")

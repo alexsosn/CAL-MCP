@@ -240,6 +240,11 @@ Consequences:
 - future CAL evidence requiring a wider or corpus-specific subtext grammar requires a new research
   amendment rather than silently broadening this rule.
 
+**Amendment (2026-12-03, issue #382, R-100).** Tokens on Jerusalem Talmud pages
+retain CAL’s folio-side coordinate. The text parser verifies the shape and checks the
+coordinate against the requested file and tractate. The token-analysis tool consumes
+the returned handle verbatim.
+
 ## D-017 — Linkless token-analysis success stays opaque and separate from linked candidates
 
 **Status:** accepted — 2026-09-27 (issue #193; research R-041)
