@@ -679,7 +679,7 @@ async def cal_kwic_full_context(
     ``subtext_id`` exactly as returned. CAL's KWIC selectors can contain ASCII letters (subtext
     ``AR`` with target ``23350AR201``); they are opaque and preserved exactly, and a
     letter-bearing target must start with the file id plus subtext id. Charset is one of
-    ``R``, ``H``, ``S``, ``T`` or ``U``. Arbitrary URLs are not accepted and no
+    ``R``, ``H``, ``M`` (Mandaic), ``S``, ``T`` or ``U``. Arbitrary URLs are not accepted and no
     returned links are followed. One explicit call submits at most one new logical CAL request;
     a completed cache hit performs no new upstream I/O.
     """

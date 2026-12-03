@@ -285,6 +285,11 @@ Consequences:
   `55002`), text retrieval uses the existing `not_found` / `page=null` semantics rather than
   inventing a line.
 
+**Amendment (2026-12-03, issue #380, R-099).** On plain Mandaic KWIC context pages,
+the marked target row can carry the CAL target coordinate when the response selectors,
+file identity and displayed coordinate agree. Surrounding rows use only CAL’s validated
+comment coordinates. All plain rows have empty token lists.
+
 ## D-019 — Mandaic subtext identity is distinct from pagination
 
 **Status:** accepted — 2026-10-01 (issue #188; research R-056)

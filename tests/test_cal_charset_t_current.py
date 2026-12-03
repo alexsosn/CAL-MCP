@@ -131,7 +131,7 @@ async def test_full_context_service_still_rejects_other_charsets_before_transpor
     transport = _Transport(_response(FULL_CONTEXT_URL, FULL_CONTEXT.read_bytes()))
     client = CalHttpClient(transport=transport)
     try:
-        with pytest.raises(CalInputError, match="H, R, S, T, U"):
+        with pytest.raises(CalInputError, match="H, M, R, S, T, U"):
             await ConcordanceService(client).kwic_full_context("11200", "11200206", "Q")
     finally:
         await client.aclose()
