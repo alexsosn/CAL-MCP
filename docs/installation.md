@@ -1,6 +1,6 @@
 # Installation
 
-**Version guide:** Published [`cal-mcp==0.1.0`](https://pypi.org/project/cal-mcp/0.1.0/) has 36 public tools; **v0.2.0** has 37 and adds the recent-bibliography tool. The **release candidate** runs all 37 through the tagged distribution gate. Verify [PyPI](https://pypi.org/project/cal-mcp/) before installing a version. A repository source checkout can be installed for development regardless of whether that version has been published.
+**Version guide:** Published [`cal-mcp==0.1.0`](https://pypi.org/project/cal-mcp/0.1.0/) has 36 tools; [v0.2.0](https://github.com/alexsosn/CAL-MCP/releases/tag/v0.2.0) has 37 and passed all 47 live scenarios in [release run 47001268962](https://github.com/alexsosn/CAL-MCP/actions/runs/47001268962). The **0.2.1 release candidate** retains those tools, adds the fixed six-start `getlex.php` ceiling, and requires positive token analysis at release. Verify [PyPI](https://pypi.org/project/cal-mcp/) before installing the patch. Earlier distributions lack the new endpoint cap; do not use them for automated word analysis without independently enforcing the agreed rate.
 
 The v0.1 release coordinate is `cal-mcp==0.1.0`. The repository release workflow publishes that exact version from the `v0.1.0` tag after deterministic tests, built-artifact validation, and the bounded CAL live smoke pass.
 
@@ -13,23 +13,23 @@ The [v0.1.0 release](https://github.com/alexsosn/CAL-MCP/releases/tag/v0.1.0) is
 
 Importing or introspecting the server does not contact CAL. Normal automated tests are offline.
 
-For the unreleased v0.2.0 source, normal CI covers Python 3.11 and 3.14.
+Normal CI covers Python 3.11 and 3.14.
 A clean installed wheel on Python 3.14.10 also passed a real, bounded CAL
 bibliography lookup over MCP stdio. Python 3.15.2 passed a separate offline
 wheel/sdist installation and tool-discovery probe; the full test suite and
 live CAL operations were not tested on 3.15. See the
 [compatibility evidence](research/issue-356-python-314.md#final-acceptance-evidence-2026-11-25).
-These results concern the candidate source, not a published v0.2.0 package.
+These historical compatibility results concern their tested artifacts, not every later package.
 
 ## Install the released package
 
-Install the exact published release pin with:
+After confirming 0.2.1 is published on PyPI, install the exact access-policy patch:
 
 ```bash
-python -m pip install "cal-mcp==0.1.0"
+python -m pip install "cal-mcp==0.2.1"
 ```
 
-The exact package/version pair is the downstream integration coordinate for the v0.1 release. Avoid an unpinned install when reproducible integration metadata is required.
+If it is not yet available, use the reviewed repository checkout below. Avoid an unpinned install when reproducible integration metadata is required. The v0.1 and v0.2.0 release coordinates are historical; neither implements the new fixed endpoint cap.
 
 ## Install from a repository checkout
 
@@ -97,7 +97,7 @@ The v0.1 release pipeline builds one wheel and one source distribution. Before p
 
 The v0.1.0 package was actually published through the linked tagged workflow. A later source merge alone never changes the already published release artifacts. The [v0.1.0 publication record](research/issue-15-publication.md) binds the immutable release to its validated distributions.
 
-The **v0.2.0 release pipeline** upgrades the tag-triggered exact-wheel publication gate to **all 37 tools across 47 scenarios**: 21 dependent, 13 independent and 13 representative cases run sequentially on the same installed wheel. Each runner enforces its separate 25-CAL-attempt ceiling, no retries, and at least 60 seconds between CAL operations; the release job waits another minute between suites. The nonpublishing development-wheel full smoke passed with **49 measured CAL HTTP attempts** (22+13+14), distinct from the **46 CAL-backed tool invocations**. The historical v0.1.0 release behavior above remains unchanged. A successful tagged pipeline and PyPI/GitHub verification establish actual publication; source metadata by itself does not.
+The **v0.2.0 release pipeline** upgrades the tag-triggered exact-wheel publication gate to **all 37 tools across 47 scenarios**: 21 dependent, 13 independent and 13 representative cases run sequentially on the same installed wheel. Each runner enforces its separate 25-CAL-attempt ceiling, no retries, and at least 60 seconds between CAL operations; the release job waits another minute between suites. The nonpublishing development-wheel full smoke passed with **49 measured CAL HTTP attempts** (22+13+14), distinct from the **46 CAL-backed tool invocations**. The historical v0.1.0 release behavior above remains unchanged. The actual v0.2.0 tagged pipeline passed all 47 scenarios, with token analysis explicitly successful (49 CAL starts), and the publishing jobs succeeded. A new exact tagged artifact must pass the same strict gate for 0.2.1; source metadata by itself does not establish publication.
 
 ## Development checks
 
@@ -114,7 +114,7 @@ The normal suite uses reduced fixtures and mocked transports; it must not rely o
 
 ## Agora status
 
-CAL-MCP's [Agora registration PR #268](https://github.com/alexsosn/Agora/pull/268) **merged** into Agora main on 4 November 2026, completing upstream [issue #16](https://github.com/alexsosn/CAL-MCP/issues/16) and downstream [Agora#222](https://github.com/alexsosn/Agora/issues/222). Its registry entry is in **candidate v1.1**, **not yet published** as an Agora marketplace release. The generated **Codex** stdio launch path is **verified** by a bounded real CAL lookup and 36-tool discovery; the generated **Claude** manifest has deterministic checks only and remains **community** without a recorded live CAL lookup. CAL-MCP itself remains an independently installable local **stdio** server with the published `cal-mcp==0.1.0` pin and `cal-mcp` executable; it does not import or require Agora. See the [Agora integration handoff](integrations/agora.md) for the exact constraints, client evidence and limitations.
+CAL-MCP's [Agora registration PR #268](https://github.com/alexsosn/Agora/pull/268) **merged** into Agora main on 4 November 2026, completing upstream [issue #16](https://github.com/alexsosn/CAL-MCP/issues/16) and downstream [Agora#222](https://github.com/alexsosn/Agora/issues/222). Its registry entry is in **candidate v1.1**, **not yet published** as an Agora marketplace release. The generated **Codex** stdio launch path is **verified** by a bounded real CAL lookup and 36-tool discovery; the generated **Claude** manifest has deterministic checks only and remains **community** without a recorded live CAL lookup. CAL-MCP itself remains an independently installable local **stdio** server with the `cal-mcp` executable. Agora's existing published-package coordinate remains `cal-mcp==0.1.0` until downstream verification of an upgrade; it is historical and lacks the new endpoint cap; it does not import or require Agora. See the [Agora integration handoff](integrations/agora.md) for the exact constraints, client evidence and limitations.
 
 ## Data boundary
 

@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.1 — CAL access policy patch
 
 - Enforce CAL's fixed six-start word-analysis ceiling, restore the strict token-analysis release gate, and instruct AI clients to credit CAL explicitly (#374).
 

@@ -43,17 +43,20 @@ Each tool call fetches one thing from CAL, and CAL-MCP never follows links or fe
 | Version | Status | Tools |
 | --- | --- | --- |
 | [0.1.0](https://pypi.org/project/cal-mcp/0.1.0/) | First release, October 2026 | 36 public tools |
-| 0.2.0 | Release candidate: published only after its release checks pass | 37: adds `cal_bibliography_recent` |
+| [0.2.0](https://github.com/alexsosn/CAL-MCP/releases/tag/v0.2.0) | Released December 2026; 47/47 live scenarios passed | 37: adds `cal_bibliography_recent` |
+| 0.2.1 | Access-policy patch; install only when listed on PyPI | Same 37; fixed six-start word-analysis ceiling |
 
 Check [PyPI](https://pypi.org/project/cal-mcp/) or [GitHub Releases](https://github.com/alexsosn/CAL-MCP/releases) for the versions you can install, and the [changelog](CHANGELOG.md) for what changed.
 
 ## Install
 
-You need Python 3.11 or newer and internet access to `cal.huc.edu`.
+You need Python 3.11 or newer and internet access to `cal.huc.edu`. For the newly agreed CAL access policy, use the 0.2.1 release candidate from a [reviewed source checkout](docs/installation.md#install-from-a-repository-checkout) until the patch is available on [PyPI](https://pypi.org/project/cal-mcp/). Once it is published, install the exact patch version:
 
 ```bash
-python -m pip install "cal-mcp==0.1.0"
+python -m pip install "cal-mcp==0.2.1"
 ```
+
+Earlier releases do not enforce the six-request-per-minute `getlex.php` ceiling; avoid them for automated word analysis unless you independently enforce the agreed limits.
 
 Then add CAL-MCP to your MCP client as a local server: the command is `cal-mcp`, with no arguments, using the standard input/output (stdio) transport. Your client starts it when needed. Run `cal-mcp --version` to check the installation.
 

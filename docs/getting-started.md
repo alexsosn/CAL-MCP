@@ -1,6 +1,6 @@
 # Getting started
 
-**Version guide:** The v0.1.0 tool set has 36 operations; v0.2.0 adds a 37th. The full 37-tool **release candidate** has passed nonpublishing smoke, but check [PyPI](https://pypi.org/project/cal-mcp/) for actual published versions. For source-based development, follow the reviewed installation instructions.
+**Version guide:** The published v0.1.0 tool set has 36 operations; v0.2.0 has 37 and passed the full tagged live smoke. The **0.2.1 release candidate** adds the agreed CAL word-analysis limit; use a reviewed source checkout until the patch is available on [PyPI](https://pypi.org/project/cal-mcp/). See [Installation](installation.md).
 
 CAL-MCP works best when each tool call corresponds to one explicit research step. Start with the narrowest operation that answers the immediate question, then pass CAL-returned identifiers into a second tool only when you actually need the next layer of context.
 
@@ -70,7 +70,7 @@ Choose the workflow that matches the identifier you have:
 - search one exact CAL text/subject tag with `cal_bibliography_keyword`;
 - search one exact CAL lemma key with `cal_bibliography_lemma`.
 
-The published `cal-mcp==0.1.0` includes the four targeted bibliography operations above. **v0.2.0** source, validated through the release candidate gate, also provides CAL's ordered, bounded recent-bibliography snapshot:
+The published `cal-mcp==0.1.0` includes the four targeted bibliography operations above. Published **v0.2.0** and the 0.2.1 patch also provide CAL's ordered, bounded recent-bibliography snapshot:
 
 ```text
 cal_bibliography_recent()
