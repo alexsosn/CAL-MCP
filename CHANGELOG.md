@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Enforce CAL's fixed six-start word-analysis ceiling, restore the strict token-analysis release gate, and instruct AI clients to credit CAL explicitly (#374).
+- Count each `getlex.php` request from when it returned, keep a slot for requests still in flight, and free a slot only strictly after 60 seconds, so for requests that complete normally, network delay cannot put a seventh request into any minute at CAL. A failed or abandoned request keeps its slot for an extra connect timeout. Requests to any path with a `getlex.php` segment in any letter case count (#374).
 
 ## 0.2.0 — 2026-12-03
 
