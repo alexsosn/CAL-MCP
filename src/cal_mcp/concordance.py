@@ -53,7 +53,7 @@ _FULL_CONTEXT_NOT_FOUND_RE = re.compile(r"^Target coordinate ([0-9]+[0-9A-Za-z]*
 
 _TEXT_SCRIPTS = {"transliteration": "R", "semitic": "S"}
 _KWIC_SCRIPTS = {"roman": "R", "hebrew": "H", "syriac": "S"}
-_KWIC_CHARSETS = frozenset({"R", "H", "S", "U", "T"})
+_KWIC_CHARSETS = frozenset({"R", "H", "S", "U", "T", "M"})
 _MAX_TEXT_IDS = 8
 
 
@@ -260,6 +260,7 @@ class _TableCell:
 @dataclass(frozen=True, slots=True)
 class _TableRow:
     cells: tuple[_TableCell, ...]
+    marks_target: bool = False
 
     @property
     def text(self) -> str:
@@ -277,6 +278,7 @@ class _TableHTMLParser(HTMLParser):
         super().__init__(convert_charrefs=True)
         self.rows: list[_TableRow] = []
         self._row: list[_TableCell] | None = None
+        self._row_marks_target = False
         self._cell_parts: list[str] | None = None
         self._cell_links: list[_TableLink] = []
         self._cell_loose_parts: list[str] = []
@@ -286,6 +288,7 @@ class _TableHTMLParser(HTMLParser):
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         if tag == "tr":
             self._row = []
+            self._row_marks_target = dict(attrs).get("style") == "font-weight:bold;"
             return
         if tag in {"td", "th"} and self._row is not None:
             self._cell_parts = []
@@ -325,7 +328,7 @@ class _TableHTMLParser(HTMLParser):
             return
         if tag == "tr" and self._row is not None:
             if self._row:
-                self.rows.append(_TableRow(cells=tuple(self._row)))
+                self.rows.append(_TableRow(tuple(self._row), self._row_marks_target))
             self._row = None
 
     def handle_data(self, data: str) -> None:
@@ -868,7 +871,8 @@ class ConcordanceService:
             target_coordinate, file_id=normalized_file, subtext_id=normalized_sub
         )
         if not isinstance(charset, str) or charset not in _KWIC_CHARSETS:
-            raise CalInputError("charset must be one of: H, R, S, T, U")
+            choices = ", ".join(sorted(_KWIC_CHARSETS))
+            raise CalInputError(f"charset must be one of: {choices}")
 
         def parse_requested(response: CalResponse) -> KwicFullContextPage:
             return parse_kwic_full_context_page(
@@ -957,6 +961,7 @@ def parse_kwic_full_context_page(
                 row,
                 source_url=response.url,
                 requested_charset=requested_charset,
+                requested_target=requested_target_coordinate,
             )
         )
         is not None
@@ -1067,12 +1072,15 @@ def _parse_full_context_row(
     *,
     source_url: str,
     requested_charset: str,
+    requested_target: str,
 ) -> TextLine | None:
     lexical = [link for cell in row.cells for link in cell.links if _is_full_context_lexical(link)]
     comment_links = [
         link for cell in row.cells for link in cell.links if _is_path(link.href, "comment.php")
     ]
     if not lexical:
+        if requested_charset == "M" and len(row.cells) == 2:
+            return _parse_mandaic_plain_context_row(row, source_url, requested_target)
         if comment_links:
             raise ConcordanceParseError(
                 "CAL full-context context row has no recognized lexical links"
@@ -1098,18 +1106,14 @@ def _parse_full_context_row(
     coordinate = next(iter(coordinates))
     empty_positions = [index for index, item in enumerate(parsed_tokens) if not item[2]]
     if empty_positions:
-        if requested_charset != "H" or empty_positions != [len(parsed_tokens) - 1]:
+        if requested_charset not in {"H", "M"} or empty_positions != [len(parsed_tokens) - 1]:
             raise ConcordanceParseError(
                 "CAL full-context row has an unsupported empty lexical anchor"
             )
         if len(parsed_tokens) < 2:
-            raise ConcordanceParseError(
-                "CAL Hebrew full-context empty anchor lacks a preceding token"
-            )
+            raise ConcordanceParseError("CAL full-context empty anchor lacks a preceding token")
         if parsed_tokens[-1][1] != parsed_tokens[-2][1] + 1:
-            raise ConcordanceParseError(
-                "CAL Hebrew full-context empty anchor is not the next word index"
-            )
+            raise ConcordanceParseError("CAL full-context empty anchor is not the next word index")
         parsed_tokens = parsed_tokens[:-1]
     if not parsed_tokens or any(not item[2] for item in parsed_tokens):
         raise ConcordanceParseError("CAL full-context row has no visible lexical tokens")
@@ -1155,6 +1159,50 @@ def _parse_full_context_row(
         display_coordinate=display_coordinate,
         text=rendered_text,
         tokens=tokens,
+        comment_url=comment_url,
+    )
+
+
+def _parse_mandaic_plain_context_row(
+    row: _TableRow, source_url: str, requested_target: str
+) -> TextLine:
+    coordinate_cell, text_cell = row.cells
+    if text_cell.links or any(cell.unexpected_tags for cell in row.cells):
+        raise ConcordanceParseError("CAL Mandaic plain context row has unexpected markup")
+    display = coordinate_cell.text
+    if _ID_RE.fullmatch(display) is None or not text_cell.text:
+        raise ConcordanceParseError(
+            "CAL Mandaic plain context row lacks a display coordinate or text"
+        )
+
+    # On observed unlinked Mandaic pages the display number is the full file-relative
+    # suffix, even when the requested subtext selects part of that number (R-099).
+    file_id = _full_context_file_id(source_url)
+    displayed_identity = file_id + display
+    coordinate: str | None = None
+    comment_url: str | None = None
+    if coordinate_cell.links:
+        if len(coordinate_cell.links) != 1 or coordinate_cell.loose_text:
+            raise ConcordanceParseError("CAL Mandaic plain context row has conflicting coordinates")
+        comment = coordinate_cell.links[0]
+        comment_url = _full_context_root_url(source_url, comment.href, "comment.php")
+        params = parse_qs(urlsplit(comment_url).query, keep_blank_values=True)
+        coordinate = _parse_kwic_coordinate(
+            _single_query_value(params, "coord", "full-context comment"),
+            "coordinate",
+            file_id=file_id,
+        )
+        if set(params) != {"coord"} or coordinate != displayed_identity:
+            raise ConcordanceParseError("CAL Mandaic plain context comment differs from its row")
+    if row.marks_target:
+        if displayed_identity != requested_target:
+            raise ConcordanceParseError("CAL Mandaic plain context marks a different target")
+        coordinate = requested_target
+    return TextLine(
+        coordinate=coordinate,
+        display_coordinate=display,
+        text=text_cell.text,
+        tokens=(),
         comment_url=comment_url,
     )
 
