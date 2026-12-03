@@ -1664,3 +1664,7 @@ The maintainers have been asked to list CAL-MCP. Until then a 403 from `getlex.p
 explicit public message pointing to the page in a browser, and the release smoke accepts
 exactly that refusal for its token-analysis case (D-027). The request itself is unchanged
 (one user-driven GET), so token analysis recovers without a release if CAL lists CAL-MCP.
+
+## R-097 — CAL-MCP access authorization and getlex ceiling (2026-12-03, #374)
+
+The CAL maintainer confirmed that CAL-MCP is listed in robots.txt and subsequently that access should be enabled within agreed limits. He specified six valid `getlex.php` requests per minute, requested notification of planned functionality additions, and full CAL credit for AI users. The project maintainer relayed these terms in #372. This records the agreed policy, not independent evidence of a successful request. No CAL data request was made for this change; an independent robots.txt read through the available web service was unavailable. The old v0.2.0 tag points to `3383020a68e9947a39eb0dd073e79d84cf4d43d8` and release run 47001268962 was in progress at research time. Do not rewrite that tag or start parallel live probes. A new reviewed artifact must satisfy D-028.

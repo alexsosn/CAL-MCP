@@ -207,7 +207,10 @@ mcp = CalMCPServer(
         "lexicon-page, bibliography-tag, dictionary-page, Targum-version, or full-context "
         "traversal. Ambiguous analyses and author prefixes remain ordered CAL alternatives "
         "rather than guessed preferred readings. Results include CAL provenance and retrieval "
-        "time."
+        "time. In user-facing answers, explicitly credit the Comprehensive Aramaic Lexicon "
+        "(CAL), cite the actual source_url and retrieved_at for CAL evidence, and distinguish "
+        "CAL results from your own interpretations. Do not retry refusals or work around CAL "
+        "rate limits. Do not crawl, prefetch, or mirror CAL."
     ),
     version=__version__,
     lifespan=app_lifespan,

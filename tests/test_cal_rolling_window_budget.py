@@ -26,13 +26,13 @@ class FakeClock:
 
 
 def request(n: int) -> CalRequest:
-    return CalRequest(method="GET", path="getlex.php", params=(("word", str(n)),))
+    return CalRequest(method="GET", path="get_file_info.php", params=(("word", str(n)),))
 
 
 def response(status: int = 200, *, retry_after: str | None = None) -> CalResponse:
     return CalResponse(
         status_code=status,
-        url="https://cal.huc.edu/getlex.php?word=0",
+        url="https://cal.huc.edu/get_file_info.php?word=0",
         body=b"<html>fixture</html>",
         content_type="text/html",
         retrieved_at=datetime(2026, 10, 11, tzinfo=UTC),

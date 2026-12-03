@@ -35,6 +35,7 @@ _MAX_RATE_LIMIT_RETRY_SECONDS = 2
 _RATE_LIMIT_COOLDOWN_SECONDS = 60
 _ROLLING_WINDOW_SECONDS = 60.0
 _DEFAULT_ROLLING_WINDOW_ATTEMPTS = 8
+_GETLEX_ROLLING_WINDOW_ATTEMPTS = 6
 _MAX_ROLLING_WINDOW_ATTEMPTS = 25
 
 
@@ -338,6 +339,7 @@ class CalHttpClient:
         self._next_attempt_at = 0.0
         self._rate_limited_until = 0.0
         self._recent_transport_starts: deque[float] = deque()
+        self._recent_getlex_starts: deque[float] = deque()
         self._semaphore = asyncio.Semaphore(self.config.max_concurrency)
         cache_entries = self.config.cache_max_entries if self.config.cache_enabled else 0
         self._cache: MemoryResponseCache[Any] = MemoryResponseCache(
@@ -700,27 +702,37 @@ class CalHttpClient:
         if remaining > 0:
             raise CalRateLimitCooldownError(math.ceil(remaining))
 
-    def _check_rolling_window(self, now: float) -> None:
-        limit = self.config.max_cal_attempts_per_60s
-        if limit is None:
-            return
+    @staticmethod
+    def _check_window(starts: deque[float], limit: int, now: float) -> None:
         cutoff = now - _ROLLING_WINDOW_SECONDS
-        while self._recent_transport_starts and self._recent_transport_starts[0] <= cutoff:
-            self._recent_transport_starts.popleft()
-        if len(self._recent_transport_starts) >= limit:
-            remaining = self._recent_transport_starts[0] + _ROLLING_WINDOW_SECONDS - now
+        while starts and starts[0] <= cutoff:
+            starts.popleft()
+        if len(starts) >= limit:
+            remaining = starts[0] + _ROLLING_WINDOW_SECONDS - now
             raise CalLocalRequestBudgetError(max(1, math.ceil(remaining)))
 
-    def _record_transport_start(self, now: float) -> None:
+    def _check_rolling_window(self, now: float, *, is_getlex: bool) -> None:
+        limit = self.config.max_cal_attempts_per_60s
+        if limit is not None:
+            self._check_window(self._recent_transport_starts, limit, now)
+        if is_getlex:
+            self._check_window(self._recent_getlex_starts, _GETLEX_ROLLING_WINDOW_ATTEMPTS, now)
+
+    def _record_transport_start(self, now: float, *, is_getlex: bool) -> None:
         if self.config.max_cal_attempts_per_60s is not None:
             self._recent_transport_starts.append(now)
+        if is_getlex:
+            self._recent_getlex_starts.append(now)
 
     async def _reserve_attempt(
-        self, *, rate_limit_retry_guard: tuple[float, CalUpstreamError] | None = None
+        self,
+        *,
+        is_getlex: bool,
+        rate_limit_retry_guard: tuple[float, CalUpstreamError] | None = None,
     ) -> None:
         self._reject_during_cooldown()
         interval = self.config.min_request_interval_seconds
-        if interval <= 0 and self.config.max_cal_attempts_per_60s is None:
+        if interval <= 0 and self.config.max_cal_attempts_per_60s is None and not is_getlex:
             if rate_limit_retry_guard is not None:
                 deadline, original_429 = rate_limit_retry_guard
                 if self._clock() >= deadline:
@@ -732,7 +744,7 @@ class CalHttpClient:
             self._reject_during_cooldown()
             now = self._clock()
             # Evaluate before sleeping so exhausted callers fail fast locally.
-            self._check_rolling_window(now)
+            self._check_rolling_window(now, is_getlex=is_getlex)
             delay = max(0.0, self._next_attempt_at - now) if interval > 0 else 0.0
             if rate_limit_retry_guard is not None:
                 deadline, original_429 = rate_limit_retry_guard
@@ -746,11 +758,11 @@ class CalHttpClient:
             now = self._clock()
             if rate_limit_retry_guard is not None and now >= deadline:
                 raise original_429
-            self._check_rolling_window(now)
+            self._check_rolling_window(now, is_getlex=is_getlex)
             if self._before_transport_attempt is not None:
                 self._before_transport_attempt()
             # No await lies between admission and the actual transport call.
-            self._record_transport_start(now)
+            self._record_transport_start(now, is_getlex=is_getlex)
             if interval > 0:
                 self._next_attempt_at = now + interval
 
@@ -762,7 +774,10 @@ class CalHttpClient:
     ) -> CalResponse:
         async with self._semaphore:
             async with asyncio.timeout(self.config.total_timeout_seconds):
-                await self._reserve_attempt(rate_limit_retry_guard=rate_limit_retry_guard)
+                await self._reserve_attempt(
+                    is_getlex=request.path == "getlex.php",
+                    rate_limit_retry_guard=rate_limit_retry_guard,
+                )
                 return await self._transport(request, self.config)
 
     async def _backoff(self, attempt: int) -> None:
