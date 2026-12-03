@@ -1690,3 +1690,11 @@ The [dialect 74 response for `lyly#2 N`](https://cal.huc.edu/show1dialectKWIC.ph
 [74798](https://cal.huc.edu/get_a_kwicchapter.php?file=74798&sub=1&cset=M&target=74798105) and [74799](https://cal.huc.edu/get_a_kwicchapter.php?file=74799&sub=0&cset=M&target=74799014) render plain rows. Their target is bold with display numbers `105` and `014`. Those numbers are the exact suffix after the file ID, including any leading zero. The requested subtext can be a prefix of that suffix. A 74799 surrounding comment link carries `74799020` with display number `020`.
 
 **Implication.** Accept CAL’s `M` selector on the existing KWIC paths. Verify a plain target with the CAL target marker, the displayed identity and the request. Preserve a matching comment coordinate on another row, and keep unlinked surrounding rows without machine coordinates or tokens. Each step stays within its existing request budget.
+
+## R-101 — Inline text concordances can have a blank gloss (2026-12-03, #388)
+
+The [Bava Batra frequency index](https://cal.huc.edu/newconcord.php?text=71022&cset=S) returned 1,730 linked rows. CAL can leave the gloss blank after the colon following the KWIC link. The connected `cal_text_concordance` rejected the page with `CAL inline concordance row lacks a gloss`. The index gives one occurrence for `lylyt) N`, and the [dialect KWIC for that exact key](https://cal.huc.edu/show1dialectKWIC.php?lemma=lylyt%29&pos=N&texts=71) returns coordinate `7102201073127`. The [token analysis](https://cal.huc.edu/bablex.php?coord=7102201073127&word=5) links to the dictionary key `lyly#2 N`.
+
+**Implication.** For a complete inline row, preserve the blank gloss as an empty string. The required delimiter and link identity still verify the row. A blank gloss has no explicit CAL no-data marker.
+
+**Installed MCP verification.** The candidate wheel returned all 1,730 rows, including one blank `gloss` with `cal_reports_no_data: false`. A separate `cal_kwic_texts` call using the index key `lylyt) N` returned one hit at `7102201073127`. Both responses carried CAL URLs and retrieval timestamps. The successful run measured two sequential transport starts with retries disabled. An earlier index-only verification stopped after one request because the raw-HTML count of colon-ended rows overestimated the number of blank glosses.

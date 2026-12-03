@@ -525,8 +525,6 @@ def _parse_inline_text_concordance_rows(
                 "CAL inline concordance row lacks frequency or gloss delimiter"
             )
         gloss = remainder[1:].strip()
-        if not gloss:
-            raise ConcordanceParseError("CAL inline concordance row lacks a gloss")
 
         lemma_key, kwic_url, label, no_data = _parse_text_concordance_link(
             base_url=base_url,
