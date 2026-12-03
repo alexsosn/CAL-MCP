@@ -11,8 +11,10 @@ from cal_mcp.client import (
     CalClientConfig,
     CalHttpClient,
     CalLocalRequestBudgetError,
+    CalRateLimitCooldownError,
     CalRequest,
     CalResponse,
+    CalUpstreamError,
 )
 
 
@@ -32,13 +34,14 @@ def request(n: int, path: str = "getlex.php") -> CalRequest:
     return CalRequest("GET", path, (("word", str(n)),))
 
 
-def response(status: int = 200) -> CalResponse:
+def response(status: int = 200, *, retry_after: str | None = None) -> CalResponse:
     return CalResponse(
         status_code=status,
         url="https://cal.huc.edu/getlex.php?word=0",
         body=b"<html>fixture</html>",
         content_type="text/html",
         retrieved_at=datetime(2026, 12, 3, tzinfo=UTC),
+        retry_after=retry_after,
     )
 
 
@@ -162,3 +165,64 @@ async def test_getlex_retry_consumes_slot_even_without_overall_budget() -> None:
         await client.fetch(request(5), parser=lambda r: r.body, cache_namespace="retry")
     assert exc.value.upstream_reached is True
     assert starts == 6
+
+
+@pytest.mark.anyio
+async def test_getlex_budget_blocks_short_429_retry_without_erasing_upstream_error() -> None:
+    clock = Clock()
+    starts = 0
+
+    async def transport(req: CalRequest, config: CalClientConfig) -> CalResponse:
+        nonlocal starts
+        del req, config
+        starts += 1
+        return response(429, retry_after="1") if starts == 6 else response()
+
+    client = CalHttpClient(
+        config=CalClientConfig(max_retries=1, retry_backoff_seconds=0),
+        transport=transport,
+        clock=clock,
+        sleep=clock.sleep,
+    )
+    for n in range(5):
+        await client.fetch(request(n), parser=lambda r: r.body, cache_namespace="429")
+    with pytest.raises(CalUpstreamError) as exc:
+        await client.fetch(request(5), parser=lambda r: r.body, cache_namespace="429")
+    assert exc.value.status_code == 429
+    assert starts == 6
+    with pytest.raises(CalRateLimitCooldownError):
+        await client.fetch(request(6), parser=lambda r: r.body, cache_namespace="429")
+    assert starts == 6
+
+
+@pytest.mark.anyio
+async def test_getlex_denied_transport_hook_consumes_no_endpoint_slot() -> None:
+    clock = Clock()
+    attempts = 0
+    hooks = 0
+
+    async def transport(req: CalRequest, config: CalClientConfig) -> CalResponse:
+        nonlocal attempts
+        del req, config
+        attempts += 1
+        return response()
+
+    def before_attempt() -> None:
+        nonlocal hooks
+        hooks += 1
+        if hooks == 1:
+            raise RuntimeError("denied by smoke hook")
+
+    client = CalHttpClient(
+        transport=transport,
+        clock=clock,
+        before_transport_attempt=before_attempt,
+    )
+    with pytest.raises(RuntimeError, match="denied by smoke hook"):
+        await client.fetch(request(0), parser=lambda r: r.body, cache_namespace="hook")
+    for n in range(6):
+        await client.fetch(request(n), parser=lambda r: r.body, cache_namespace="hook")
+    with pytest.raises(CalLocalRequestBudgetError):
+        await client.fetch(request(6), parser=lambda r: r.body, cache_namespace="hook")
+    assert attempts == 6
+    assert hooks == 7

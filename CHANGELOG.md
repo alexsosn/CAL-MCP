@@ -4,7 +4,7 @@
 
 - Enforce CAL's fixed six-start word-analysis ceiling, restore the strict token-analysis release gate, and instruct AI clients to credit CAL explicitly (#374).
 
-## 0.2.0 — release candidate
+## 0.2.0 — 2026-12-03
 
 Adds CAL's recent-bibliography listing to the frozen 36-tool v0.1.0 surface, for **37 public tools**, and fixes parsing and configuration edge cases found since v0.1.0. The Python requirement (`>=3.11`), runtime dependencies, `cal-mcp` stdio entry point and CAL request policy are unchanged. This version is published only after the tagged release pipeline below passes; check [PyPI](https://pypi.org/project/cal-mcp/) for the versions actually available.
 
@@ -30,9 +30,9 @@ Adds CAL's recent-bibliography listing to the frozen 36-tool v0.1.0 surface, for
 
 ### Release validation
 
-- Historical release behavior: the original v0.2.0 candidate accepted a specific CAL 403 as not verified live. Subsequent candidates require a positive token-analysis result.
+- Historical release behavior: the v0.2.0 code permitted a specific CAL 403 to be reported as not verified live. In the actual tagged release run 47001268962, token analysis succeeded and all 47 scenarios passed; the exception was not used. Subsequent candidates require a positive token-analysis result.
 - The tag-triggered release pipeline now checks all 37 tools on the exact built wheel before PyPI publication: 47 MCP scenarios in three sequential processes (21 dependent, 13 independent, 13 representative). Each process keeps its own cap of 25 actual CAL transport attempts, concurrency 1 and zero retries, and stops on HTTP 429 or parser drift; cases and batches are at least 60 seconds apart, within a 90-minute job (#351). The representative suite grew from 12 to 13 cases with `cal_bibliography_recent()` (#330). Normal CI stays offline.
-- Before tagging, a development wheel of this release candidate, built before the #360 and #362 fixes, passed **37/37 tools** in **47/47 scenarios** with **49 actual CAL HTTP attempts** in three serial admission-limited batches (#340). The tagged wheel must pass the same gate before publication.
+- Before tagging, a development wheel of this release candidate, built before the #360 and #362 fixes, passed **37/37 tools** in **47/47 scenarios** with **49 actual CAL HTTP attempts** in three serial admission-limited batches (#340). The tagged wheel subsequently passed all 47 scenarios with 49 actual CAL starts in run 47001268962. PyPI publishing and GitHub release creation succeeded.
 
 ### Documentation
 

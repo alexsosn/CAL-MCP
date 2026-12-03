@@ -22,9 +22,7 @@ from jsonschema.exceptions import SchemaError, ValidationError  # type: ignore[i
 from mcp import Client, StdioServerParameters
 from mcp.types import CallToolResult, Tool
 
-SmokeCategory = Literal[
-    "ok", "drift", "unavailable", "harness", "skipped_dependency"
-]
+SmokeCategory = Literal["ok", "drift", "unavailable", "harness", "skipped_dependency"]
 
 # A completed CAL-backed operation may issue multiple bounded transport requests.
 # Leave a full rolling window between such cases until real CAL acceptance is proven.

@@ -125,6 +125,7 @@ def test_the_cal_policy_refusal_stops_and_fails_the_batch(monkeypatch) -> None:
     assert fake.calls[-1] == "cal_token_analysis"
     assert not batch.complete_batch(outcomes, 13)
 
+
 @pytest.mark.parametrize(
     "result",
     [
@@ -154,7 +155,7 @@ def test_any_other_token_analysis_failure_still_fails_the_batch(result, monkeypa
     assert not batch.complete_batch(outcomes, 13)
 
 
-def test_the_refusal_is_accepted_only_for_the_token_analysis_case(monkeypatch) -> None:
+def test_refusal_on_another_tool_also_fails_the_batch(monkeypatch) -> None:
     batch = _batch()
     fake = _FakeClient(_error_result(403, GETLEX), failing_tool="cal_kwic_texts")
 
