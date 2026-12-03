@@ -335,11 +335,21 @@ async def test_cancelled_getlex_request_frees_its_slot_only_after_the_window() -
     stuck.cancel()
     with pytest.raises(asyncio.CancelledError):
         await stuck
+    abandoned_at = clock.now
+    clock.now = abandoned_at + 50.0
     for n in range(1, 6):
         await client.fetch(request(n), parser=lambda r: r.body, cache_namespace="cancel")
     with pytest.raises(CalLocalRequestBudgetError):
         await client.fetch(request(6), parser=lambda r: r.body, cache_namespace="cancel")
-    clock.now += 60.001
+    # An abandoned request may still be in transit to CAL, so its slot is held
+    # for the connect timeout (5 s by default) beyond the usual 60 s.
+    clock.now = abandoned_at + 60.001
+    with pytest.raises(CalLocalRequestBudgetError):
+        await client.fetch(request(6), parser=lambda r: r.body, cache_namespace="cancel")
+    clock.now = abandoned_at + 65.0
+    with pytest.raises(CalLocalRequestBudgetError):
+        await client.fetch(request(6), parser=lambda r: r.body, cache_namespace="cancel")
+    clock.now = abandoned_at + 65.001
     await client.fetch(request(6), parser=lambda r: r.body, cache_namespace="cancel")
     assert starts == 7
 

@@ -725,11 +725,12 @@ class CalHttpClient:
             raise CalLocalRequestBudgetError(max(1, math.ceil(remaining)))
 
     def _check_getlex_window(self, now: float) -> None:
-        # CAL limits getlex.php to six requests per minute as they arrive. A request
-        # reaches CAL no later than its transport call returns, so a slot is held while
+        # CAL limits getlex.php to six requests per minute as they arrive. A request that
+        # returns normally reached CAL no later than its return, so a slot is held while
         # the call is in flight and freed only strictly more than 60 s after it returned.
-        # Then no closed 60 s interval at CAL can contain a seventh request, whatever the
-        # network delay.
+        # Then no closed 60 s interval at CAL can contain a seventh such request, whatever
+        # the network delay. A failed or abandoned request may still be in transit, so its
+        # slot is held for an extra connect timeout (see _record_getlex_return).
         returns = self._recent_getlex_returns
         cutoff = now - _ROLLING_WINDOW_SECONDS
         while returns and returns[0] < cutoff:
@@ -741,8 +742,12 @@ class CalHttpClient:
         if must_expire <= len(returns):
             remaining = returns[must_expire - 1] + _ROLLING_WINDOW_SECONDS - now
         else:
-            # In-flight requests return within the total timeout.
-            remaining = self.config.total_timeout_seconds + _ROLLING_WINDOW_SECONDS
+            # In-flight requests return within the total timeout (plus the in-transit margin).
+            remaining = (
+                self.config.total_timeout_seconds
+                + self.config.connect_timeout_seconds
+                + _ROLLING_WINDOW_SECONDS
+            )
         raise CalLocalRequestBudgetError(math.floor(remaining) + 1)
 
     def _check_rolling_window(self, now: float, *, is_getlex: bool) -> None:
@@ -758,9 +763,9 @@ class CalHttpClient:
         if is_getlex:
             self._getlex_in_flight += 1
 
-    def _record_getlex_return(self) -> None:
+    def _record_getlex_return(self, *, in_transit_margin: float = 0.0) -> None:
         self._getlex_in_flight -= 1
-        bisect.insort(self._recent_getlex_returns, self._clock())
+        bisect.insort(self._recent_getlex_returns, self._clock() + in_transit_margin)
 
     async def _reserve_attempt(
         self,
@@ -821,9 +826,15 @@ class CalHttpClient:
                     return await self._transport(request, self.config)
                 # _reserve_attempt counted this getlex request as in flight.
                 try:
-                    return await self._transport(request, self.config)
-                finally:
-                    self._record_getlex_return()
+                    response = await self._transport(request, self.config)
+                except BaseException:
+                    # Failed, timed out or cancelled: the request may still reach CAL.
+                    self._record_getlex_return(
+                        in_transit_margin=self.config.connect_timeout_seconds
+                    )
+                    raise
+                self._record_getlex_return()
+                return response
 
     async def _backoff(self, attempt: int) -> None:
         delay = min(
