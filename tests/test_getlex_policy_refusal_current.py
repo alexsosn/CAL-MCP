@@ -320,3 +320,17 @@ def test_real_evaluator_variants_of_the_refusal_fail_the_batch(changes, monkeypa
     assert outcomes[-1].case == "token_analysis"
     assert outcomes[-1].category in {"unavailable", "harness"}
     assert not batch.complete_batch(outcomes, 13)
+
+
+def test_a_malformed_error_envelope_is_a_harness_failure_not_a_policy_refusal(monkeypatch) -> None:
+    # Everything else matches the accepted refusal, but the evaluator rejects the envelope.
+    tools, result = _real_token_403(monkeypatch)
+    batch = _batch()
+
+    outcomes = _run_with_real_token_evaluation(
+        monkeypatch, _with_error(result, unexpected_field="x"), tools
+    )
+
+    assert outcomes[-1].case == "token_analysis"
+    assert outcomes[-1].category == "harness"
+    assert not batch.complete_batch(outcomes, 13)

@@ -94,7 +94,7 @@ Each valid explicit operation in this family submits at most one new logical CAL
 
 ## CAL access policy for getlex.php
 
-Since 20 November 2026 CAL's `robots.txt` disallows `getlex.php`, the page behind this tool, for automated clients it has not listed. CAL answers CAL-MCP there with HTTP 403, while the same page still opens in a web browser. Until CAL lists CAL-MCP, this tool returns an `upstream_http` error with `status_code` 403, a message explaining the refusal, and the page as `source_url`, so you can open CAL's analysis in your browser. CAL-MCP identifies itself honestly and does not try to get past CAL's rule. It makes the same single request per call, so the tool works again as soon as CAL allows CAL-MCP. See R-096 and D-027.
+Since 20 November 2026 CAL's `robots.txt` disallows `getlex.php`, the page behind this tool, for automated clients it has not listed. CAL answers CAL-MCP there with HTTP 403, while the same page may still open in a web browser. Until CAL lists CAL-MCP, this tool returns an `upstream_http` error with `status_code` 403, a message explaining the refusal, and the page as `source_url`, so you can open CAL's analysis in your browser. CAL-MCP identifies itself honestly and does not try to get past CAL's rule. It makes the same single request per call, so the tool works again as soon as CAL allows CAL-MCP. See R-096 and D-027.
 
 ## Fixture-backed examples
 

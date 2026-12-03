@@ -69,7 +69,7 @@ The immutable v0.1.0 release implements targeted author/text-subject/lemma bibli
 
 ## Token analysis needs CAL's permission
 
-Since 20 November 2026 CAL's `robots.txt` disallows `getlex.php` for automated clients it has not listed, and CAL refuses it to CAL-MCP with HTTP 403. `cal_token_analysis` then reports that refusal with the page's link, which opens in a browser. CAL-MCP does not disguise itself to get past the rule; the tool works again once CAL allows CAL-MCP. See [Token analysis](tools/token-analysis.md#cal-access-policy-for-getlexphp).
+Since 20 November 2026 CAL's `robots.txt` disallows `getlex.php` for automated clients it has not listed, and CAL refuses it to CAL-MCP with HTTP 403. `cal_token_analysis` then reports that refusal with the page's link, which may still open in a browser. CAL-MCP does not disguise itself to get past the rule; the tool works again once CAL allows CAL-MCP. See [Token analysis](tools/token-analysis.md#cal-access-policy-for-getlexphp).
 
 ## Static/legacy CAL documents are not wrapped automatically
 
