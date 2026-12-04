@@ -707,7 +707,8 @@ class CalHttpClient:
         if not _is_parsing_tag_path(request.path):
             return await self._send(request, parsing_tag=False)
         # Word-analysis pages go one at a time, so a queue of more than a minute's
-        # worth fails locally instead of waiting.
+        # worth fails locally instead of waiting. Joining that queue, this request
+        # could not have reached CAL for about a minute; advise that wait.
         if self._parsing_tag_pending >= _PARSING_TAG_MAX_PENDING:
             raise CalLocalRequestBudgetError(
                 math.ceil(_PARSING_TAG_MAX_PENDING * _PARSING_TAG_SPACING_SECONDS)
@@ -722,13 +723,14 @@ class CalHttpClient:
 
     async def _wait_for_parsing_tag_spacing(self) -> None:
         # This wait precedes the per-attempt total timeout, which bounds only the
-        # ordinary pacing and the request itself.
-        while True:
+        # ordinary pacing and the request itself. One sleep, slightly past the
+        # boundary, makes the spacing strictly longer than 10 s without re-reading
+        # an injected clock in a loop.
+        self._reject_during_cooldown()
+        remaining = self._parsing_tag_not_before - self._clock()
+        if remaining >= 0:
+            await self._sleep(remaining + _PARSING_TAG_SPACING_STEP_SECONDS)
             self._reject_during_cooldown()
-            remaining = self._parsing_tag_not_before - self._clock()
-            if remaining < 0:
-                return
-            await self._sleep(max(remaining, _PARSING_TAG_SPACING_STEP_SECONDS))
 
     async def _send(self, request: CalRequest, *, parsing_tag: bool) -> CalResponse:
         async with self._semaphore:

@@ -399,6 +399,29 @@ async def test_word_analyses_also_count_against_the_ordinary_rolling_cap() -> No
     assert transport.paths == ["searchdicts.php", "getlex.php"]
 
 
+@pytest.mark.anyio
+async def test_an_injected_clock_that_sleep_does_not_advance_cannot_hang_word_analysis() -> None:
+    clock = Clock()
+    transport = Recorder(clock)
+    slept: list[float] = []
+
+    async def unrelated_sleep(seconds: float) -> None:
+        slept.append(seconds)  # does not advance the injected clock
+
+    client = CalHttpClient(
+        config=CalClientConfig(max_retries=0),
+        transport=transport,
+        clock=clock,
+        sleep=unrelated_sleep,
+    )
+    await client.fetch(request(0), parser=body, cache_namespace="frozen")
+    await asyncio.wait_for(
+        client.fetch(request(1), parser=body, cache_namespace="frozen"), timeout=5
+    )
+    assert slept == pytest.approx([10.001])
+    assert len(transport.starts) == 2
+
+
 # --- Stop on 403 or 429 -----------------------------------------------------------------
 
 
@@ -490,6 +513,7 @@ def test_a_403_pause_is_reported_with_its_own_status() -> None:
     assert public.kind is PublicErrorKind.UPSTREAM_HTTP
     assert public.status_code == 403
     assert public.upstream_reached is False
+    assert public.retryable is True
     assert public.source_url is None
     assert "403" in public.message
     assert "42 seconds" in public.message
@@ -513,6 +537,7 @@ def test_a_403_reports_the_pause_before_the_source_url(url: str) -> None:
     assert public is not None
     assert public.status_code == 403
     assert public.upstream_reached is True
+    assert public.retryable is False
     assert "paused new CAL requests for at least 60 seconds" in public.message
 
 

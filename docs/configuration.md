@@ -180,7 +180,7 @@ The client sends these requests **one at a time**, including retries, and starts
 
 Seven such requests therefore span more than 60 seconds, so this spacing also keeps the CAL maintainer's agreed ceiling of six `getlex.php` requests per minute (R-097) in any closed 60-second interval at CAL. It replaces the separate six-request window that v0.2.1 enforced.
 
-Cached results, already-coalesced in-flight waiters and other CAL pages do not wait for this spacing, and the wait does not count against the per-attempt total timeout. While a word analysis waits, the client keeps serving other tools. At most six word analyses may wait or be in flight in one client: a seventh fails at once with `local_rate_limit`, `upstream_reached=false` and no CAL request, instead of queueing for more than a minute. A CAL 403 or 429 received while others wait stops them too.
+Cached results, already-coalesced in-flight waiters and other CAL pages do not wait for this spacing, and the wait does not count against the per-attempt total timeout. While a word analysis waits, the client keeps serving other tools. At most six word analyses may wait or be in flight in one client: a seventh fails at once with `local_rate_limit`, `upstream_reached=false` and no CAL request, instead of queueing for more than a minute. Its advice to retry after 60 seconds is how long it would have waited in that queue; a place may free sooner. A CAL 403 or 429 received while others wait stops them too.
 
 ## Heavy pages such as KWIC concordances
 
