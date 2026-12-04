@@ -223,7 +223,7 @@ def test_current_inline_mode_keeps_one_blank_gloss_among_glossed_rows(blank_inde
     assert [item.lemma_key for item in page.lemmas] == [")b N", "br N", "lylyt) N"]
 
 
-def test_current_inline_mode_counts_cal_no_data_marker_as_a_gloss() -> None:
+def test_current_inline_mode_keeps_one_blank_ordinary_row_beside_a_no_data_row() -> None:
     page = parse_text_concordance_page(
         _response(_inline_page(("", " no data found for br N"))),
         requested_text_id="13250",
@@ -234,3 +234,77 @@ def test_current_inline_mode_counts_cal_no_data_marker_as_a_gloss() -> None:
         ("", False),
         ("no data found for br N", True),
     ]
+
+
+def _generated_page(rows: list[tuple[str, bool]]) -> str:
+    """Build distinct ordinary rows; ``(gloss, no_data)`` pairs, CAL marker when ``no_data``."""
+
+    letters = "bgdklmnpqrst"
+    lines = []
+    for index, (gloss, no_data) in enumerate(rows):
+        label = f"{letters[index // len(letters)]}{letters[index % len(letters)]} N"
+        rendered = f" no data found for {label}" if no_data else gloss
+        lines.append(
+            f'1:.......<a href="/showKWIC.php?lemma={label.replace(" ", "+")}'
+            f'&amp;charset=S&amp;texts=13250">{label}</a>:{rendered}<br>'
+        )
+    body = "\n".join(lines)
+    return f"""
+    <html><body>
+    <div>Frequencies of lemmas in text 13250</div>
+    <span>
+    {body}
+    </span>
+    </body></html>
+    """
+
+
+# #390 review: CAL's no-data marker must not hide all-blank ordinary rows, e.g. if CAL's gloss
+# lookup went empty for real entries while no-data rows kept their marker.
+@pytest.mark.parametrize(
+    "rows",
+    [
+        [("", False), ("", False), ("", True)],
+        [("", True), ("", False), ("", False)],
+        [("", False), ("", True), (" &nbsp; ", False), ("", True)],
+        [("", False)] * 50 + [("", True)],
+    ],
+)
+def test_current_inline_mode_rejects_blank_ordinary_rows_beside_no_data_rows(
+    rows: list[tuple[str, bool]],
+) -> None:
+    with pytest.raises(ConcordanceParseError, match="no row has a gloss"):
+        parse_text_concordance_page(
+            _response(_generated_page(rows)),
+            requested_text_id="13250",
+            requested_charset="S",
+        )
+
+
+@pytest.mark.parametrize("count", [2, 3])
+def test_current_inline_mode_accepts_page_of_only_no_data_rows(count: int) -> None:
+    page = parse_text_concordance_page(
+        _response(_generated_page([("", True)] * count)),
+        requested_text_id="13250",
+        requested_charset="S",
+    )
+
+    assert len(page.lemmas) == count
+    assert all(item.cal_reports_no_data for item in page.lemmas)
+    assert all(item.gloss.startswith("no data found for ") for item in page.lemmas)
+
+
+def test_current_inline_mode_keeps_blank_rows_when_another_ordinary_row_has_a_gloss() -> None:
+    page = parse_text_concordance_page(
+        _response(_generated_page([("", False)] * 3 + [(" son", False), ("", True)])),
+        requested_text_id="13250",
+        requested_charset="S",
+    )
+
+    assert [(item.gloss, item.cal_reports_no_data) for item in page.lemmas][:4] == [
+        ("", False),
+        ("", False),
+        ("", False),
+        ("son", False),
+    ]
+    assert page.lemmas[4].cal_reports_no_data is True
