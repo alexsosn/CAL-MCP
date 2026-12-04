@@ -195,7 +195,7 @@ CAL's [Automated Access Policy](https://cal.huc.edu/automated-access.html), read
 | Honest, stable User-Agent naming the tool with a contact URL | `CAL-MCP/<version> (+https://github.com/alexsosn/CAL-MCP)` |
 | Honor robots.txt | the `CAL-MCP` group allows `/`; CAL-MCP fetches pages only for explicit tool calls |
 | Requests one at a time, not faster than one every few seconds | one request at a time; at least 3 s between starts; at most 8 starts per 60 s |
-| More spacing for heavy pages such as KWIC concordances | open ([#396](https://github.com/alexsosn/CAL-MCP/issues/396)); ordinary policy for now; see [Heavy pages](#heavy-pages-such-as-kwic-concordances) |
+| More spacing for heavy pages such as KWIC concordances | out of scope here; open in [#396](https://github.com/alexsosn/CAL-MCP/issues/396); ordinary policy for now; see [Heavy pages](#heavy-pages-such-as-kwic-concordances) |
 | Parsing-tag pages no closer than 10 s apart | see [Word-analysis spacing](#word-analysis-spacing-fixed) |
 | Stop on 403 or 429 | never retried; at least 60 s pause; see [Stop on HTTP 403 or 429](#stop-on-http-403-or-429) |
 | Cache only briefly and only for the current session | in-memory only, 15-minute TTL, discarded on restart; can be disabled |
