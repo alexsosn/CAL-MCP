@@ -1698,3 +1698,32 @@ The [Bava Batra frequency index](https://cal.huc.edu/newconcord.php?text=71022&c
 **Implication.** For a complete inline row, preserve the blank gloss as an empty string. The required delimiter and link identity still verify the row. A blank gloss has no explicit CAL no-data marker.
 
 **Installed MCP verification.** The candidate wheel returned all 1,730 rows, including one blank `gloss` with `cal_reports_no_data: false`. A separate `cal_kwic_texts` call using the index key `lylyt) N` returned one hit at `7102201073127`. Both responses carried CAL URLs and retrieval timestamps. The successful run measured two sequential transport starts with retries disabled. An earlier index-only verification stopped after one request because the raw-HTML count of colon-ended rows overestimated the number of blank glosses.
+
+## R-102 — Text concordances report "no data found" for the whole text (2026-12-03, #392)
+
+`cal_text_concordance("74420")` (Mandaic, plain text rows per R-042) failed with `parser_drift: CAL text concordance contains no recognizable lemma rows`. Three bounded `newconcord.php` requests on 2026-12-03, sent one after another through `CalHttpClient` with caching off:
+
+- [`text=74420&cset=S`](https://cal.huc.edu/newconcord.php?text=74420&cset=S): HTTP 200, 2,202 bytes. The summary card has the heading `Frequencies of lemmas in text 74420`, the usual instruction line and one line `no data found for 74420`. There are no lemma rows and no KWIC links.
+- [`text=99999&cset=S`](https://cal.huc.edu/newconcord.php?text=99999&cset=S), an arbitrary ID that was not checked against the catalogue: HTTP 200 and the same page byte for byte apart from the ID.
+- [`text=55430&cset=S`](https://cal.huc.edu/newconcord.php?text=55430&cset=S) (Christian Palestinian Aramaic, plain text rows per R-042): HTTP 200, 109,066 bytes, an ordinary linked index (for example `ˀb, ˀbˀ n.m.: father`).
+
+**Implication.** CAL’s page-level `no data found for <text_id>` line is an explicit CAL no-data state, as with `NO LINES FOR … ARE CURRENTLY STORED` for text pages (D-018). Report it as `status: not_found` with no lemmas only when the page has no rows: the marker follows the matching heading (after at most one other unlinked line, currently CAL's instruction line), only linked page chrome follows it, and nothing on the page looks like a lemma row or KWIC link. It does not show whether the text exists: `74420` is a real text (R-042), and CAL renders the same page for the arbitrary `99999`. Plain text rows do not predict an empty index. The row-level `no data found for <label>` gloss (R-045) is unchanged.
+
+**Installed MCP verification.** A wheel built from the candidate and installed in a fresh environment was called over MCP stdio on 2026-12-03. `cal_text_concordance("74420")` returned `status: not_found`, no lemmas, and CAL provenance with the source URL and retrieval time. `cal_text_concordance("13250")` returned `status: found` with 41 rows, the first being `ˀb, ˀbˀ n.m.: father`. Each call made one request. A first run stopped after its `74420` request because of a client-script error, so the check used three sequential requests in all.
+
+After review, the check was tightened to the rule in `docs/tools/concordance.md`:
+- the unlinked marker must follow the heading, after at most one unlinked line;
+- only linked lines may follow it;
+- no line may start with a frequency;
+- the raw page must not contain `showkwic` in any letter case.
+
+Offline, the captured full `74420` and `99999` pages still give `not_found`, and `55430` gives `found` with 1,047 rows.
+
+Later on 2026-12-03 (UTC), while CAL was offline for a few hours, three attempts to repeat the stdio check for `74420`, using a wheel built from an intermediate tightened commit, each ended in `network: CAL request timeout`. Those runs used the server's default client settings, which retry a timeout once, so they made at most six transport starts. No further attempts were made while CAL was down. Once CAL was back, a wheel built from the final code (`0277145`) and installed in a fresh environment returned `status: not_found`, no lemmas and CAL provenance for `74420` over MCP stdio (retrieved 2026-12-03T23:36:19Z), in one request.
+
+Requests for #392 so far:
+- one connected-tool call for `74420`;
+- the three evidence requests above;
+- two stdio runs on the first candidate (three requests: the first run's client script failed after its `74420` request);
+- the three timed-out rechecks;
+- one successful final recheck.
