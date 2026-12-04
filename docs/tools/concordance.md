@@ -231,6 +231,10 @@ Each valid explicit operation submits at most one new logical CAL request to the
 
 There is no automatic pagination, continuation, all-text/all-dialect expansion, full-context prefetch, background indexing, or corpus mirror. No current KWIC result pagination/continuation was observed during the 2026-09-05 CAL audit, so CAL-MCP does not invent a continuation token.
 
+### Spacing between KWIC and concordance calls
+
+CAL asks automated clients to give KWIC concordances "more spacing" than ordinary pages. Until CAL says which pages need what, every tool on this page uses the same fixed queue as word analyses ([#396](https://github.com/alexsosn/CAL-MCP/issues/396)): one request at a time, each starting strictly more than 10 seconds after the previous KWIC, concordance or word-analysis request returned. So `cal_kwic_full_context` right after `cal_kwic_dialect`, or a second concordance call, waits up to 10 seconds. Cached results do not wait, and ordinary tools are served meanwhile. At most six of these requests may wait or be in flight together; a seventh fails at once with `local_rate_limit` and no CAL request. The wait cannot be configured; see [Heavy pages such as KWIC concordances](../configuration.md#heavy-pages-such-as-kwic-concordances).
+
 The shared HTTP client still enforces its origin, redirect, timeout, concurrency, retry, cache/single-flight, and maximum-response-size policy. The default decoded response-body ceiling is 2 MiB, with a hard configurable ceiling of 16 MiB. An oversized result raises the shared response-size error before endpoint parsing and is not cached or retried as a transient failure.
 
 ### Shared cache, single-flight, and retry semantics

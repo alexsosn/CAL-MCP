@@ -70,6 +70,19 @@ def _response(url: str, body: str) -> CalResponse:
     return CalResponse(200, url, body.encode(), "text/html; charset=UTF-8", RETRIEVED_AT)
 
 
+class _FakeClock:
+    """Fake monotonic time, so CAL's heavy-page spacing (D-030) does not really sleep."""
+
+    def __init__(self) -> None:
+        self.now = 0.0
+
+    def __call__(self) -> float:
+        return self.now
+
+    async def sleep(self, seconds: float) -> None:
+        self.now += seconds
+
+
 @pytest.mark.anyio
 async def test_mandaic_kwic_hits_round_trip_to_context() -> None:
     requests: list[CalRequest] = []
@@ -82,7 +95,8 @@ async def test_mandaic_kwic_hits_round_trip_to_context() -> None:
         assert request.path == "get_a_kwicchapter.php"
         return _response(JOHN_URL, JOHN)
 
-    client = CalHttpClient(transport=transport)
+    clock = _FakeClock()
+    client = CalHttpClient(transport=transport, clock=clock, sleep=clock.sleep)
     try:
         service = ConcordanceService(client)
         result = await service.kwic_dialect("lyly#2 N", "74")

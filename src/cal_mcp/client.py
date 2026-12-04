@@ -38,20 +38,39 @@ _ROLLING_WINDOW_SECONDS = 60.0
 _DEFAULT_ROLLING_WINDOW_ATTEMPTS = 8
 _MAX_ROLLING_WINDOW_ATTEMPTS = 25
 _LIVE_MAX_CONCURRENCY = 1
-# CAL's word-analysis (parsing-tag) pages: getlex.php, and bablex.php for the Babylonian
-# Talmud. CAL asks for at least 10 s between them (R-103, D-029).
-_PARSING_TAG_PATHS = frozenset({"getlex.php", "bablex.php"})
-_PARSING_TAG_SPACING_SECONDS = 10.0
-_PARSING_TAG_MAX_PENDING = 6
+# CAL's heavy pages share one queue, each starting more than 10 s after the previous one
+# returned. CAL asks for at least 10 s between word-analysis (parsing-tag) pages and
+# "more spacing" for KWIC concordances (R-103); D-029 covers the word-analysis pages and
+# D-030 adds the KWIC and concordance pages, until CAL says which pages need what.
+_HEAVY_PAGE_PATHS = frozenset(
+    name.casefold()
+    for name in (
+        # Word analysis: getlex.php, and bablex.php for the Babylonian Talmud (D-029).
+        "getlex.php",
+        "bablex.php",
+        # KWIC and concordance searches (D-030).
+        "dKWIC.php",
+        "showdialectKWIC.php",
+        "show1dialectKWIC.php",
+        "showKWIC.php",
+        "get_a_kwicchapter.php",
+        "newconcord.php",
+        "showtargumKWIC.php",
+        "getOMT.php",
+        "getNMT.php",
+    )
+)
+_HEAVY_PAGE_SPACING_SECONDS = 10.0
+_HEAVY_PAGE_MAX_PENDING = 6
 # Sleep granularity that makes the spacing strictly longer than 10 s.
-_PARSING_TAG_SPACING_STEP_SECONDS = 0.001
+_HEAVY_PAGE_SPACING_STEP_SECONDS = 0.001
 # asyncio may fire a timer up to the monotonic clock's resolution early (15.625 ms on
 # Windows before Python 3.13). Padding the wait by it lets the default clock and sleep
 # pass the boundary after a single sleep.
 _TIMER_RESOLUTION_SECONDS = time.get_clock_info("monotonic").resolution
 # Further sleeps allowed when an injected sleep still wakes before the boundary. Bounded,
 # so a clock that creeps forward or a sleep that does not wait cannot spin.
-_PARSING_TAG_MAX_RESLEEPS = 2
+_HEAVY_PAGE_MAX_RESLEEPS = 2
 
 
 class CalClientError(RuntimeError):
@@ -166,12 +185,12 @@ class CalFetchResult(Generic[T]):
     cache_age_seconds: float | None = None
 
 
-def _is_parsing_tag_path(path: str) -> bool:
-    """Whether a validated, normalized request path may reach a CAL word-analysis script.
+def _is_heavy_page_path(path: str) -> bool:
+    """Whether a validated, normalized request path may reach one of CAL's heavy pages.
 
-    Conservative: any path segment named getlex.php or bablex.php (in any letter case) counts.
+    Conservative: any path segment named like a heavy page (in any letter case) counts.
     """
-    return not _PARSING_TAG_PATHS.isdisjoint(path.casefold().split("/"))
+    return not _HEAVY_PAGE_PATHS.isdisjoint(path.casefold().split("/"))
 
 
 def _is_finite_config_number(value: int | float) -> bool:
@@ -379,11 +398,11 @@ class CalHttpClient:
         # a later 429 extends the pause.
         self._refused_until = 0.0
         self._recent_transport_starts: deque[float] = deque()
-        # Word-analysis pages are sent one at a time, each strictly more than 10 s after
-        # the previous one returned; see _request_once.
-        self._parsing_tag_lock = asyncio.Lock()
-        self._parsing_tag_pending = 0
-        self._parsing_tag_not_before = 0.0
+        # Heavy pages (word analysis, KWIC, concordance) are sent one at a time, each
+        # strictly more than 10 s after the previous one returned; see _request_once.
+        self._heavy_page_lock = asyncio.Lock()
+        self._heavy_page_pending = 0
+        self._heavy_page_not_before = 0.0
         self._semaphore = asyncio.Semaphore(self.config.max_concurrency)
         cache_entries = self.config.cache_max_entries if self.config.cache_enabled else 0
         self._cache: MemoryResponseCache[Any] = MemoryResponseCache(
@@ -721,38 +740,38 @@ class CalHttpClient:
                 self._next_attempt_at = now + interval
 
     async def _request_once(self, request: CalRequest) -> CalResponse:
-        if not _is_parsing_tag_path(request.path):
-            return await self._send(request, parsing_tag=False)
-        # Word-analysis pages go one at a time, so a queue of more than a minute's
+        if not _is_heavy_page_path(request.path):
+            return await self._send(request, heavy=False)
+        # Heavy pages go one at a time, so a queue of more than a minute's
         # worth fails locally instead of waiting. Joining that queue, this request
         # could not have reached CAL for about a minute; advise that wait.
-        if self._parsing_tag_pending >= _PARSING_TAG_MAX_PENDING:
+        if self._heavy_page_pending >= _HEAVY_PAGE_MAX_PENDING:
             raise CalLocalRequestBudgetError(
-                math.ceil(_PARSING_TAG_MAX_PENDING * _PARSING_TAG_SPACING_SECONDS)
+                math.ceil(_HEAVY_PAGE_MAX_PENDING * _HEAVY_PAGE_SPACING_SECONDS)
             )
-        self._parsing_tag_pending += 1
+        self._heavy_page_pending += 1
         try:
-            async with self._parsing_tag_lock:
-                await self._wait_for_parsing_tag_spacing()
-                return await self._send(request, parsing_tag=True)
+            async with self._heavy_page_lock:
+                await self._wait_for_heavy_page_spacing()
+                return await self._send(request, heavy=True)
         finally:
-            self._parsing_tag_pending -= 1
+            self._heavy_page_pending -= 1
 
-    async def _wait_for_parsing_tag_spacing(self) -> None:
+    async def _wait_for_heavy_page_spacing(self) -> None:
         # This wait precedes the per-attempt total timeout, which bounds only the
         # ordinary pacing and the request itself. Sleep slightly past the boundary, so
         # the spacing is strictly longer than 10 s, padded by the timer resolution. If
         # an injected sleep still wakes before the boundary, sleep again, at most
-        # _PARSING_TAG_MAX_RESLEEPS times. Stop at once if the clock did not move: an
+        # _HEAVY_PAGE_MAX_RESLEEPS times. Stop at once if the clock did not move: an
         # injected clock that the sleep does not advance would otherwise loop.
         self._reject_during_cooldown()
         last = self._clock()
-        for _ in range(1 + _PARSING_TAG_MAX_RESLEEPS):
-            remaining = self._parsing_tag_not_before - last
+        for _ in range(1 + _HEAVY_PAGE_MAX_RESLEEPS):
+            remaining = self._heavy_page_not_before - last
             if remaining < 0:
                 return
             await self._sleep(
-                remaining + _TIMER_RESOLUTION_SECONDS + _PARSING_TAG_SPACING_STEP_SECONDS
+                remaining + _TIMER_RESOLUTION_SECONDS + _HEAVY_PAGE_SPACING_STEP_SECONDS
             )
             self._reject_during_cooldown()
             now = self._clock()
@@ -760,31 +779,32 @@ class CalHttpClient:
                 return
             last = now
 
-    async def _send(self, request: CalRequest, *, parsing_tag: bool) -> CalResponse:
+    async def _send(self, request: CalRequest, *, heavy: bool) -> CalResponse:
         async with self._semaphore:
             async with asyncio.timeout(self.config.total_timeout_seconds):
                 await self._reserve_attempt()
-                if not parsing_tag:
+                if not heavy:
                     return await self._transport(request, self.config)
                 try:
                     response = await self._transport(request, self.config)
                 except BaseException:
                     # Failed, timed out or cancelled: the request may still reach CAL.
-                    self._record_parsing_tag_return(
+                    self._record_heavy_page_return(
                         in_transit_margin=self.config.connect_timeout_seconds
                     )
                     raise
-                self._record_parsing_tag_return()
+                self._record_heavy_page_return()
                 return response
 
-    def _record_parsing_tag_return(self, *, in_transit_margin: float = 0.0) -> None:
+    def _record_heavy_page_return(self, *, in_transit_margin: float = 0.0) -> None:
         # A request that returned reached CAL no later than its return, so starting the
         # next one strictly more than 10 s later spaces them more than 10 s apart at CAL.
         # Seven such requests then span more than 60 s, which also keeps the agreed
-        # ceiling of six getlex.php requests per minute (R-097).
-        self._parsing_tag_not_before = max(
-            self._parsing_tag_not_before,
-            self._clock() + in_transit_margin + _PARSING_TAG_SPACING_SECONDS,
+        # ceiling of six getlex.php requests per minute (R-097), whatever other heavy
+        # pages are sent in between.
+        self._heavy_page_not_before = max(
+            self._heavy_page_not_before,
+            self._clock() + in_transit_margin + _HEAVY_PAGE_SPACING_SECONDS,
         )
 
     async def _backoff(self, attempt: int) -> None:

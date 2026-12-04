@@ -56,7 +56,7 @@ You need Python 3.11 or newer and internet access to `cal.huc.edu`. Install the 
 python -m pip install "cal-mcp==0.2.1"
 ```
 
-Earlier releases (0.1.0 and 0.2.0) do not enforce the six-request-per-minute `getlex.php` ceiling; avoid them for automated word analysis unless you independently enforce the agreed limits. CAL's published [Automated Access Policy](https://cal.huc.edu/automated-access.html) also asks for at least 10 seconds between word analyses. The development source enforces that, but 0.2.1 does not, so with 0.2.1 space `cal_token_analysis` calls at least 10 seconds apart.
+Earlier releases (0.1.0 and 0.2.0) do not enforce the six-request-per-minute `getlex.php` ceiling; avoid them for automated word analysis unless you independently enforce the agreed limits. CAL's published [Automated Access Policy](https://cal.huc.edu/automated-access.html) also asks for at least 10 seconds between word analyses. The development source enforces that, and spaces KWIC and concordance pages the same way; 0.2.1 does neither, so with 0.2.1 space `cal_token_analysis` calls at least 10 seconds apart.
 
 Then add CAL-MCP to your MCP client as a local server: the command is `cal-mcp`, with no arguments, using the standard input/output (stdio) transport. Your client starts it when needed. Run `cal-mcp --version` to check the installation.
 

@@ -1,16 +1,19 @@
 """CAL's published Automated Access Policy (12/02/2026), tested offline (#394).
 
 R-103 records the policy. Word-analysis (parsing-tag) pages must be spaced no closer
-than 10 s; clients send one request at a time and stop on HTTP 403 or 429. No test
-here makes a network request: transports are fakes and time is a fake monotonic clock.
+than 10 s; clients send one request at a time and stop on HTTP 403 or 429. KWIC and
+concordance pages share the word-analysis spacing (#396, D-030). No test here makes a
+network request: transports are fakes and time is a fake monotonic clock.
 """
 
 from __future__ import annotations
 
 import asyncio
 import time
+from collections.abc import Callable
 from datetime import UTC, datetime
 from types import SimpleNamespace
+from typing import Any
 
 import httpx2
 import pytest
@@ -143,7 +146,7 @@ async def test_cache_hits_and_other_endpoints_do_not_wait_for_word_analysis_spac
     cached = await client.fetch(request(0), parser=body, cache_namespace="mixed")
     assert cached.cache_hit
     await client.fetch(request(1, "cal_entry_web.php"), parser=body, cache_namespace="mixed")
-    await client.fetch(request(2, "showtargumKWIC.php"), parser=body, cache_namespace="mixed")
+    await client.fetch(request(2, "showtargum.php"), parser=body, cache_namespace="mixed")
     assert clock.sleeps == []
     assert transport.starts == [100.0, 100.0, 100.0]
 
@@ -883,3 +886,176 @@ async def test_live_like_config_combines_pacing_rolling_cap_and_word_analysis_sp
     with pytest.raises(CalLocalRequestBudgetError):
         await client.fetch(request(99, "searchdicts.php"), parser=body, cache_namespace="x")
     assert len(transport.starts) == 8
+
+
+# --- KWIC and concordance pages (#396) --------------------------------------------------
+# D-030: CAL's KWIC and concordance pages join the word-analysis pages in one queue. Each
+# starts strictly more than 10 s after the previous such page returned.
+
+KWIC_AND_CONCORDANCE_PATHS = [
+    "dKWIC.php",
+    "showdialectKWIC.php",
+    "show1dialectKWIC.php",
+    "showKWIC.php",
+    "get_a_kwicchapter.php",
+    "newconcord.php",
+    "showtargumKWIC.php",
+    "getOMT.php",
+    "getNMT.php",
+]
+
+# Pages that stay on the ordinary policy (one at a time, >= 3 s, <= 8 per 60 s live).
+ORDINARY_PATHS = [
+    "cal_entry_web.php",
+    "browseSKEYheaders.php",
+    "get_a_chapter.php",
+    "showtargum.php",
+    "getOmtlemma.php",
+    "getNmtlemma.php",
+    "searchcits.php",
+    "newsearchmngs.php",
+    "newsearchtxts.php",
+    "searchdicts.php",
+]
+
+
+def spacing_client(transport: Recorder, clock: Clock) -> CalHttpClient:
+    # An explicit programmatic config with no pacing and no rolling cap still spaces them.
+    return CalHttpClient(
+        config=CalClientConfig(max_concurrency=8, max_retries=0),
+        transport=transport,
+        clock=clock,
+        sleep=clock.sleep,
+    )
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("path", KWIC_AND_CONCORDANCE_PATHS)
+async def test_kwic_and_concordance_pages_start_more_than_ten_seconds_after_previous_return(
+    path: str,
+) -> None:
+    clock = Clock()
+    transport = Recorder(clock, duration=2.0)
+    client = spacing_client(transport, clock)
+    await client.fetch(request(0, path), parser=body, cache_namespace="heavy")
+    await client.fetch(request(1, path), parser=body, cache_namespace="heavy")
+    gap = transport.starts[1] - transport.returns[0]
+    assert 10.0 < gap <= 10.01 + time.get_clock_info("monotonic").resolution
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("path", KWIC_AND_CONCORDANCE_PATHS)
+@pytest.mark.parametrize("word_analysis_first", [True, False])
+async def test_kwic_and_word_analysis_pages_share_one_spacing(
+    path: str, word_analysis_first: bool
+) -> None:
+    clock = Clock()
+    transport = Recorder(clock, duration=1.0)
+    client = spacing_client(transport, clock)
+    order = ["getlex.php", path] if word_analysis_first else [path, "getlex.php"]
+    for n, step in enumerate(order):
+        await client.fetch(request(n, step), parser=body, cache_namespace="shared")
+    assert transport.paths == order
+    assert transport.starts[1] > transport.returns[0] + 10.0
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("path", ORDINARY_PATHS)
+async def test_ordinary_pages_do_not_wait_after_a_kwic_page(path: str) -> None:
+    clock = Clock()
+    transport = Recorder(clock, duration=1.0)
+    client = spacing_client(transport, clock)
+    await client.fetch(request(0, "show1dialectKWIC.php"), parser=body, cache_namespace="o")
+    await client.fetch(request(1, path), parser=body, cache_namespace="o")
+    assert clock.sleeps == []
+    assert transport.starts[1] == transport.returns[0]
+
+
+@pytest.mark.anyio
+async def test_concurrent_kwic_pages_are_sent_one_at_a_time_with_spacing() -> None:
+    clock = Clock()
+    transport = Recorder(clock, duration=1.5)
+    client = spacing_client(transport, clock)
+    paths = ["showtargumKWIC.php", "getlex.php", "newconcord.php", "dKWIC.php", "getOMT.php"]
+    await asyncio.gather(
+        *(
+            client.fetch(request(n, path), parser=body, cache_namespace="burst")
+            for n, path in enumerate(paths)
+        )
+    )
+    assert transport.max_in_flight == 1
+    assert sorted(transport.paths) == sorted(paths)
+    for previous_return, next_start in zip(transport.returns, transport.starts[1:], strict=False):
+        assert next_start > previous_return + 10.0
+
+
+@pytest.mark.anyio
+async def test_a_seventh_pending_kwic_or_word_analysis_page_fails_fast() -> None:
+    clock = Clock()
+    transport = Recorder(clock)
+    client = spacing_client(transport, clock)
+    paths = ["getlex.php", "show1dialectKWIC.php", "get_a_kwicchapter.php"] * 2 + ["dKWIC.php"]
+    results = await asyncio.gather(
+        *(
+            client.fetch(request(n, path), parser=body, cache_namespace="queue")
+            for n, path in enumerate(paths)
+        ),
+        return_exceptions=True,
+    )
+    rejected = [r for r in results if isinstance(r, BaseException)]
+    assert len(rejected) == 1
+    assert isinstance(rejected[0], CalLocalRequestBudgetError)
+    assert rejected[0].upstream_reached is False
+    assert len(transport.starts) == 6
+
+
+def _kwic_and_concordance_tool_calls() -> list[tuple[str, Callable[[CalHttpClient], Any]]]:
+    from cal_mcp.concordance import ConcordanceService
+    from cal_mcp.targum import TargumService
+    from cal_mcp.targum_concordance_examples import TargumConcordanceExamplesService
+    from cal_mcp.targum_examples import TargumReflexExamplesService
+
+    return [
+        ("cal_text_concordance", lambda c: ConcordanceService(c).text_concordance("13250")),
+        ("cal_kwic_texts", lambda c: ConcordanceService(c).kwic_texts("mlk N", ["12250"])),
+        ("cal_kwic_dialects", lambda c: ConcordanceService(c).kwic_dialects("mlk N")),
+        ("cal_kwic_dialect", lambda c: ConcordanceService(c).kwic_dialect("mlk N", "1")),
+        (
+            "cal_kwic_full_context",
+            lambda c: ConcordanceService(c).kwic_full_context(
+                "11200", "11200206", "T", subtext_id="2"
+            ),
+        ),
+        ("cal_targum_concordance", lambda c: TargumService(c).concordance("q+l V")),
+        (
+            "cal_targum_concordance_examples",
+            lambda c: TargumConcordanceExamplesService(c).examples("q+l V", ["81004"]),
+        ),
+        (
+            "cal_targum_reflex_examples (onqelos)",
+            lambda c: TargumReflexExamplesService(c).examples("onqelos", "1751", "tyq#2 N"),
+        ),
+        (
+            "cal_targum_reflex_examples (neofiti)",
+            lambda c: TargumReflexExamplesService(c).examples("neofiti", "1751", "tyq#2 N"),
+        ),
+    ]
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    "tool_call", _kwic_and_concordance_tool_calls(), ids=lambda tool_call: tool_call[0]
+)
+async def test_each_kwic_and_concordance_tool_waits_more_than_ten_seconds_after_the_last(
+    tool_call: tuple[str, Callable[[CalHttpClient], Any]],
+) -> None:
+    """The real request each tool builds is spaced; the fixture page itself does not parse."""
+    _, call = tool_call
+    clock = Clock()
+    transport = Recorder(clock, duration=2.0)
+    client = spacing_client(transport, clock)
+    for _ in range(2):
+        with pytest.raises(Exception):  # noqa: B017, PT011 - only the request timing matters
+            await call(client)
+    assert len(transport.starts) == 2
+    assert transport.starts[1] > transport.returns[0] + 10.0
