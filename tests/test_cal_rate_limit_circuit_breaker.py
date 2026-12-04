@@ -155,26 +155,3 @@ async def test_429_long_hint_enforces_local_wait_without_busy_retry(
     clock.advance(1)
     await client.fetch(request(9), parser=lambda x: x.body, cache_namespace="lexicon")
     assert attempts == 2
-
-
-@pytest.mark.anyio
-async def test_successful_short_hint_retry_does_not_leave_terminal_cooldown() -> None:
-    clock = Clock()
-    attempts = 0
-
-    async def transport(req: CalRequest, cfg: CalClientConfig) -> CalResponse:
-        nonlocal attempts
-        del req, cfg
-        attempts += 1
-        return response(429, retry_after="1") if attempts == 1 else response(200)
-
-    client = CalHttpClient(
-        config=CalClientConfig(max_retries=1, min_request_interval_seconds=0),
-        transport=transport,
-        clock=clock,
-        sleep=clock.sleep,
-    )
-    await client.fetch(request(8), parser=lambda x: x.body, cache_namespace="lexicon")
-    await client.fetch(request(9), parser=lambda x: x.body, cache_namespace="lexicon")
-    assert attempts == 3
-    assert clock.sleeps == [1]

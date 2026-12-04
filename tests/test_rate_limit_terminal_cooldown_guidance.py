@@ -111,7 +111,7 @@ def test_raw_upstream_error_must_not_claim_a_local_cooldown() -> None:
 
 
 @pytest.mark.anyio
-async def test_queued_429_retry_deadline_reports_terminal_cooldown_without_new_io() -> None:
+async def test_short_hint_429_reports_terminal_cooldown_without_new_io() -> None:
     clock = Clock()
     attempts = 0
 
@@ -119,8 +119,6 @@ async def test_queued_429_retry_deadline_reports_terminal_cooldown_without_new_i
         nonlocal attempts
         del request, config
         attempts += 1
-        # Simulate another caller occupying the subsequent pacing slot.
-        client._next_attempt_at = clock() + 30
         return response("1")
 
     client = CalHttpClient(

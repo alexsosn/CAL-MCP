@@ -132,7 +132,7 @@ def classify_public_tool_error(operation: str, error: BaseException) -> PublicTo
             upstream_reached=False,
             retryable=True,
             message=_safe_message(error),
-            status_code=429,
+            status_code=error.status_code,
         )
     if isinstance(error, CalUpstreamError):
         source_url = _trusted_cal_url(error.url)
@@ -144,6 +144,13 @@ def classify_public_tool_error(operation: str, error: BaseException) -> PublicTo
                 message = f"{message}; local cooldown at least {error.cooldown_seconds} seconds"
             if error.retry_after_seconds is not None:
                 message = f"{message}; CAL Retry-After {error.retry_after_seconds} seconds"
+        if error.status_code == 403 and error.cooldown_seconds is not None:
+            # CAL's access policy asks clients to stop on 403. Place the pause before
+            # the source URL so the 500-character public message cap cannot hide it.
+            message = (
+                f"{message}; CAL-MCP paused new CAL requests for at least "
+                f"{error.cooldown_seconds} seconds"
+            )
         if (
             source_url is not None
             and error.status_code == 403
@@ -151,10 +158,19 @@ def classify_public_tool_error(operation: str, error: BaseException) -> PublicTo
         ):
             # The maintainer has authorized CAL-MCP within its limits; a new refusal
             # does not establish its cause. Keep the link and do not suggest bypassing CAL.
+            paused = (
+                ""
+                if error.cooldown_seconds is None
+                else (
+                    "CAL-MCP paused new CAL requests for at least "
+                    f"{error.cooldown_seconds} seconds. "
+                )
+            )
             message = (
                 "CAL returned HTTP 403 for its word-analysis page. CAL refused access; "
-                "the reason is not established by this response. Respect CAL's access "
-                f"rules and rate limits. The page may be available in a web browser: {source_url}"
+                f"the reason is not established by this response. {paused}Respect CAL's "
+                "access rules and rate limits. The page may be available in a web browser: "
+                f"{source_url}"
             )
         elif source_url is not None:
             message = f"{message} for {source_url}"

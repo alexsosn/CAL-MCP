@@ -215,44 +215,6 @@ async def test_retries_count_as_separate_cal_transport_starts() -> None:
 
 
 @pytest.mark.anyio
-async def test_local_budget_blocked_429_retry_reports_original_429_and_real_cooldown() -> None:
-    clock = FakeClock()
-    starts = 0
-
-    async def transport(req: CalRequest, config: CalClientConfig) -> CalResponse:
-        nonlocal starts
-        del req, config
-        starts += 1
-        return response(429, retry_after="1")
-
-    client = CalHttpClient(
-        config=CalClientConfig(
-            max_cal_attempts_per_60s=1,
-            max_retries=1,
-            min_request_interval_seconds=0,
-        ),
-        transport=transport,
-        clock=clock,
-        sleep=clock.sleep,
-    )
-    with pytest.raises(Exception) as exc:
-        await client.fetch(request(1), parser=lambda r: r.body, cache_namespace="429-window")
-    assert type(exc.value).__name__ == "CalUpstreamError"
-    assert starts == 1
-    public = classify_public_tool_error("cal_token_analysis", exc.value)
-    assert public is not None
-    envelope = public.to_dict()["error"]
-    assert envelope["upstream_reached"] is True
-    assert envelope["kind"] == "upstream_http"
-    assert envelope["status_code"] == 429
-    assert "local cooldown at least 60 seconds" in str(envelope["message"])
-    with pytest.raises(Exception) as follow_up:
-        await client.fetch(request(2), parser=lambda r: r.body, cache_namespace="429-window")
-    assert type(follow_up.value).__name__ == "CalRateLimitCooldownError"
-    assert starts == 1
-
-
-@pytest.mark.anyio
 async def test_real_and_smoke_paths_default_to_cap_but_injected_fake_stays_explicit() -> None:
     import cal_mcp.server as server
 

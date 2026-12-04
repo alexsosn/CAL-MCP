@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- Follow CAL's published [Automated Access Policy](https://cal.huc.edu/automated-access.html) (#394). Word-analysis requests (`getlex.php`, and CAL's Babylonian Talmud page `bablex.php`) are sent one at a time, each strictly more than 10 seconds after the previous one returned, including retries and with any configuration. This also keeps the agreed six-per-minute `getlex.php` ceiling and replaces its separate window. At most six word analyses may wait or be in flight per client; more fail locally.
+- CAL HTTP 403 and 429 are never retried, and either one pauses new CAL requests for at least 60 seconds. A 429 with a `Retry-After` of one or two seconds is no longer retried once. Calls suppressed during a pause report the status that started it. The release smoke runners stop on a 403 as they do on a 429 (#394).
+- The MCP server and plain `CalHttpClient()` send one CAL request at a time (`max_concurrency=1`) (#394).
+
 ## 0.2.1 — 2026-12-03 (CAL access-policy patch)
 
 - Enforce CAL's fixed six-request word-analysis ceiling, restore the strict token-analysis release gate, and instruct AI clients to credit CAL explicitly (#374).
