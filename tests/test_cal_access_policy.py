@@ -8,6 +8,7 @@ here makes a network request: transports are fakes and time is a fake monotonic 
 from __future__ import annotations
 
 import asyncio
+import time
 from datetime import UTC, datetime
 from types import SimpleNamespace
 
@@ -125,7 +126,7 @@ async def test_word_analysis_starts_strictly_more_than_ten_seconds_after_previou
     assert transport.starts[0] == 100.0
     assert transport.returns[0] == 102.0
     gap = transport.starts[1] - transport.returns[0]
-    assert 10.0 < gap <= 10.01
+    assert 10.0 < gap <= 10.01 + time.get_clock_info("monotonic").resolution
 
 
 @pytest.mark.anyio
@@ -481,33 +482,117 @@ async def test_an_injected_clock_that_sleep_does_not_advance_cannot_hang_word_an
     await asyncio.wait_for(
         client.fetch(request(1), parser=body, cache_namespace="frozen"), timeout=5
     )
-    assert slept == pytest.approx([10.001])
+    assert slept == pytest.approx([10.001 + time.get_clock_info("monotonic").resolution])
     assert len(transport.starts) == 2
 
 
 @pytest.mark.anyio
-async def test_an_early_timer_wake_cannot_shorten_word_analysis_spacing() -> None:
-    """asyncio may fire a timer up to its clock resolution early (15.625 ms on Windows)."""
+async def test_an_early_asyncio_timer_cannot_shorten_word_analysis_spacing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """asyncio may fire a timer up to the clock resolution early (15.625 ms on Windows)."""
+    resolution = 0.015625
+    monkeypatch.setattr("cal_mcp.client._TIMER_RESOLUTION_SECONDS", resolution)
     clock = Clock()
     transport = Recorder(clock, duration=1.0)
     slept: list[float] = []
 
-    async def early_sleep(seconds: float) -> None:
+    async def earliest_asyncio_wake(seconds: float) -> None:
         slept.append(seconds)
-        # Real time still advances a little, even when the timer fires at once.
-        clock.now += max(0.002, seconds - 0.015625)
+        clock.now += seconds - resolution
         await asyncio.sleep(0)
 
     client = CalHttpClient(
         config=CalClientConfig(max_retries=0),
         transport=transport,
         clock=clock,
-        sleep=early_sleep,
+        sleep=earliest_asyncio_wake,
     )
     await client.fetch(request(0), parser=body, cache_namespace="early")
     await client.fetch(request(1), parser=body, cache_namespace="early")
     assert transport.starts[1] > transport.returns[0] + 10.0
-    assert len(slept) >= 2
+    assert len(slept) == 1
+
+
+@pytest.mark.anyio
+async def test_an_injected_sleep_that_wakes_early_is_followed_by_another_sleep() -> None:
+    clock = Clock()
+    transport = Recorder(clock, duration=1.0)
+    slept: list[float] = []
+
+    async def early_once(seconds: float) -> None:
+        slept.append(seconds)
+        clock.now += seconds - 0.05 if len(slept) == 1 else seconds
+        await asyncio.sleep(0)
+
+    client = CalHttpClient(
+        config=CalClientConfig(max_retries=0),
+        transport=transport,
+        clock=clock,
+        sleep=early_once,
+    )
+    await client.fetch(request(0), parser=body, cache_namespace="early-once")
+    await client.fetch(request(1), parser=body, cache_namespace="early-once")
+    assert transport.starts[1] > transport.returns[0] + 10.0
+    assert len(slept) == 2
+
+
+@pytest.mark.anyio
+async def test_a_creeping_injected_clock_cannot_make_the_spacing_wait_spin() -> None:
+    reads = 0
+
+    def creeping_clock() -> float:
+        nonlocal reads
+        reads += 1
+        return 100.0 + reads * 1e-6
+
+    slept: list[float] = []
+
+    async def yielding_sleep(seconds: float) -> None:
+        slept.append(seconds)
+        assert len(slept) < 100, "the spacing wait is spinning"
+        await asyncio.sleep(0)
+
+    async def transport(req: CalRequest, config: CalClientConfig) -> CalResponse:
+        del req, config
+        return response()
+
+    client = CalHttpClient(
+        config=CalClientConfig(max_retries=0),
+        transport=transport,
+        clock=creeping_clock,
+        sleep=yielding_sleep,
+    )
+    await client.fetch(request(0), parser=body, cache_namespace="creep")
+    await asyncio.wait_for(
+        client.fetch(request(1), parser=body, cache_namespace="creep"), timeout=5
+    )
+    assert len(slept) == 3
+
+
+@pytest.mark.anyio
+async def test_a_sleep_that_never_yields_cannot_block_the_event_loop() -> None:
+    slept: list[float] = []
+
+    async def no_op_sleep(seconds: float) -> None:
+        slept.append(seconds)
+        assert len(slept) < 100, "the spacing wait is spinning"
+
+    async def transport(req: CalRequest, config: CalClientConfig) -> CalResponse:
+        del req, config
+        return response()
+
+    client = CalHttpClient(
+        config=CalClientConfig(max_retries=0),
+        transport=transport,
+        clock=time.monotonic,
+        sleep=no_op_sleep,
+    )
+    began = time.monotonic()
+    await client.fetch(request(0), parser=body, cache_namespace="no-op")
+    await client.fetch(request(1), parser=body, cache_namespace="no-op")
+    assert len(slept) == 3
+    assert time.monotonic() - began < 2.0
 
 
 # --- Stop on 403 or 429 -----------------------------------------------------------------
@@ -659,6 +744,57 @@ async def test_a_suppressed_call_after_a_real_403_is_not_retryable() -> None:
     assert public is not None
     assert public.status_code == 403
     assert public.retryable is False
+
+
+@pytest.mark.anyio
+async def test_a_later_429_does_not_turn_a_403_pause_retryable() -> None:
+    clock = Clock()
+    release_429 = asyncio.Event()
+    sent: list[str] = []
+
+    async def transport(req: CalRequest, config: CalClientConfig) -> CalResponse:
+        del config
+        sent.append(req.path)
+        if req.path == "searchdicts.php":
+            await release_429.wait()
+            return response(429, url="https://cal.huc.edu/searchdicts.php?word=1")
+        return response(403, url="https://cal.huc.edu/cal_entry_web.php?word=0")
+
+    client = CalHttpClient(
+        config=CalClientConfig(max_concurrency=2, max_retries=0),
+        transport=transport,
+        clock=clock,
+        sleep=clock.sleep,
+    )
+    in_flight = asyncio.ensure_future(
+        client.fetch(request(1, "searchdicts.php"), parser=body, cache_namespace="mix")
+    )
+    await asyncio.sleep(0)
+    with pytest.raises(CalUpstreamError) as refused:
+        await client.fetch(request(0, "cal_entry_web.php"), parser=body, cache_namespace="mix")
+    assert refused.value.status_code == 403
+    # The 429 that was already in flight returns later and extends the pause.
+    clock.now += 5.0
+    release_429.set()
+    with pytest.raises(CalUpstreamError) as limited:
+        await in_flight
+    assert limited.value.status_code == 429
+    # Until the 403 pause ends, suppressed calls still report the stop.
+    with pytest.raises(CalRateLimitCooldownError) as during_403:
+        await client.fetch(request(2, "searchdicts.php"), parser=body, cache_namespace="mix")
+    public = classify_public_tool_error("cal_gloss_search", during_403.value)
+    assert public is not None
+    assert public.status_code == 403
+    assert public.retryable is False
+    # After the 403 pause ends, the rest of the 429 pause is a 429 again.
+    clock.now = 100.0 + 61.0
+    with pytest.raises(CalRateLimitCooldownError) as after_403:
+        await client.fetch(request(3, "searchdicts.php"), parser=body, cache_namespace="mix")
+    public = classify_public_tool_error("cal_gloss_search", after_403.value)
+    assert public is not None
+    assert public.status_code == 429
+    assert public.retryable is True
+    assert sent == ["searchdicts.php", "cal_entry_web.php"]
 
 
 def test_release_smoke_batches_treat_403_as_terminal_backpressure() -> None:

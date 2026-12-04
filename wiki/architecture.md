@@ -320,7 +320,7 @@ flowchart TB
     OK -->|success + parse| SAVE[Store bounded parsed result]
     OK -->|HTTP 403 or 429| STOP[Never retried; pause all new\nCAL requests for >= 60 s] --> ERR
     OK -->|transient failure| RETRY{Retry budget available?}
-    RETRY -->|yes| BACKOFF[Bounded backoff] --> WA
+    RETRY -->|yes| BACKOFF[Bounded backoff] --> PAUSED
     RETRY -->|no| ERR[Typed upstream/network error]
     OK -->|content / semantic / parser failure| ERR
 ```

@@ -45,6 +45,13 @@ _PARSING_TAG_SPACING_SECONDS = 10.0
 _PARSING_TAG_MAX_PENDING = 6
 # Sleep granularity that makes the spacing strictly longer than 10 s.
 _PARSING_TAG_SPACING_STEP_SECONDS = 0.001
+# asyncio may fire a timer up to the monotonic clock's resolution early (15.625 ms on
+# Windows before Python 3.13). Padding the wait by it lets the default clock and sleep
+# pass the boundary after a single sleep.
+_TIMER_RESOLUTION_SECONDS = time.get_clock_info("monotonic").resolution
+# Further sleeps allowed when an injected sleep still wakes before the boundary. Bounded,
+# so a clock that creeps forward or a sleep that does not wait cannot spin.
+_PARSING_TAG_MAX_RESLEEPS = 2
 
 
 class CalClientError(RuntimeError):
@@ -368,6 +375,9 @@ class CalHttpClient:
         self._next_attempt_at = 0.0
         self._rate_limited_until = 0.0
         self._rate_limit_status = 429
+        # While a pause started by a 403 lasts, it is reported as a 403 (stop), even if
+        # a later 429 extends the pause.
+        self._refused_until = 0.0
         self._recent_transport_starts: deque[float] = deque()
         # Word-analysis pages are sent one at a time, each strictly more than 10 s after
         # the previous one returned; see _request_once.
@@ -659,14 +669,18 @@ class CalHttpClient:
 
     def _set_rate_limit_cooldown(self, seconds: int, *, status_code: int) -> None:
         until = self._clock() + seconds
+        if status_code == 403:
+            self._refused_until = max(self._refused_until, until)
         if until > self._rate_limited_until:
             self._rate_limited_until = until
             self._rate_limit_status = status_code
 
     def _reject_during_cooldown(self) -> None:
-        remaining = self._rate_limited_until - self._clock()
+        now = self._clock()
+        remaining = self._rate_limited_until - now
         if remaining > 0:
-            raise CalRateLimitCooldownError(math.ceil(remaining), self._rate_limit_status)
+            status = 403 if now < self._refused_until else self._rate_limit_status
+            raise CalRateLimitCooldownError(math.ceil(remaining), status)
 
     @staticmethod
     def _check_window(starts: deque[float], limit: int, now: float) -> None:
@@ -726,23 +740,25 @@ class CalHttpClient:
 
     async def _wait_for_parsing_tag_spacing(self) -> None:
         # This wait precedes the per-attempt total timeout, which bounds only the
-        # ordinary pacing and the request itself. Sleep slightly past the boundary,
-        # so the spacing is strictly longer than 10 s. asyncio may fire a timer up to
-        # its clock resolution early (15.625 ms on Windows before Python 3.13), so
-        # sleep again while the clock is still at or before the boundary. Stop if the
-        # clock did not move: an injected clock that the sleep does not advance
-        # would otherwise loop forever.
+        # ordinary pacing and the request itself. Sleep slightly past the boundary, so
+        # the spacing is strictly longer than 10 s, padded by the timer resolution. If
+        # an injected sleep still wakes before the boundary, sleep again, at most
+        # _PARSING_TAG_MAX_RESLEEPS times. Stop at once if the clock did not move: an
+        # injected clock that the sleep does not advance would otherwise loop.
         self._reject_during_cooldown()
         last = self._clock()
-        remaining = self._parsing_tag_not_before - last
-        while remaining >= 0:
-            await self._sleep(remaining + _PARSING_TAG_SPACING_STEP_SECONDS)
+        for _ in range(1 + _PARSING_TAG_MAX_RESLEEPS):
+            remaining = self._parsing_tag_not_before - last
+            if remaining < 0:
+                return
+            await self._sleep(
+                remaining + _TIMER_RESOLUTION_SECONDS + _PARSING_TAG_SPACING_STEP_SECONDS
+            )
             self._reject_during_cooldown()
             now = self._clock()
             if now <= last:
                 return
             last = now
-            remaining = self._parsing_tag_not_before - now
 
     async def _send(self, request: CalRequest, *, parsing_tag: bool) -> CalResponse:
         async with self._semaphore:
