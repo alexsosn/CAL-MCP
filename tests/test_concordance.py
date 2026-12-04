@@ -209,6 +209,19 @@ class RecordingTransport:
         return self.responses[request.path]
 
 
+class _FakeClock:
+    """Fake monotonic time, so CAL's heavy-page spacing (D-030) does not really sleep."""
+
+    def __init__(self) -> None:
+        self.now = 0.0
+
+    def __call__(self) -> float:
+        return self.now
+
+    async def sleep(self, seconds: float) -> None:
+        self.now += seconds
+
+
 def _service() -> tuple[ConcordanceService, RecordingTransport]:
     transport = RecordingTransport(
         {
@@ -230,7 +243,9 @@ def _service() -> tuple[ConcordanceService, RecordingTransport]:
             ),
         }
     )
-    return ConcordanceService(CalHttpClient(transport=transport)), transport
+    clock = _FakeClock()
+    client = CalHttpClient(transport=transport, clock=clock, sleep=clock.sleep)
+    return ConcordanceService(client), transport
 
 
 @pytest.mark.anyio

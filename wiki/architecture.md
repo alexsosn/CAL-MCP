@@ -302,7 +302,7 @@ If CAL exposes information the typed model does not yet represent, the parser mu
 
 ## 8. Request policy
 
-CAL publishes an [Automated Access Policy](https://cal.huc.edu/automated-access.html) (R-103). The shared client follows it as decided in D-008, D-024, D-028 and D-029:
+CAL publishes an [Automated Access Policy](https://cal.huc.edu/automated-access.html) (R-103). The shared client follows it as decided in D-008, D-024, D-028, D-029 and D-030:
 
 ```mermaid
 flowchart TB
@@ -311,8 +311,8 @@ flowchart TB
     CACHE -->|yes| HIT[Return cached parsed result\noriginal retrieval provenance]
     CACHE -->|no| PAUSED{Paused after a CAL 403 or 429?}
     PAUSED -->|yes| SUPP[Typed upstream_http error\nno CAL request]
-    PAUSED -->|no| WA{Word-analysis page?\ngetlex.php / bablex.php}
-    WA -->|yes| SPACE[One at a time; start more than 10 s\nafter the previous one returned]
+    PAUSED -->|no| WA{Heavy page?\nword analysis, KWIC or concordance}
+    WA -->|yes| SPACE[One at a time; start more than 10 s\nafter the previous heavy page returned]
     WA -->|no| SEM
     SPACE --> SEM[One request at a time;\n>= 3 s between starts; <= 8 starts per 60 s]
     SEM --> HTTP[CAL request]
@@ -325,7 +325,7 @@ flowchart TB
     OK -->|content / semantic / parser failure| ERR
 ```
 
-Pacing, the pause and the word-analysis spacing are per client process, shared by all tools in one running server. Whether KWIC and concordance pages also need the 10-second spacing is open (#396).
+Pacing, the pause and the heavy-page spacing are per client process, shared by all tools in one running server. Heavy pages are CAL's word-analysis pages (D-029) and, until CAL says which pages need what, its KWIC and concordance pages (D-030); they share one queue.
 
 The cache and in-flight single-flight map belong to the lifespan-managed client shared by one running MCP server. They suppress duplicate requests across tool calls in that process/session and disappear when the server stops.
 
