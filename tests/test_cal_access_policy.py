@@ -28,7 +28,7 @@ from cal_mcp.client import (
     CalResponse,
     CalUpstreamError,
 )
-from cal_mcp.errors import PublicErrorKind, classify_public_tool_error
+from cal_mcp.errors import CalParseError, PublicErrorKind, classify_public_tool_error
 from cal_mcp.pre_release_smoke import terminal_backpressure
 
 
@@ -1009,34 +1009,54 @@ async def test_a_seventh_pending_kwic_or_word_analysis_page_fails_fast() -> None
     assert len(transport.starts) == 6
 
 
-def _kwic_and_concordance_tool_calls() -> list[tuple[str, Callable[[CalHttpClient], Any]]]:
+def _kwic_and_concordance_tool_calls() -> list[tuple[str, str, Callable[[CalHttpClient], Any]]]:
     from cal_mcp.concordance import ConcordanceService
     from cal_mcp.targum import TargumService
     from cal_mcp.targum_concordance_examples import TargumConcordanceExamplesService
     from cal_mcp.targum_examples import TargumReflexExamplesService
 
     return [
-        ("cal_text_concordance", lambda c: ConcordanceService(c).text_concordance("13250")),
-        ("cal_kwic_texts", lambda c: ConcordanceService(c).kwic_texts("mlk N", ["12250"])),
-        ("cal_kwic_dialects", lambda c: ConcordanceService(c).kwic_dialects("mlk N")),
-        ("cal_kwic_dialect", lambda c: ConcordanceService(c).kwic_dialect("mlk N", "1")),
+        (
+            "cal_text_concordance",
+            "newconcord.php",
+            lambda c: ConcordanceService(c).text_concordance("13250"),
+        ),
+        (
+            "cal_kwic_texts",
+            "showdialectKWIC.php",
+            lambda c: ConcordanceService(c).kwic_texts("mlk N", ["12250"]),
+        ),
+        ("cal_kwic_dialects", "dKWIC.php", lambda c: ConcordanceService(c).kwic_dialects("mlk N")),
+        (
+            "cal_kwic_dialect",
+            "show1dialectKWIC.php",
+            lambda c: ConcordanceService(c).kwic_dialect("mlk N", "1"),
+        ),
         (
             "cal_kwic_full_context",
+            "get_a_kwicchapter.php",
             lambda c: ConcordanceService(c).kwic_full_context(
                 "11200", "11200206", "T", subtext_id="2"
             ),
         ),
-        ("cal_targum_concordance", lambda c: TargumService(c).concordance("q+l V")),
+        (
+            "cal_targum_concordance",
+            "showtargumKWIC.php",
+            lambda c: TargumService(c).concordance("q+l V"),
+        ),
         (
             "cal_targum_concordance_examples",
+            "show1dialectKWIC.php",
             lambda c: TargumConcordanceExamplesService(c).examples("q+l V", ["81004"]),
         ),
         (
             "cal_targum_reflex_examples (onqelos)",
+            "getOMT.php",
             lambda c: TargumReflexExamplesService(c).examples("onqelos", "1751", "tyq#2 N"),
         ),
         (
             "cal_targum_reflex_examples (neofiti)",
+            "getNMT.php",
             lambda c: TargumReflexExamplesService(c).examples("neofiti", "1751", "tyq#2 N"),
         ),
     ]
@@ -1047,15 +1067,29 @@ def _kwic_and_concordance_tool_calls() -> list[tuple[str, Callable[[CalHttpClien
     "tool_call", _kwic_and_concordance_tool_calls(), ids=lambda tool_call: tool_call[0]
 )
 async def test_each_kwic_and_concordance_tool_waits_more_than_ten_seconds_after_the_last(
-    tool_call: tuple[str, Callable[[CalHttpClient], Any]],
+    tool_call: tuple[str, str, Callable[[CalHttpClient], Any]],
 ) -> None:
     """The real request each tool builds is spaced; the fixture page itself does not parse."""
-    _, call = tool_call
+    _, page, call = tool_call
     clock = Clock()
     transport = Recorder(clock, duration=2.0)
     client = spacing_client(transport, clock)
     for _ in range(2):
-        with pytest.raises(Exception):  # noqa: B017, PT011 - only the request timing matters
+        # The fake page is not a real CAL page, so parsing fails after the request returned.
+        with pytest.raises(CalParseError):
             await call(client)
-    assert len(transport.starts) == 2
+    assert transport.paths == [page, page]
     assert transport.starts[1] > transport.returns[0] + 10.0
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("path", KWIC_AND_CONCORDANCE_PATHS)
+async def test_cached_kwic_and_concordance_results_do_not_wait(path: str) -> None:
+    clock = Clock()
+    transport = Recorder(clock, duration=1.0)
+    client = spacing_client(transport, clock)
+    await client.fetch(request(0, path), parser=body, cache_namespace="cached")
+    cached = await client.fetch(request(0, path), parser=body, cache_namespace="cached")
+    assert cached.cache_hit
+    assert clock.sleeps == []
+    assert len(transport.starts) == 1

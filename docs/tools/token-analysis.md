@@ -102,7 +102,7 @@ The client therefore sends word-analysis requests (`getlex.php`, and CAL's Babyl
 
 A 403 remains an `upstream_http` error with `status_code` 403 and the page as `source_url`; the response alone does not establish the reason for refusal. It is never retried, and it pauses all new CAL requests from the server for at least 60 seconds, as a 429 does. Calls suppressed by that pause report `status_code` 403 and `retryable: false`: CAL asks clients to stop after a 403, so do not retry automatically; ask the user before trying again. CAL-MCP identifies itself honestly and never attempts to bypass access controls. See [Configuration](../configuration.md#word-analysis-spacing-fixed), R-097, R-103, D-028, D-029 and D-030.
 
-The published v0.2.1 release enforces the six-per-minute ceiling but not the 10-second spacing; with that release, space `cal_token_analysis` calls at least 10 seconds apart yourself.
+The published v0.2.1 release enforces the six-per-minute ceiling but not the 10-second spacing; with that release, leave at least 10 seconds between the end of one `cal_token_analysis`, KWIC or concordance call and the start of the next yourself.
 
 ## Fixture-backed examples
 
