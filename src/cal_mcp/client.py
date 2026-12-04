@@ -70,9 +70,12 @@ class CalRateLimitCooldownError(CalClientError):
                 f"CAL rate-limit cooldown active; retry after at least {remaining_seconds} seconds"
             )
         else:
+            # CAL asks clients to stop after a 403 (R-103): give no retry-after advice.
             message = (
-                f"CAL refused a recent request with HTTP {status_code}; CAL-MCP paused new "
-                f"CAL requests; retry after at least {remaining_seconds} seconds"
+                f"CAL refused a recent request with HTTP {status_code}; CAL-MCP paused all "
+                f"new CAL requests (at least {remaining_seconds} more seconds). CAL asks "
+                "automated clients to stop after a refusal: do not retry automatically; ask "
+                "the user before trying again"
             )
         super().__init__(message)
 
@@ -723,14 +726,23 @@ class CalHttpClient:
 
     async def _wait_for_parsing_tag_spacing(self) -> None:
         # This wait precedes the per-attempt total timeout, which bounds only the
-        # ordinary pacing and the request itself. One sleep, slightly past the
-        # boundary, makes the spacing strictly longer than 10 s without re-reading
-        # an injected clock in a loop.
+        # ordinary pacing and the request itself. Sleep slightly past the boundary,
+        # so the spacing is strictly longer than 10 s. asyncio may fire a timer up to
+        # its clock resolution early (15.625 ms on Windows before Python 3.13), so
+        # sleep again while the clock is still at or before the boundary. Stop if the
+        # clock did not move: an injected clock that the sleep does not advance
+        # would otherwise loop forever.
         self._reject_during_cooldown()
-        remaining = self._parsing_tag_not_before - self._clock()
-        if remaining >= 0:
+        last = self._clock()
+        remaining = self._parsing_tag_not_before - last
+        while remaining >= 0:
             await self._sleep(remaining + _PARSING_TAG_SPACING_STEP_SECONDS)
             self._reject_during_cooldown()
+            now = self._clock()
+            if now <= last:
+                return
+            last = now
+            remaining = self._parsing_tag_not_before - now
 
     async def _send(self, request: CalRequest, *, parsing_tag: bool) -> CalResponse:
         async with self._semaphore:

@@ -242,6 +242,69 @@ async def test_no_closed_sixty_second_interval_holds_seven_word_analyses(
 
 
 @pytest.mark.anyio
+@pytest.mark.parametrize("duration", [0.0, 2.5])
+async def test_concurrent_bursts_never_put_seven_word_analyses_in_sixty_seconds(
+    duration: float,
+) -> None:
+    clock = Clock()
+    transport = Recorder(clock, duration=duration)
+    client = CalHttpClient(
+        config=CalClientConfig(max_concurrency=8, max_retries=0),
+        transport=transport,
+        clock=clock,
+        sleep=clock.sleep,
+    )
+    rejected: list[BaseException] = []
+    n = 0
+    for size in (6, 7, 6):
+        burst = []
+        for _ in range(size):
+            path = "bablex.php" if n % 4 == 0 else "getlex.php"
+            burst.append(client.fetch(request(n, path), parser=body, cache_namespace="bursts"))
+            n += 1
+        results = await asyncio.gather(*burst, return_exceptions=True)
+        rejected += [r for r in results if isinstance(r, BaseException)]
+    assert len(rejected) == 1
+    assert isinstance(rejected[0], CalLocalRequestBudgetError)
+    assert transport.max_in_flight == 1
+    assert len(transport.starts) == 18
+    # A request reaches CAL between its start and its return, so seven of them fit in a
+    # closed 60 s interval only if the seventh starts within 60 s of the first's return.
+    for k in range(len(transport.starts) - 6):
+        assert transport.starts[k + 6] > transport.returns[k] + 60.0
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    "path",
+    [
+        "GetLex.php",
+        "/GETLEX.PHP",
+        "getlex.php/extra",
+        "cgi-bin/getlex.php",
+        "BabLex.php/extra",
+        "cgi-bin/bablex.php/x",
+    ],
+)
+async def test_word_analysis_path_aliases_share_the_spacing(path: str) -> None:
+    clock = Clock()
+    transport = Recorder(clock, duration=0.5)
+    client = CalHttpClient(
+        config=CalClientConfig(max_retries=0),
+        transport=transport,
+        clock=clock,
+        sleep=clock.sleep,
+    )
+    await client.fetch(request(0), parser=body, cache_namespace="alias")
+    await client.fetch(request(1, path), parser=body, cache_namespace="alias")
+    await client.fetch(request(2), parser=body, cache_namespace="alias")
+    # The client sends the path without its one optional leading slash.
+    assert transport.paths == ["getlex.php", path.removeprefix("/"), "getlex.php"]
+    for previous_return, next_start in zip(transport.returns, transport.starts[1:], strict=False):
+        assert next_start > previous_return + 10.0
+
+
+@pytest.mark.anyio
 async def test_failed_word_analysis_extends_spacing_by_the_connect_timeout() -> None:
     clock = Clock()
     starts: list[float] = []
@@ -422,6 +485,31 @@ async def test_an_injected_clock_that_sleep_does_not_advance_cannot_hang_word_an
     assert len(transport.starts) == 2
 
 
+@pytest.mark.anyio
+async def test_an_early_timer_wake_cannot_shorten_word_analysis_spacing() -> None:
+    """asyncio may fire a timer up to its clock resolution early (15.625 ms on Windows)."""
+    clock = Clock()
+    transport = Recorder(clock, duration=1.0)
+    slept: list[float] = []
+
+    async def early_sleep(seconds: float) -> None:
+        slept.append(seconds)
+        # Real time still advances a little, even when the timer fires at once.
+        clock.now += max(0.002, seconds - 0.015625)
+        await asyncio.sleep(0)
+
+    client = CalHttpClient(
+        config=CalClientConfig(max_retries=0),
+        transport=transport,
+        clock=clock,
+        sleep=early_sleep,
+    )
+    await client.fetch(request(0), parser=body, cache_namespace="early")
+    await client.fetch(request(1), parser=body, cache_namespace="early")
+    assert transport.starts[1] > transport.returns[0] + 10.0
+    assert len(slept) >= 2
+
+
 # --- Stop on 403 or 429 -----------------------------------------------------------------
 
 
@@ -507,30 +595,38 @@ async def test_429_with_a_short_retry_after_is_not_retried(hint: str) -> None:
     assert attempts == 1
 
 
-def test_a_403_pause_is_reported_with_its_own_status() -> None:
+def test_a_403_pause_is_reported_with_its_own_status_and_is_not_retryable() -> None:
     public = classify_public_tool_error("cal_gloss_search", CalRateLimitCooldownError(42, 403))
     assert public is not None
     assert public.kind is PublicErrorKind.UPSTREAM_HTTP
     assert public.status_code == 403
     assert public.upstream_reached is False
-    assert public.retryable is True
+    # CAL asks clients to stop after a 403: no retry-after advice.
+    assert public.retryable is False
     assert public.source_url is None
-    assert "403" in public.message
-    assert "42 seconds" in public.message
+    assert "HTTP 403" in public.message
+    assert "paused all new CAL requests" in public.message
+    assert "do not retry automatically" in public.message
+    assert "retry after" not in public.message
 
-    legacy = classify_public_tool_error("cal_gloss_search", CalRateLimitCooldownError(42))
-    assert legacy is not None
-    assert legacy.status_code == 429
+    rate_limited = classify_public_tool_error("cal_gloss_search", CalRateLimitCooldownError(42))
+    assert rate_limited is not None
+    assert rate_limited.status_code == 429
+    assert rate_limited.retryable is True
+    assert "retry after at least 42 seconds" in rate_limited.message
 
 
 @pytest.mark.parametrize(
-    "url",
+    ("url", "word_analysis"),
     [
-        "https://cal.huc.edu/getlex.php?coord=620430101&word=0",
-        "https://cal.huc.edu/searchdicts.php?word=" + "x" * 600,
+        ("https://cal.huc.edu/getlex.php?coord=620430101&word=0", True),
+        ("https://cal.huc.edu/bablex.php?coord=7102201073127&word=5", True),
+        ("https://cal.huc.edu/searchdicts.php?word=" + "x" * 600, False),
     ],
 )
-def test_a_403_reports_the_pause_before_the_source_url(url: str) -> None:
+def test_a_403_reports_the_pause_on_every_page_before_the_source_url(
+    url: str, word_analysis: bool
+) -> None:
     public = classify_public_tool_error(
         "cal_token_analysis", CalUpstreamError(403, url, cooldown_seconds=60)
     )
@@ -538,7 +634,31 @@ def test_a_403_reports_the_pause_before_the_source_url(url: str) -> None:
     assert public.status_code == 403
     assert public.upstream_reached is True
     assert public.retryable is False
-    assert "paused new CAL requests for at least 60 seconds" in public.message
+    assert len(public.message) <= 500
+    assert "paused all new CAL requests for at least 60 seconds" in public.message
+    assert "does not retry automatically" in public.message
+    assert ("word-analysis page" in public.message) is word_analysis
+
+
+@pytest.mark.anyio
+async def test_a_suppressed_call_after_a_real_403_is_not_retryable() -> None:
+    clock = Clock()
+    transport = Recorder(clock)
+    transport.statuses = [403]
+    client = CalHttpClient(
+        config=CalClientConfig(max_retries=0),
+        transport=transport,
+        clock=clock,
+        sleep=clock.sleep,
+    )
+    with pytest.raises(CalUpstreamError):
+        await client.fetch(request(0, "searchdicts.php"), parser=body, cache_namespace="stop")
+    with pytest.raises(CalRateLimitCooldownError) as paused:
+        await client.fetch(request(1, "searchdicts.php"), parser=body, cache_namespace="stop")
+    public = classify_public_tool_error("cal_gloss_search", paused.value)
+    assert public is not None
+    assert public.status_code == 403
+    assert public.retryable is False
 
 
 def test_release_smoke_batches_treat_403_as_terminal_backpressure() -> None:
@@ -580,3 +700,50 @@ async def test_live_default_client_sends_one_request_at_a_time() -> None:
 
     # Offline fakes keep the programmatic default.
     assert CalHttpClient(transport=fake).config.max_concurrency == 2
+
+
+@pytest.mark.anyio
+async def test_live_like_config_combines_pacing_rolling_cap_and_word_analysis_spacing() -> None:
+    clock = Clock()
+    transport = Recorder(clock, duration=0.5)
+    # The settings the live default client uses (CalHttpClient() with the real transport).
+    client = CalHttpClient(
+        config=CalClientConfig(
+            max_concurrency=1,
+            min_request_interval_seconds=3.0,
+            max_cal_attempts_per_60s=8,
+            max_retries=0,
+        ),
+        transport=transport,
+        clock=clock,
+        sleep=clock.sleep,
+    )
+    paths = ["getlex.php", "searchdicts.php"] * 4
+    await asyncio.gather(
+        *(
+            client.fetch(request(n, path), parser=body, cache_namespace="live-like")
+            for n, path in enumerate(paths)
+        )
+    )
+    assert transport.max_in_flight == 1
+    assert sorted(transport.paths) == sorted(paths)
+    starts = transport.starts
+    assert starts == sorted(starts)
+    for previous, following in zip(starts, starts[1:], strict=False):
+        assert following - previous >= 3.0
+    word_analyses = [
+        (start, end)
+        for start, end, path in zip(starts, transport.returns, transport.paths, strict=True)
+        if path == "getlex.php"
+    ]
+    for (_, previous_return), (next_start, _) in zip(
+        word_analyses, word_analyses[1:], strict=False
+    ):
+        assert next_start > previous_return + 10.0
+    # Eight starts in this run, all admitted by the rolling cap of eight per 60 s.
+    assert len(starts) == 8
+    # A ninth CAL request inside the same minute fails locally instead of waiting.
+    assert starts[-1] - starts[0] < 60.0
+    with pytest.raises(CalLocalRequestBudgetError):
+        await client.fetch(request(99, "searchdicts.php"), parser=body, cache_namespace="x")
+    assert len(transport.starts) == 8
