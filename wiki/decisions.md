@@ -295,6 +295,15 @@ the marked target row can carry the CAL target coordinate when the response sele
 file identity and displayed coordinate agree. Surrounding rows use only CAL’s validated
 comment coordinates. All plain rows have empty token lists.
 
+**Amendment (2026-12-03, issue #392, R-102).** A text-concordance page that carries
+CAL’s heading for the requested text, then (after at most one unlinked line) exactly one
+unlinked `no data found for <text_id>` line followed only by linked lines, with no
+frequency rows and no `showkwic` text anywhere in the raw page, returns
+`status: not_found` with no lemmas. CAL renders the same page for an unlemmatized
+text and for an arbitrary ID, so the status does not assert whether the text exists. A
+page-level no-data line for another ID, and any other empty or mixed page, stay parser
+drift.
+
 ## D-019 — Mandaic subtext identity is distinct from pagination
 
 **Status:** accepted — 2026-10-01 (issue #188; research R-056)

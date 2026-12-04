@@ -31,6 +31,7 @@ _OBSERVED_CAL_KEY_CAPITALS = frozenset("CKMN")
 # CAL consonants in lemma keys: the documented browser letters, plus "+" for ṭ (R-091).
 _CAL_KEY_CONSONANTS = frozenset(")bgdhwzxTyklmns(pPcqr$&t+")
 _FREQUENCY_MARKER_RE = re.compile(r"^Frequencies of lemmas in text ([0-9]+)$", re.IGNORECASE)
+_TEXT_NO_DATA_RE = re.compile(r"^no data found for ([0-9]+)$")
 _FREQUENCY_RE = re.compile(r"^([0-9]+)\s*:")
 _INLINE_FREQUENCY_PREFIX_RE = re.compile(r"^([0-9]+)\s*:\s*\.*$")
 _TOTAL_RE = re.compile(r"^total examples:\s*([0-9]+)$", re.IGNORECASE)
@@ -66,6 +67,11 @@ class KwicScopeKind(StrEnum):
     DIALECT = "dialect"
 
 
+class TextConcordanceStatus(StrEnum):
+    FOUND = "found"
+    NOT_FOUND = "not_found"
+
+
 @dataclass(frozen=True, slots=True)
 class ConcordanceLemma:
     frequency: int
@@ -79,6 +85,7 @@ class ConcordanceLemma:
 @dataclass(frozen=True, slots=True)
 class TextConcordancePage:
     lemmas: tuple[ConcordanceLemma, ...]
+    status: TextConcordanceStatus = TextConcordanceStatus.FOUND
 
 
 @dataclass(frozen=True, slots=True)
@@ -144,11 +151,13 @@ class TextConcordanceResult:
     script: str
     lemmas: tuple[ConcordanceLemma, ...]
     provenance: ConcordanceProvenance
+    status: TextConcordanceStatus = TextConcordanceStatus.FOUND
 
     def to_dict(self) -> dict[str, object]:
         return {
             "text_id": self.text_id,
             "script": self.script,
+            "status": self.status.value,
             "lemmas": [_concordance_lemma_to_dict(item) for item in self.lemmas],
             "provenance": _provenance_to_dict(self.provenance),
         }
@@ -412,6 +421,42 @@ def parse_text_concordance_page(
     ]
     if len(markers) != 1 or markers[0].group(1) != requested_text_id:
         raise ConcordanceParseError("CAL text concordance marker does not match the request")
+
+    # CAL renders "no data found for <text id>" instead of rows both for a text it has not
+    # lemmatized (74420) and for the arbitrary ID 99999, so this is CAL's explicit no-data
+    # state, not a claim about whether the text exists (R-102).
+    page_no_data = [
+        (index, match.group(1))
+        for index, line in enumerate(lines)
+        if (match := _TEXT_NO_DATA_RE.fullmatch(line.text)) is not None
+    ]
+    if page_no_data:
+        if len(page_no_data) != 1 or page_no_data[0][1] != requested_text_id:
+            raise ConcordanceParseError(
+                "CAL text concordance no-data marker does not match the request"
+            )
+        heading_index = next(
+            index
+            for index, line in enumerate(lines)
+            if _FREQUENCY_MARKER_RE.fullmatch(line.text) is not None
+        )
+        marker_index = page_no_data[0][0]
+        between = lines[heading_index + 1 : marker_index]
+        # The unlinked marker follows the heading, after at most CAL's unlinked instruction
+        # line, and only linked page chrome (CAL's footer) follows it. The raw-body check also
+        # sees KWIC links with empty text, which _parse_lines drops.
+        if (
+            marker_index <= heading_index
+            or len(between) > 1
+            or any(line.links for line in (*between, lines[marker_index]))
+            or any(not line.links for line in lines[marker_index + 1 :])
+            or b"showkwic" in response.body.lower()
+            or any(_FREQUENCY_RE.match(line.text) is not None for line in lines)
+        ):
+            raise ConcordanceParseError(
+                "CAL text concordance mixes its no-data marker with other content"
+            )
+        return TextConcordancePage(lemmas=(), status=TextConcordanceStatus.NOT_FOUND)
 
     inline_lemmas = _parse_inline_text_concordance_rows(
         lines,
@@ -755,6 +800,7 @@ class ConcordanceService:
             script=script,
             lemmas=result.value.lemmas,
             provenance=provenance,
+            status=result.value.status,
         )
 
     async def kwic_texts(
@@ -2068,6 +2114,7 @@ __all__ = [
     "KwicScopeKind",
     "TextConcordancePage",
     "TextConcordanceResult",
+    "TextConcordanceStatus",
     "parse_kwic_dialect_options",
     "parse_kwic_full_context_page",
     "parse_kwic_result",
