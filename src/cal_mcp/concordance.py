@@ -589,6 +589,15 @@ def _parse_inline_text_concordance_rows(
                 cal_reports_no_data=no_data,
             )
         )
+    # CAL may leave a gloss blank (R-101). But if two or more ordinary rows (rows without CAL's
+    # no-data marker) all have blank glosses, the glosses have probably moved out of the row
+    # markup (#390). The no-data marker is fixed CAL text, so it does not count as a gloss here.
+    # A page with only one ordinary row cannot show this, so its blank gloss is still accepted.
+    ordinary = [item for item in lemmas if not item.cal_reports_no_data]
+    if len(ordinary) > 1 and not any(item.gloss for item in ordinary):
+        raise ConcordanceParseError(
+            "CAL inline concordance page: no row has a gloss apart from no-data markers"
+        )
     return tuple(lemmas)
 
 
