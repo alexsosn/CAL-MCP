@@ -46,7 +46,8 @@ def reply(code: int = 200, *, retry_after: str | None = None) -> CalResponse:
 
 
 def request(n: int) -> CalRequest:
-    return CalRequest(method="GET", path="getlex.php", params=(("coord", str(n)),))
+    # Generic pacing: word-analysis pages have their own fixed spacing (#394).
+    return CalRequest(method="GET", path="searchdicts.php", params=(("coord", str(n)),))
 
 
 @pytest.mark.parametrize("invalid", [-1, 6.0, float("nan"), float("inf"), True, "1"])
@@ -132,32 +133,9 @@ async def test_429_without_hint_is_typed_retryable_and_not_automatically_retried
 
 
 @pytest.mark.anyio
-async def test_short_retry_after_one_retry_is_paced_and_counted() -> None:
-    clock = FakeClock()
-    starts: list[float] = []
-    counted: list[int] = []
-
-    async def transport(req: CalRequest, config: CalClientConfig) -> CalResponse:
-        del req, config
-        starts.append(clock())
-        return reply(429, retry_after="1") if len(starts) == 1 else reply()
-
-    client = CalHttpClient(
-        config=CalClientConfig(max_retries=3, min_request_interval_seconds=1.0),
-        transport=transport,
-        clock=clock,
-        sleep=clock.sleep,
-        before_transport_attempt=lambda: counted.append(1),
-    )
-    result = await client.fetch(request(1), parser=lambda x: x.body, cache_namespace="limit")
-    assert result.value
-    assert starts == pytest.approx([100, 101])
-    assert len(counted) == 2
-
-
-@pytest.mark.anyio
-@pytest.mark.parametrize("hint", [None, "", "0", "-1", "3", "99999", "garbage", "1.2"])
-async def test_unusable_retry_after_never_triggers_early_retry(hint: str | None) -> None:
+@pytest.mark.parametrize("hint", [None, "", "0", "-1", "1", "2", "3", "99999", "garbage", "1.2"])
+async def test_no_retry_after_value_triggers_a_retry(hint: str | None) -> None:
+    """CAL asks clients to stop on 429 (R-103), so even a short valid hint is not retried."""
     clock = FakeClock()
     attempts = 0
 
@@ -229,44 +207,6 @@ async def test_production_httpx2_retains_only_429_retry_after_without_reading_bo
     assert result.status_code == 429
     assert result.retry_after == "2"
     assert result.body == b""
-
-
-@pytest.mark.anyio
-async def test_429_retry_does_not_start_after_queued_pacing_slot_exceeds_deadline() -> None:
-    """The hint alone fits 15s, but the next CAL slot does not."""
-    clock = FakeClock()
-    attempts = 0
-    counted = 0
-
-    async def transport(req: CalRequest, config: CalClientConfig) -> CalResponse:
-        nonlocal attempts
-        del req, config
-        attempts += 1
-        if attempts == 1:
-            # Model another CAL call reserving a far-later slot in this client.
-            client._next_attempt_at = clock() + 30
-            return reply(429, retry_after="1")
-        return reply()
-
-    def count_attempt() -> None:
-        nonlocal counted
-        counted += 1
-
-    client = CalHttpClient(
-        config=CalClientConfig(
-            min_request_interval_seconds=1.0, total_timeout_seconds=15, max_retries=3
-        ),
-        transport=transport,
-        clock=clock,
-        sleep=clock.sleep,
-        before_transport_attempt=count_attempt,
-    )
-    with pytest.raises(CalUpstreamError) as exc:
-        await client.fetch(request(1), parser=lambda value: value.body, cache_namespace="limit")
-    assert exc.value.status_code == 429
-    assert attempts == 1
-    assert counted == 1
-    assert clock() < 115
 
 
 @pytest.mark.anyio

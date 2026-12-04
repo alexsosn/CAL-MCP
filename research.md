@@ -74,6 +74,8 @@ The HTML pages expose rich structured relationships, but we have not found a pub
 
 ## R-005 — Automated-access policy is not explicitly documented
 
+**Superseded 2026-12-04 by R-103:** CAL now publishes an Automated Access Policy.
+
 As of this snapshot, review of CAL's current project pages, FAQ, search documentation, and public interface did not reveal a CAL-specific API policy, crawler policy, rate-limit policy, or explicit permission/prohibition for automated requests.
 
 CAL does clearly intend broad scholarly use of its online tools and describes them as electronic tools for analyzing/manipulating the data. That does not by itself establish permission for corpus-wide harvesting or redistribution.
@@ -1729,3 +1731,35 @@ Requests for #392 so far:
 - two stdio runs on the first candidate (three requests: the first run's client script failed after its `74420` request);
 - the three timed-out rechecks;
 - one successful final recheck.
+
+## R-103 — CAL publishes an Automated Access Policy (2026-12-04, #394)
+
+CAL now publishes an [Automated Access Policy](https://cal.huc.edu/automated-access.html). One GET on 2026-12-04 with CAL-MCP's User-Agent (`CAL-MCP/0.2.1 (+https://github.com/alexsosn/CAL-MCP)`) returned HTTP 200 with `Last-Modified: Thu, 03 Dec 2026 16:00:17 GMT`; the page says "Last updated: 12/02/2026". Its HTTP response carries `Link: <https://cal.huc.edu/automated-access.html>; rel="terms-of-service"`, as does robots.txt. One GET of [robots.txt](https://cal.huc.edu/robots.txt), about 30 s later, returned HTTP 200 with `Last-Modified: Thu, 03 Dec 2026 17:20:01 GMT`. Its header comment points to the policy, and it now has a `User-agent: CAL-MCP` group with only `Allow: /` and no `Crawl-delay`. The `User-agent: *` group still disallows `/getlex.php` and sets `Crawl-delay: 60`, but under RFC 9309 a client that matches its own group follows only that group. CAL also listed `ClaudeBot` (`Crawl-delay: 3`, disallowing `/showtargumKWIC.php` and `/ask_ai_prompt.php`) and `Reflectionbot` (disallowing `/getlex.php`, `/ask_ai_prompt.php` and `/oneentry.php`). No other CAL page was requested. The policy's contact address is deliberately not recorded here.
+
+The policy in summary:
+
+- **§1 Welcome uses.** Interactive, low-volume use by scholars and students, including through software and AI assistants acting on a person's behalf, such as looking up a lemma, analysing a passage or retrieving a concordance for the user's question.
+- **§2 Not permitted without written permission.** Systematic or bulk retrieval of entries, texts, parsings, concordances or citations, including crawling, scripted traversal, prefetching or cache warming; building a local copy, mirror or derived dataset; republishing CAL content or making it available through another service; training or fine-tuning models; circumventing access controls, rate limits or referer checks, or disguising the source of requests.
+- **§3 Technical requirements.** An honest, stable User-Agent naming the tool with a contact URL or email. Requests one at a time and not faster than one every few seconds. In its words: "Heavy pages, such as KWIC concordances, need more spacing. Complicated pages requiring heavy database searching, in particular lexical display of parsing tags, should be spaced no closer than 10 seconds apart to avoid 403 responses." Honor robots.txt and stop on 403 or 429. Cache only briefly and only for the user's current session.
+- **§4 Attribution.** Cite CAL with the retrieval date and page URL, as on CAL's citation page; tools should show users source URLs and retrieval dates.
+- **§5–6.** No endorsement or warranty; CAL remains the authority for its data. CAL may rate-limit or block non-compliant clients. The policy does not change the copyright or licensing terms of CAL texts and data.
+
+**Which pages show parsing tags.** CAL's word-analysis pages show the parsing of one token, for example `)mr verb G` in `token_analysis_multi_lexeme_verb_current.html` (from `getlex.php?coord=56000112010&word=0`). They are `getlex.php` and, for Babylonian Talmud tokens, `bablex.php` (R-024, R-030, R-101). Lexicon, gloss-search and browse pages show only a lemma's part of speech, and text, KWIC and concordance pages link to word analyses rather than showing them. `cal_token_analysis` is the only tool that requests `getlex.php`. No tool requests `bablex.php`; CAL-MCP only validates and preserves its links.
+
+**Verdicts against `main` at 087fda6** (offline code reading; D-029 records the decisions):
+
+| Policy point | Verdict |
+| --- | --- |
+| §3 User-Agent | Compliant: `CAL-MCP/<version> (+https://github.com/alexsosn/CAL-MCP)` names the tool with a contact URL and matches the `CAL-MCP` robots group. |
+| §3 robots.txt | Compliant: the `CAL-MCP` group allows `/`; requests follow explicit tool calls only. |
+| §3 one at a time | **Fixed:** the live default client allowed two requests in flight (`max_concurrency=2`); it now sends one at a time. |
+| §3 one every few seconds | Compliant: 3 s between starts and at most 8 starts per 60 s (D-024). |
+| §3 heavy pages such as KWIC | **Out of scope here; open in #396.** KWIC gets its own sentence ("more spacing", no figure), which suggests it is separate from the 10 s tier. But "in particular" introduces parsing tags as an example of "complicated pages requiring heavy database searching", so the text does not clearly exclude KWIC and concordance searches from that tier. Under either reading, the current 3 s spacing is less than asked. KWIC/concordance calls keep the ordinary policy (one request at a time, ≥ 3 s, ≤ 8 per 60 s) until #396 decides. |
+| §3 parsing tags ≥ 10 s | **Fixed:** `getlex.php` requests could start 3 s apart (six per rolling minute). Word-analysis pages now start strictly more than 10 s after the previous one returned. |
+| §3 stop on 403 | **Fixed:** a 403 was never retried, but it did not pause later requests, and the stdio smoke runner did not stop on it. |
+| §3 stop on 429 | **Fixed:** a terminal 429 already started a ≥ 60 s pause, but a valid `Retry-After` of 1–2 s allowed one automatic retry (D-024). |
+| §3 caching | Compliant: in-process memory only, 128 entries, 900 s TTL, no disk or database, discarded when the process ends, and disabled by `cache_enabled=False` (D-008). |
+| §4 attribution | Compliant: every result carries `source_url` and `retrieved_at`; the server instructions ask AI clients to credit CAL and cite both (D-028). |
+| §2 prohibited uses | Compliant with the existing boundaries (D-001, D-008): no crawling, prefetch, cache warming, mirroring, persistence or training. CAL-MCP fetches only what a user's tool call asks for, under the maintainer's agreement (R-097). |
+
+**Implication:** see D-029. Request load can only fall. The only CAL requests for this entry were the two reads above.

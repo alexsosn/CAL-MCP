@@ -28,7 +28,9 @@ class FakeClock:
 
 
 def request(word: int) -> CalRequest:
-    return CalRequest("GET", "getlex.php", (("word", str(word)),))
+    # The real sleep below is not tied to this fake clock, so use an endpoint without
+    # the fixed word-analysis spacing (#394).
+    return CalRequest("GET", "searchdicts.php", (("word", str(word)),))
 
 
 @pytest.mark.anyio

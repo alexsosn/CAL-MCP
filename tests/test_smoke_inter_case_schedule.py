@@ -235,8 +235,9 @@ async def test_live_installed_runner_enables_fixed_spacing_without_network(
 
 @pytest.mark.anyio
 @pytest.mark.parametrize("upstream_reached", [True, False])
-async def test_observed_or_locally_suppressed_429_halts_smoke_without_reprobe(
-    upstream_reached: bool,
+@pytest.mark.parametrize("status_code", [429, 403])
+async def test_observed_or_locally_suppressed_429_or_403_halts_smoke_without_reprobe(
+    upstream_reached: bool, status_code: int
 ) -> None:
     clock = Clock()
     error = PublicToolError(
@@ -244,9 +245,9 @@ async def test_observed_or_locally_suppressed_429_halts_smoke_without_reprobe(
         operation="cal_gloss_search",
         upstream_reached=upstream_reached,
         retryable=True,
-        message="untrusted returned HTTP 429 reason must not leak",
+        message=f"untrusted returned HTTP {status_code} reason must not leak",
         source_url="https://cal.huc.edu/getlex.php?word=8" if upstream_reached else None,
-        status_code=429,
+        status_code=status_code,
     ).to_dict()
     client = FakeClient(
         clock,

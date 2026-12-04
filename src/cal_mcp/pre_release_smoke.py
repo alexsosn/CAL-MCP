@@ -133,13 +133,14 @@ def valid_content(case: SmokeCase, payload: dict[str, object]) -> bool:
 
 
 def terminal_backpressure(result: CallToolResult) -> bool:
-    """Stop after actual CAL 429 or local admission exhaustion, without retries."""
+    """Stop after an actual or locally suppressed CAL 429 or 403, or local admission
+    exhaustion, without retries. CAL asks clients to stop on 403 or 429 (R-103)."""
     if not result.is_error or not isinstance(result.structured_content, dict):
         return False
     error = result.structured_content.get("error")
     return isinstance(error, dict) and (
         error.get("kind") == "local_rate_limit"
-        or (error.get("kind") == "upstream_http" and error.get("status_code") == 429)
+        or (error.get("kind") == "upstream_http" and error.get("status_code") in {403, 429})
     )
 
 

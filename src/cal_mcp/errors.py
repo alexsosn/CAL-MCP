@@ -16,6 +16,8 @@ from cal_mcp.client import (
 )
 
 _TRANSIENT_STATUS_CODES = frozenset({500, 502, 503, 504})
+# CAL's word-analysis pages, as source-URL paths (R-024, R-030, R-103).
+_WORD_ANALYSIS_PATHS = frozenset({"/getlex.php", "/bablex.php"})
 _MAX_PUBLIC_MESSAGE_CHARS = 500
 _UNEXPECTED_CONTENT_TYPE_PREFIX = "CAL returned unexpected content type "
 _MAINTENANCE_PAGE_PREFIX = "CAL maintenance page returned"
@@ -126,13 +128,15 @@ def classify_public_tool_error(operation: str, error: BaseException) -> PublicTo
             message=_safe_message(error),
         )
     if isinstance(error, CalRateLimitCooldownError):
+        # A 429 pause may be retried after it ends. CAL asks clients to stop after a
+        # 403 (R-103), so a pause started by one is not advertised as retryable.
         return PublicToolError(
             kind=PublicErrorKind.UPSTREAM_HTTP,
             operation=operation,
             upstream_reached=False,
-            retryable=True,
+            retryable=error.status_code == 429,
             message=_safe_message(error),
-            status_code=429,
+            status_code=error.status_code,
         )
     if isinstance(error, CalUpstreamError):
         source_url = _trusted_cal_url(error.url)
@@ -144,18 +148,34 @@ def classify_public_tool_error(operation: str, error: BaseException) -> PublicTo
                 message = f"{message}; local cooldown at least {error.cooldown_seconds} seconds"
             if error.retry_after_seconds is not None:
                 message = f"{message}; CAL Retry-After {error.retry_after_seconds} seconds"
+        # CAL's access policy asks clients to stop on 403 (R-103). The pause covers every
+        # CAL page. Place it before the source URL so the 500-character public message
+        # cap cannot hide it.
+        paused = (
+            ""
+            if error.status_code != 403 or error.cooldown_seconds is None
+            else (
+                "CAL-MCP paused all new CAL requests for at least "
+                f"{error.cooldown_seconds} seconds and does not retry automatically. "
+            )
+        )
         if (
             source_url is not None
             and error.status_code == 403
-            and (urlsplit(source_url).path == "/getlex.php")
+            and urlsplit(source_url).path in _WORD_ANALYSIS_PATHS
         ):
             # The maintainer has authorized CAL-MCP within its limits; a new refusal
             # does not establish its cause. Keep the link and do not suggest bypassing CAL.
             message = (
                 "CAL returned HTTP 403 for its word-analysis page. CAL refused access; "
-                "the reason is not established by this response. Respect CAL's access "
-                f"rules and rate limits. The page may be available in a web browser: {source_url}"
+                f"the reason is not established by this response. {paused}Respect CAL's "
+                "access rules and rate limits. The page may be available in a web browser: "
+                f"{source_url}"
             )
+        elif paused:
+            message = f"{message}. {paused}".rstrip()
+            if source_url is not None:
+                message = f"{message} Refused page: {source_url}"
         elif source_url is not None:
             message = f"{message} for {source_url}"
         return PublicToolError(

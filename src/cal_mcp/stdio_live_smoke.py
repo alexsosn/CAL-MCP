@@ -362,12 +362,13 @@ async def evaluate_smoke_cases(
                 result.structured_content["error"].get("kind") == "local_rate_limit"
                 or (
                     result.structured_content["error"].get("kind") == "upstream_http"
-                    and result.structured_content["error"].get("status_code") == 429
+                    and result.structured_content["error"].get("status_code") in {403, 429}
                 )
             )
         ):
-            # Both local admission exhaustion and a real CAL 429 are terminal
-            # backpressure. Do not probe other tools in the same smoke run.
+            # Local admission exhaustion and a real or locally suppressed CAL 429 or
+            # 403 are terminal backpressure (CAL asks clients to stop on 403 or 429,
+            # R-103). Do not probe other tools in the same smoke run.
             break
         if outcome.category == "harness":
             # Any defective MCP harness/schema result already fails publication.

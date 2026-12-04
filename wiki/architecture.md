@@ -302,22 +302,30 @@ If CAL exposes information the typed model does not yet represent, the parser mu
 
 ## 8. Request policy
 
-Default behavior until an explicit CAL machine-access policy exists:
+CAL publishes an [Automated Access Policy](https://cal.huc.edu/automated-access.html) (R-103). The shared client follows it as decided in D-008, D-024, D-028 and D-029:
 
 ```mermaid
 flowchart TB
     REQ[Explicit MCP operation] --> LIMIT[Validate scope / bounds]
     LIMIT --> CACHE{Fresh bounded cache hit?}
     CACHE -->|yes| HIT[Return cached parsed result\noriginal retrieval provenance]
-    CACHE -->|no| SEM[Acquire low-concurrency permit]
+    CACHE -->|no| PAUSED{Paused after a CAL 403 or 429?}
+    PAUSED -->|yes| SUPP[Typed upstream_http error\nno CAL request]
+    PAUSED -->|no| WA{Word-analysis page?\ngetlex.php / bablex.php}
+    WA -->|yes| SPACE[One at a time; start more than 10 s\nafter the previous one returned]
+    WA -->|no| SEM
+    SPACE --> SEM[One request at a time;\n>= 3 s between starts; <= 8 starts per 60 s]
     SEM --> HTTP[CAL request]
     HTTP --> OK{Result}
     OK -->|success + parse| SAVE[Store bounded parsed result]
+    OK -->|HTTP 403 or 429| STOP[Never retried; pause all new\nCAL requests for >= 60 s] --> ERR
     OK -->|transient failure| RETRY{Retry budget available?}
-    RETRY -->|yes| BACKOFF[Bounded backoff] --> HTTP
+    RETRY -->|yes| BACKOFF[Bounded backoff] --> PAUSED
     RETRY -->|no| ERR[Typed upstream/network error]
     OK -->|content / semantic / parser failure| ERR
 ```
+
+Pacing, the pause and the word-analysis spacing are per client process, shared by all tools in one running server. Whether KWIC and concordance pages also need the 10-second spacing is open (#396).
 
 The cache and in-flight single-flight map belong to the lifespan-managed client shared by one running MCP server. They suppress duplicate requests across tool calls in that process/session and disappear when the server stops.
 
@@ -327,8 +335,8 @@ The cache and in-flight single-flight map belong to the lifespan-managed client 
 - no “warm the cache” operation;
 - no automatic enumeration of all lemmas/texts/sources;
 - no unbounded pagination or CAL `show all` exposure;
-- no high parallelism across CAL requests;
-- retries only for explicitly classified transient failures;
+- one CAL request at a time from the live client;
+- retries only for explicitly classified transient failures, never after HTTP 403 or 429;
 - cache has size/TTL bounds and a complete disable mode;
 - no persistent cache/background refresh in v0.1.
 

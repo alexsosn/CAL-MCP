@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import asyncio
-import bisect
 import math
 import time
 from collections import deque
@@ -32,13 +31,27 @@ _DEFAULT_MAX_RESPONSE_BYTES = 2 * 1024 * 1024
 _MAX_RESPONSE_BYTES = 16 * 1024 * 1024
 _MAX_STREAM_CHUNK_BYTES = 64 * 1024
 _MAX_REQUEST_INTERVAL_SECONDS = 5.0
-_MAX_RATE_LIMIT_RETRY_SECONDS = 2
 _RATE_LIMIT_COOLDOWN_SECONDS = 60
+# CAL's Automated Access Policy asks clients to stop on these statuses (R-103, D-029).
+_STOP_STATUS_CODES = frozenset({403, 429})
 _ROLLING_WINDOW_SECONDS = 60.0
 _DEFAULT_ROLLING_WINDOW_ATTEMPTS = 8
-_GETLEX_ROLLING_WINDOW_ATTEMPTS = 6
-_GETLEX_PATH = "getlex.php"
 _MAX_ROLLING_WINDOW_ATTEMPTS = 25
+_LIVE_MAX_CONCURRENCY = 1
+# CAL's word-analysis (parsing-tag) pages: getlex.php, and bablex.php for the Babylonian
+# Talmud. CAL asks for at least 10 s between them (R-103, D-029).
+_PARSING_TAG_PATHS = frozenset({"getlex.php", "bablex.php"})
+_PARSING_TAG_SPACING_SECONDS = 10.0
+_PARSING_TAG_MAX_PENDING = 6
+# Sleep granularity that makes the spacing strictly longer than 10 s.
+_PARSING_TAG_SPACING_STEP_SECONDS = 0.001
+# asyncio may fire a timer up to the monotonic clock's resolution early (15.625 ms on
+# Windows before Python 3.13). Padding the wait by it lets the default clock and sleep
+# pass the boundary after a single sleep.
+_TIMER_RESOLUTION_SECONDS = time.get_clock_info("monotonic").resolution
+# Further sleeps allowed when an injected sleep still wakes before the boundary. Bounded,
+# so a clock that creeps forward or a sleep that does not wait cannot spin.
+_PARSING_TAG_MAX_RESLEEPS = 2
 
 
 class CalClientError(RuntimeError):
@@ -54,13 +67,24 @@ class CalNetworkError(CalClientError):
 
 
 class CalRateLimitCooldownError(CalClientError):
-    """A prior CAL HTTP 429 suppresses this new request before transport."""
+    """A prior CAL HTTP 429 or 403 suppresses this new request before transport."""
 
-    def __init__(self, remaining_seconds: int) -> None:
+    def __init__(self, remaining_seconds: int, status_code: int = 429) -> None:
         self.remaining_seconds = remaining_seconds
-        super().__init__(
-            f"CAL rate-limit cooldown active; retry after at least {remaining_seconds} seconds"
-        )
+        self.status_code = status_code
+        if status_code == 429:
+            message = (
+                f"CAL rate-limit cooldown active; retry after at least {remaining_seconds} seconds"
+            )
+        else:
+            # CAL asks clients to stop after a 403 (R-103): give no retry-after advice.
+            message = (
+                f"CAL refused a recent request with HTTP {status_code}; CAL-MCP paused all "
+                f"new CAL requests (at least {remaining_seconds} more seconds). CAL asks "
+                "automated clients to stop after a refusal: do not retry automatically; ask "
+                "the user before trying again"
+            )
+        super().__init__(message)
 
 
 class CalLocalRequestBudgetError(CalClientError):
@@ -142,12 +166,12 @@ class CalFetchResult(Generic[T]):
     cache_age_seconds: float | None = None
 
 
-def _is_getlex_path(path: str) -> bool:
-    """Whether a validated, normalized request path may reach a CAL getlex.php script.
+def _is_parsing_tag_path(path: str) -> bool:
+    """Whether a validated, normalized request path may reach a CAL word-analysis script.
 
-    Conservative: any path segment named getlex.php (in any letter case) counts.
+    Conservative: any path segment named getlex.php or bablex.php (in any letter case) counts.
     """
-    return _GETLEX_PATH in path.casefold().split("/")
+    return not _PARSING_TAG_PATHS.isdisjoint(path.casefold().split("/"))
 
 
 def _is_finite_config_number(value: int | float) -> bool:
@@ -330,29 +354,36 @@ class CalHttpClient:
         clock: Callable[[], float] = time.monotonic,
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
     ) -> None:
-        # Live CAL traffic is paced by default. Injected/offline fake transports
-        # retain their fast direct-client behavior unless pacing is requested.
-        self.config = (
-            config
-            if config is not None
-            else CalClientConfig(
-                min_request_interval_seconds=3.0 if transport is None else 0.0,
-                max_cal_attempts_per_60s=(
-                    _DEFAULT_ROLLING_WINDOW_ATTEMPTS if transport is None else None
-                ),
+        # Live CAL traffic is paced and sent one request at a time by default.
+        # Injected/offline fake transports retain their fast direct-client behavior
+        # unless pacing is requested.
+        if config is None:
+            config = (
+                CalClientConfig(
+                    max_concurrency=_LIVE_MAX_CONCURRENCY,
+                    min_request_interval_seconds=3.0,
+                    max_cal_attempts_per_60s=_DEFAULT_ROLLING_WINDOW_ATTEMPTS,
+                )
+                if transport is None
+                else CalClientConfig()
             )
-        )
+        self.config = config
         self._before_transport_attempt = before_transport_attempt
         self._clock = clock
         self._sleep = sleep
         self._pace_lock = asyncio.Lock()
         self._next_attempt_at = 0.0
         self._rate_limited_until = 0.0
+        self._rate_limit_status = 429
+        # While a pause started by a 403 lasts, it is reported as a 403 (stop), even if
+        # a later 429 extends the pause.
+        self._refused_until = 0.0
         self._recent_transport_starts: deque[float] = deque()
-        # getlex.php requests are counted from when each transport call returned
-        # (requests still in flight hold a slot); see _check_getlex_window.
-        self._recent_getlex_returns: deque[float] = deque()
-        self._getlex_in_flight = 0
+        # Word-analysis pages are sent one at a time, each strictly more than 10 s after
+        # the previous one returned; see _request_once.
+        self._parsing_tag_lock = asyncio.Lock()
+        self._parsing_tag_pending = 0
+        self._parsing_tag_not_before = 0.0
         self._semaphore = asyncio.Semaphore(self.config.max_concurrency)
         cache_entries = self.config.cache_max_entries if self.config.cache_enabled else 0
         self._cache: MemoryResponseCache[Any] = MemoryResponseCache(
@@ -576,108 +607,42 @@ class CalHttpClient:
         return repr((namespace, request.method, request.path, request.params, request.data))
 
     async def _request_with_retries(self, request: CalRequest) -> CalResponse:
-        started_at = self._clock()
-        rate_limit_retry_used = False
         prior_http_response = False
-        rate_limit_retry_guard: tuple[float, CalUpstreamError] | None = None
         for attempt in range(self.config.max_retries + 1):
             try:
-                response = await self._request_once(
-                    request, rate_limit_retry_guard=rate_limit_retry_guard
-                )
+                response = await self._request_once(request)
                 prior_http_response = True
-            except asyncio.CancelledError:
-                if rate_limit_retry_used:
-                    # A previous CAL 429 must stay protective even if the
-                    # queued/retrying caller cancels before any 200 response.
-                    self._set_rate_limit_cooldown(_RATE_LIMIT_COOLDOWN_SECONDS)
-                raise
             except _RETRYABLE_TRANSPORT_EXCEPTIONS as exc:
                 if attempt >= self.config.max_retries:
-                    self._protect_failed_429_retry(rate_limit_retry_used)
                     if isinstance(exc, (TimeoutError, httpx2.TimeoutException)):
                         raise CalNetworkError("CAL request timeout") from exc
                     raise CalNetworkError("CAL network request failed") from exc
-                try:
-                    await self._backoff(attempt)
-                except asyncio.CancelledError:
-                    if rate_limit_retry_used:
-                        self._set_rate_limit_cooldown(_RATE_LIMIT_COOLDOWN_SECONDS)
-                    raise
+                await self._backoff(attempt)
                 continue
             except (httpx2.HTTPError, OSError) as exc:
-                self._protect_failed_429_retry(rate_limit_retry_used)
                 raise CalNetworkError("CAL non-retryable transport request failed") from exc
-            except CalUpstreamError as exc:
-                # A 429 retry can be canceled by its deadline while queued.
-                # That rejection is terminal and must also protect later calls.
-                if exc.status_code == 429:
-                    cooldown = max(_RATE_LIMIT_COOLDOWN_SECONDS, exc.retry_after_seconds or 0)
-                    self._set_rate_limit_cooldown(cooldown)
-                    exc.cooldown_seconds = cooldown
-                else:
-                    self._protect_failed_429_retry(rate_limit_retry_used)
-                raise
             except CalLocalRequestBudgetError as exc:
-                if rate_limit_retry_used and rate_limit_retry_guard is not None:
-                    # A real CAL 429 was already observed in this operation.
-                    # Never advise retrying before the 60-second circuit breaker.
-                    self._set_rate_limit_cooldown(_RATE_LIMIT_COOLDOWN_SECONDS)
-                    original_429 = rate_limit_retry_guard[1]
-                    original_429.cooldown_seconds = _RATE_LIMIT_COOLDOWN_SECONDS
-                    raise original_429 from exc
                 exc.upstream_reached = prior_http_response
                 raise
-            except CalClientError:
-                # The transport can reject a response before returning one,
-                # e.g. when a streamed CAL page exceeds the byte limit.
-                self._protect_failed_429_retry(rate_limit_retry_used)
-                raise
 
-            if response.status_code == 429:
-                hint = self._retry_after_seconds(response)
-                if (
-                    hint is not None
-                    and hint <= _MAX_RATE_LIMIT_RETRY_SECONDS
-                    and not rate_limit_retry_used
-                    and attempt < self.config.max_retries
-                    and self._clock() + hint < started_at + self.config.total_timeout_seconds
-                ):
-                    rate_limit_retry_used = True
-                    rate_limit_retry_guard = (
-                        started_at + self.config.total_timeout_seconds,
-                        CalUpstreamError(429, response.url, retry_after_seconds=hint),
-                    )
-                    # Other operations must respect this CAL Retry-After too.
-                    self._set_rate_limit_cooldown(hint)
-                    try:
-                        await self._sleep(hint)
-                    except asyncio.CancelledError:
-                        # No successful retry followed the observed 429.
-                        self._set_rate_limit_cooldown(_RATE_LIMIT_COOLDOWN_SECONDS)
-                        raise
-                    continue
+            if response.status_code in _STOP_STATUS_CODES:
+                # CAL asks clients to stop on 403 or 429 (R-103): never retry, and
+                # pause every new uncached request from this client.
+                hint = self._retry_after_seconds(response) if response.status_code == 429 else None
                 cooldown = max(_RATE_LIMIT_COOLDOWN_SECONDS, hint or 0)
-                self._set_rate_limit_cooldown(cooldown)
+                self._set_rate_limit_cooldown(cooldown, status_code=response.status_code)
                 raise CalUpstreamError(
-                    429,
+                    response.status_code,
                     response.url,
                     retry_after_seconds=hint,
                     cooldown_seconds=cooldown,
                 )
             if response.status_code in _TRANSIENT_STATUS_CODES:
                 if attempt < self.config.max_retries:
-                    try:
-                        await self._backoff(attempt)
-                    except asyncio.CancelledError:
-                        if rate_limit_retry_used:
-                            self._set_rate_limit_cooldown(_RATE_LIMIT_COOLDOWN_SECONDS)
-                        raise
+                    await self._backoff(attempt)
                     continue
-                self._protect_failed_429_retry(rate_limit_retry_used)
                 raise CalUpstreamError(response.status_code, response.url)
             if response.status_code >= 300:
-                self._protect_failed_429_retry(rate_limit_retry_used)
                 raise CalUpstreamError(response.status_code, response.url)
             return response
 
@@ -702,18 +667,20 @@ class CalHttpClient:
         except (TypeError, ValueError, OverflowError):
             return None
 
-    def _set_rate_limit_cooldown(self, seconds: int) -> None:
-        self._rate_limited_until = max(self._rate_limited_until, self._clock() + seconds)
-
-    def _protect_failed_429_retry(self, retry_used: bool) -> None:
-        # A later network/HTTP error must not erase the earlier CAL 429.
-        if retry_used:
-            self._set_rate_limit_cooldown(_RATE_LIMIT_COOLDOWN_SECONDS)
+    def _set_rate_limit_cooldown(self, seconds: int, *, status_code: int) -> None:
+        until = self._clock() + seconds
+        if status_code == 403:
+            self._refused_until = max(self._refused_until, until)
+        if until > self._rate_limited_until:
+            self._rate_limited_until = until
+            self._rate_limit_status = status_code
 
     def _reject_during_cooldown(self) -> None:
-        remaining = self._rate_limited_until - self._clock()
+        now = self._clock()
+        remaining = self._rate_limited_until - now
         if remaining > 0:
-            raise CalRateLimitCooldownError(math.ceil(remaining))
+            status = 403 if now < self._refused_until else self._rate_limit_status
+            raise CalRateLimitCooldownError(math.ceil(remaining), status)
 
     @staticmethod
     def _check_window(starts: deque[float], limit: int, now: float) -> None:
@@ -724,62 +691,11 @@ class CalHttpClient:
             remaining = starts[0] + _ROLLING_WINDOW_SECONDS - now
             raise CalLocalRequestBudgetError(max(1, math.ceil(remaining)))
 
-    def _check_getlex_window(self, now: float) -> None:
-        # CAL limits getlex.php to six requests per minute as they arrive. A request that
-        # returns normally reached CAL no later than its return, so a slot is held while
-        # the call is in flight and freed only strictly more than 60 s after it returned.
-        # Then no closed 60 s interval at CAL can contain a seventh such request, whatever
-        # the network delay. A failed or abandoned request may still be in transit, so its
-        # slot is held for an extra connect timeout (see _record_getlex_return).
-        returns = self._recent_getlex_returns
-        cutoff = now - _ROLLING_WINDOW_SECONDS
-        while returns and returns[0] < cutoff:
-            returns.popleft()
-        used = len(returns) + self._getlex_in_flight
-        if used < _GETLEX_ROLLING_WINDOW_ATTEMPTS:
-            return
-        must_expire = used - _GETLEX_ROLLING_WINDOW_ATTEMPTS + 1
-        if must_expire <= len(returns):
-            remaining = returns[must_expire - 1] + _ROLLING_WINDOW_SECONDS - now
-        else:
-            # In-flight requests return within the total timeout (plus the in-transit margin).
-            remaining = (
-                self.config.total_timeout_seconds
-                + self.config.connect_timeout_seconds
-                + _ROLLING_WINDOW_SECONDS
-            )
-        raise CalLocalRequestBudgetError(math.floor(remaining) + 1)
-
-    def _check_rolling_window(self, now: float, *, is_getlex: bool) -> None:
-        limit = self.config.max_cal_attempts_per_60s
-        if limit is not None:
-            self._check_window(self._recent_transport_starts, limit, now)
-        if is_getlex:
-            self._check_getlex_window(now)
-
-    def _record_transport_start(self, now: float, *, is_getlex: bool) -> None:
-        if self.config.max_cal_attempts_per_60s is not None:
-            self._recent_transport_starts.append(now)
-        if is_getlex:
-            self._getlex_in_flight += 1
-
-    def _record_getlex_return(self, *, in_transit_margin: float = 0.0) -> None:
-        self._getlex_in_flight -= 1
-        bisect.insort(self._recent_getlex_returns, self._clock() + in_transit_margin)
-
-    async def _reserve_attempt(
-        self,
-        *,
-        is_getlex: bool,
-        rate_limit_retry_guard: tuple[float, CalUpstreamError] | None = None,
-    ) -> None:
+    async def _reserve_attempt(self) -> None:
         self._reject_during_cooldown()
         interval = self.config.min_request_interval_seconds
-        if interval <= 0 and self.config.max_cal_attempts_per_60s is None and not is_getlex:
-            if rate_limit_retry_guard is not None:
-                deadline, original_429 = rate_limit_retry_guard
-                if self._clock() >= deadline:
-                    raise original_429
+        limit = self.config.max_cal_attempts_per_60s
+        if interval <= 0 and limit is None:
             if self._before_transport_attempt is not None:
                 self._before_transport_attempt()
             return
@@ -787,54 +703,89 @@ class CalHttpClient:
             self._reject_during_cooldown()
             now = self._clock()
             # Evaluate before sleeping so exhausted callers fail fast locally.
-            self._check_rolling_window(now, is_getlex=is_getlex)
+            if limit is not None:
+                self._check_window(self._recent_transport_starts, limit, now)
             delay = max(0.0, self._next_attempt_at - now) if interval > 0 else 0.0
-            if rate_limit_retry_guard is not None:
-                deadline, original_429 = rate_limit_retry_guard
-                if now + delay >= deadline:
-                    # A short Retry-After hint does not justify dispatching
-                    # a retry after other callers have filled the pacing queue.
-                    raise original_429
             if delay > 0:
                 await self._sleep(delay)
             self._reject_during_cooldown()
             now = self._clock()
-            if rate_limit_retry_guard is not None and now >= deadline:
-                raise original_429
-            self._check_rolling_window(now, is_getlex=is_getlex)
+            if limit is not None:
+                self._check_window(self._recent_transport_starts, limit, now)
             if self._before_transport_attempt is not None:
                 self._before_transport_attempt()
             # No await lies between admission and the actual transport call.
-            self._record_transport_start(now, is_getlex=is_getlex)
+            if limit is not None:
+                self._recent_transport_starts.append(now)
             if interval > 0:
                 self._next_attempt_at = now + interval
 
-    async def _request_once(
-        self,
-        request: CalRequest,
-        *,
-        rate_limit_retry_guard: tuple[float, CalUpstreamError] | None = None,
-    ) -> CalResponse:
-        is_getlex = _is_getlex_path(request.path)
+    async def _request_once(self, request: CalRequest) -> CalResponse:
+        if not _is_parsing_tag_path(request.path):
+            return await self._send(request, parsing_tag=False)
+        # Word-analysis pages go one at a time, so a queue of more than a minute's
+        # worth fails locally instead of waiting. Joining that queue, this request
+        # could not have reached CAL for about a minute; advise that wait.
+        if self._parsing_tag_pending >= _PARSING_TAG_MAX_PENDING:
+            raise CalLocalRequestBudgetError(
+                math.ceil(_PARSING_TAG_MAX_PENDING * _PARSING_TAG_SPACING_SECONDS)
+            )
+        self._parsing_tag_pending += 1
+        try:
+            async with self._parsing_tag_lock:
+                await self._wait_for_parsing_tag_spacing()
+                return await self._send(request, parsing_tag=True)
+        finally:
+            self._parsing_tag_pending -= 1
+
+    async def _wait_for_parsing_tag_spacing(self) -> None:
+        # This wait precedes the per-attempt total timeout, which bounds only the
+        # ordinary pacing and the request itself. Sleep slightly past the boundary, so
+        # the spacing is strictly longer than 10 s, padded by the timer resolution. If
+        # an injected sleep still wakes before the boundary, sleep again, at most
+        # _PARSING_TAG_MAX_RESLEEPS times. Stop at once if the clock did not move: an
+        # injected clock that the sleep does not advance would otherwise loop.
+        self._reject_during_cooldown()
+        last = self._clock()
+        for _ in range(1 + _PARSING_TAG_MAX_RESLEEPS):
+            remaining = self._parsing_tag_not_before - last
+            if remaining < 0:
+                return
+            await self._sleep(
+                remaining + _TIMER_RESOLUTION_SECONDS + _PARSING_TAG_SPACING_STEP_SECONDS
+            )
+            self._reject_during_cooldown()
+            now = self._clock()
+            if now <= last:
+                return
+            last = now
+
+    async def _send(self, request: CalRequest, *, parsing_tag: bool) -> CalResponse:
         async with self._semaphore:
             async with asyncio.timeout(self.config.total_timeout_seconds):
-                await self._reserve_attempt(
-                    is_getlex=is_getlex,
-                    rate_limit_retry_guard=rate_limit_retry_guard,
-                )
-                if not is_getlex:
+                await self._reserve_attempt()
+                if not parsing_tag:
                     return await self._transport(request, self.config)
-                # _reserve_attempt counted this getlex request as in flight.
                 try:
                     response = await self._transport(request, self.config)
                 except BaseException:
                     # Failed, timed out or cancelled: the request may still reach CAL.
-                    self._record_getlex_return(
+                    self._record_parsing_tag_return(
                         in_transit_margin=self.config.connect_timeout_seconds
                     )
                     raise
-                self._record_getlex_return()
+                self._record_parsing_tag_return()
                 return response
+
+    def _record_parsing_tag_return(self, *, in_transit_margin: float = 0.0) -> None:
+        # A request that returned reached CAL no later than its return, so starting the
+        # next one strictly more than 10 s later spaces them more than 10 s apart at CAL.
+        # Seven such requests then span more than 60 s, which also keeps the agreed
+        # ceiling of six getlex.php requests per minute (R-097).
+        self._parsing_tag_not_before = max(
+            self._parsing_tag_not_before,
+            self._clock() + in_transit_margin + _PARSING_TAG_SPACING_SECONDS,
+        )
 
     async def _backoff(self, attempt: int) -> None:
         delay = min(
