@@ -1,6 +1,6 @@
 # Standalone MCP
 
-**Version guide:** Historical `cal-mcp==0.1.0` exposes 36 tools; published v0.2.0 has 37. The current **v0.2.1** release retains local stdio transport and implements the agreed CAL endpoint limit; earlier versions lack the fixed endpoint cap. See [Installation](../installation.md).
+**Version guide:** Historical `cal-mcp==0.1.0` exposes 36 tools; published v0.2.0 and v0.2.1 have 37. **0.2.2**, prepared in this source, keeps local stdio transport and the 37 tools and follows CAL's published access policy; earlier versions do not fully follow it. See [Installation](../installation.md).
 
 CAL-MCP is designed to run as a normal local MCP server without Agora. The v0.1 release coordinate is `cal-mcp==0.1.0`, and the required v0.1 transport is stdio.
 
@@ -30,10 +30,10 @@ Starting the process does not itself send a CAL query. CAL traffic begins only w
 
 Exact client configuration syntax differs by MCP client and changes independently of CAL-MCP. The stable launch contract is the pinned package plus executable, arguments, and transport rather than a copied client-specific JSON schema.
 
-Current release pin:
+Release pin, once PyPI lists 0.2.2 (until then, the latest published pin is `cal-mcp==0.2.1`):
 
 ```text
-package: cal-mcp==0.2.1
+package: cal-mcp==0.2.2
 command: cal-mcp
 arguments: none
 transport: stdio

@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.2.2 — 2026-12-05 (CAL Automated Access Policy)
+
+Follows CAL's published [Automated Access Policy](https://cal.huc.edu/automated-access.html) and adds Mandaic and Jerusalem Talmud support. The 37 public tools, the Python requirement (`>=3.11`), runtime dependencies and the `cal-mcp` stdio entry point are unchanged. Two additive interface changes: `cal_text_concordance` results gain a `status` field, and `cal_kwic_full_context` accepts the Mandaic charset `M`. This version is published only after the tagged release pipeline passes; check [PyPI](https://pypi.org/project/cal-mcp/) for the versions actually available.
 
 ### Changed
 
@@ -8,6 +10,22 @@
 - CAL HTTP 403 and 429 are never retried, and either one pauses new CAL requests for at least 60 seconds. A 429 with a `Retry-After` of one or two seconds is no longer retried once. Calls suppressed during a pause report the status that started it; a pause started by a 403 is not retryable. The release smoke runners stop on a 403 as they do on a 429 (#394).
 - The MCP server and plain `CalHttpClient()` send one CAL request at a time (`max_concurrency=1`) (#394).
 - CAL's KWIC and concordance pages now share the word-analysis queue, until CAL says which pages need what (#396). `cal_text_concordance`, `cal_kwic_texts`, `cal_kwic_dialects`, `cal_kwic_dialect`, `cal_kwic_full_context`, `cal_targum_concordance`, `cal_targum_concordance_examples` and `cal_targum_reflex_examples` send their request one at a time, including retries and with any configuration or injected transport, each strictly more than 10 seconds after the previous KWIC, concordance or word-analysis request returned (15 seconds by default after a failed request). A KWIC search followed by its full context, for example, waits that long before the second request. Offline code that drives these tools through a fake transport can inject `clock` and `sleep` into `CalHttpClient` to avoid real waits. The limit of six waiting or in-flight requests per client now counts word-analysis, KWIC and concordance requests together. Other tools keep the ordinary pacing.
+
+### Added
+
+- `cal_kwic_dialect` reads CAL's Mandaic KWIC results (dialect 74), with CAL's per-form counts and duplicate hits, and `cal_kwic_full_context` opens a returned Mandaic hit with charset `M` (#380).
+- `cal_text_page` reads the Jerusalem Talmud (file `53300`), whose line and token coordinates include a folio-side letter, such as the `b` in `533001202b0802`; `cal_token_analysis` accepts those coordinates (#382).
+- `cal_text_concordance` results carry `status`: `found`, or `not_found` with no lemmas (#392).
+
+### Fixed
+
+- `cal_text_concordance` reports a text CAL has not lemmatized, such as Mandaic `74420`, as `not_found` instead of failing as `parser_drift`. CAL shows the same "no data found" page for arbitrary IDs, so `not_found` does not show whether a text exists (#392).
+- `cal_text_concordance` keeps rows whose CAL gloss is empty, as `""`, instead of failing the whole text (#388). It still fails as `parser_drift` when a page has two or more ordinary rows and none of them has a gloss (#390).
+
+### Tool descriptions and documentation
+
+- The KWIC tools explain that a dialect's `total` is not an exact-form count, and how to read `requested_form_listed` when it is `true`, `false` or `null` (#381).
+- `cal_text_search` is described as a search of CAL's index of text names and descriptions, and the standalone guide shows how to compare a connected client's tool list with the server's (#383).
 
 ## 0.2.1 — 2026-12-03 (CAL access-policy patch)
 
