@@ -1,6 +1,6 @@
 # Installation
 
-**Version guide:** Published [`cal-mcp==0.1.0`](https://pypi.org/project/cal-mcp/0.1.0/) has 36 tools; [v0.2.0](https://github.com/alexsosn/CAL-MCP/releases/tag/v0.2.0) has 37 and passed all 47 live scenarios in [release run 47001268962](https://github.com/alexsosn/CAL-MCP/actions/runs/47001268962). The current **[v0.2.1 release](https://github.com/alexsosn/CAL-MCP/releases/tag/v0.2.1)** retains those tools, adds the fixed six-request `getlex.php` ceiling, and passed the strict 47-scenario gate with a positive token analysis in [release run 47080434606](https://github.com/alexsosn/CAL-MCP/actions/runs/47080434606) before [PyPI](https://pypi.org/project/cal-mcp/0.2.1/) publication. Earlier distributions lack the new endpoint cap; do not use them for automated word analysis without independently enforcing the agreed rate.
+**Version guide:** Published [`cal-mcp==0.1.0`](https://pypi.org/project/cal-mcp/0.1.0/) has 36 tools; [v0.2.0](https://github.com/alexsosn/CAL-MCP/releases/tag/v0.2.0) has 37 and passed all 47 live scenarios in [release run 47001268962](https://github.com/alexsosn/CAL-MCP/actions/runs/47001268962). [v0.2.1](https://github.com/alexsosn/CAL-MCP/releases/tag/v0.2.1) retains those tools, adds the fixed six-request `getlex.php` ceiling, and passed the strict 47-scenario gate with a positive token analysis in [release run 47080434606](https://github.com/alexsosn/CAL-MCP/actions/runs/47080434606) before [PyPI](https://pypi.org/project/cal-mcp/0.2.1/) publication. This source prepares **0.2.2**, which keeps the 37 tools and follows CAL's published [Automated Access Policy](https://cal.huc.edu/automated-access.html): one request at a time, word-analysis, KWIC and concordance pages more than 10 seconds apart, and a pause after HTTP 403 or 429. Earlier releases do not fully follow that policy.
 
 The v0.1 release coordinate is `cal-mcp==0.1.0`. The repository release workflow publishes that exact version from the `v0.1.0` tag after deterministic tests, built-artifact validation, and the bounded CAL live smoke pass.
 
@@ -23,17 +23,27 @@ These historical compatibility results concern their tested artifacts, not every
 
 ## Install the released package
 
-Install the exact current release, the access-policy patch:
+Once PyPI lists it, install the exact 0.2.2 release:
 
 ```bash
-python -m pip install "cal-mcp==0.2.1"
+python -m pip install "cal-mcp==0.2.2"
 ```
 
-Avoid an unpinned install when reproducible integration metadata is required. The v0.1.0 and v0.2.0 release coordinates are historical; neither implements the fixed endpoint cap.
+If PyPI does not list 0.2.2 yet, it has not been published. Until it is, install from a [repository checkout](#install-from-a-repository-checkout). The latest published release, `cal-mcp==0.2.1`, does not fully follow CAL's published access policy. If you use it, make one call at a time, leave at least 10 seconds between the end of one word-analysis, KWIC or concordance call and the start of the next, and stop after any HTTP 403 or 429.
+
+Avoid an unpinned install when reproducible integration metadata is required. The older v0.1.0 and v0.2.0 coordinates do not follow that policy either, and they lack the fixed `getlex.php` ceiling that v0.2.1 added.
 
 ## Install from a repository checkout
 
-For development against unreleased source changes, install from the CAL-MCP repository root:
+To use source that is not on PyPI yet, clone the repository and install it:
+
+```bash
+git clone https://github.com/alexsosn/CAL-MCP.git
+cd CAL-MCP
+python -m pip install .
+```
+
+For development, install it editable with the development tools instead:
 
 ```bash
 python -m pip install -e ".[dev]"
