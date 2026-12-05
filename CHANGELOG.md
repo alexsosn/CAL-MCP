@@ -2,7 +2,7 @@
 
 ## 0.2.2 — 2026-12-05 (CAL Automated Access Policy)
 
-Follows CAL's published [Automated Access Policy](https://cal.huc.edu/automated-access.html) and adds Mandaic KWIC and Jerusalem Talmud pages. The 37 public tools, the Python requirement (`>=3.11`), runtime dependencies and the `cal-mcp` stdio entry point are unchanged. Two additive interface changes: `cal_text_concordance` results gain a `status` field, and `cal_kwic_full_context` accepts the Mandaic charset `M`. This version is published only after the tagged release pipeline passes; check [PyPI](https://pypi.org/project/cal-mcp/) for the versions actually available.
+Follows CAL's published [Automated Access Policy](https://cal.huc.edu/automated-access.html) and adds Mandaic KWIC and Jerusalem Talmud pages. The 37 public tools, the Python requirement (`>=3.11`), runtime dependencies and the `cal-mcp` stdio entry point are unchanged. Two additive interface changes: `cal_text_concordance` results gain a `status` field, and `cal_kwic_full_context` accepts the Mandaic charset `M`. Published on [PyPI](https://pypi.org/project/cal-mcp/0.2.2/) and as a [GitHub Release](https://github.com/alexsosn/CAL-MCP/releases/tag/v0.2.2) after the tagged release pipeline passed.
 
 ### Changed
 

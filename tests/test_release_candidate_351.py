@@ -1,4 +1,4 @@
-"""Prepublication contract for the reviewed v0.2.2 CAL Automated Access Policy release.
+"""Release contract for v0.2.2, the CAL Automated Access Policy release.
 
 Pure local inspection: no CAL requests, no PyPI publication, no git tagging.
 """
@@ -24,7 +24,7 @@ def test_stable_candidate_version_without_mutating_historical_v01_contract() -> 
     assert {"cal_bibliography_recent"} == CURRENT_PUBLIC_TOOLS - V01_PUBLIC_TOOLS
 
 
-def test_documentation_distinguishes_candidate_and_published_releases() -> None:
+def test_documentation_describes_the_current_release_and_historical_ones() -> None:
     current_documents = (
         "README.md",
         "CHANGELOG.md",
@@ -61,15 +61,15 @@ def test_documentation_distinguishes_candidate_and_published_releases() -> None:
         assert 'pip install "cal-mcp==0.2.2"' in document
         for older in ("0.1.0", "0.2.0", "0.2.1"):
             assert f'pip install "cal-mcp=={older}"' not in document
-        # Until the tag pipeline publishes 0.2.2, the pin is conditional on PyPI listing it.
-        assert "does not list 0.2.2 yet" in document
+        # The tag freezes these files into the package: they read as released, with no
+        # pre-publication conditions.
+        assert "does not list 0.2.2 yet" not in document
+        assert "once PyPI lists it" not in document.lower()
         assert "PyPI" in document
         assert "https://github.com/alexsosn/CAL-MCP/releases/tag/v0.2.1" in document
-        assert "https://github.com/alexsosn/CAL-MCP/releases/tag/v0.2.2" not in document
+        assert "https://github.com/alexsosn/CAL-MCP/releases/tag/v0.2.2" in document
     assert "checkout" in installation
-    assert "Install the exact current release" not in installation
     assert "git clone https://github.com/alexsosn/CAL-MCP.git" in installation
-    assert "git clone https://github.com/alexsosn/CAL-MCP.git" in readme
     assert "https://github.com/alexsosn/CAL-MCP/releases/tag/v0.2.0" in readme
     assert "https://github.com/alexsosn/CAL-MCP/releases/tag/v0.2.0" in installation
 
@@ -97,9 +97,11 @@ def test_release_tag_pipeline_checks_full_37_47_same_artifact_before_pypi() -> N
     assert 'python scripts/verify_release_artifact.py dist --tag "${GITHUB_REF_NAME}"' in workflow
 
 
-# Every guide that names 0.2.2 must say it is prepared, not published, until the tag
-# pipeline publishes it. The README has its own conditional-install contract above.
+# The tag freezes the README and docs into the wheel, the sdist and the PyPI page, so the
+# release-preparation PR must write them as they read once released (no "prepared" or
+# "once PyPI lists it" wording that a later PR would have to flip).
 _VERSION_GUIDES = (
+    "README.md",
     "docs/index.md",
     "docs/installation.md",
     "docs/getting-started.md",
@@ -108,20 +110,26 @@ _VERSION_GUIDES = (
     "docs/integrations/standalone-mcp.md",
     "docs/integrations/agora.md",
 )
-_UNPUBLISHED_MARKER = re.compile(
-    r"prepare[ds]|once pypi lists|once it is listed|does not list 0\.2\.2 yet", re.IGNORECASE
+_PREPUBLICATION_WORDING = re.compile(
+    r"prepared|once pypi lists|once it is listed|does not list [0-9.]+ yet|for availability",
+    re.IGNORECASE,
 )
 _FENCED_BLOCK = re.compile(r"^```.*?^```", re.MULTILINE | re.DOTALL)
 
 
-def test_every_version_guide_calls_022_prepared_until_published() -> None:
-    unconditional: list[str] = []
+def test_version_guides_describe_the_current_version_as_released() -> None:
+    project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]
+    version = project["version"]
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    assert f'pip install "cal-mcp=={version}"' in readme
+    assert f"https://github.com/alexsosn/CAL-MCP/releases/tag/v{version}" in readme
+
+    hedged: list[str] = []
     for path in _VERSION_GUIDES:
         content = (ROOT / path).read_text(encoding="utf-8")
-        assert "0.2.2" in content, path
-        assert "releases/tag/v0.2.2" not in content, path
+        assert version in content, path
         prose = _FENCED_BLOCK.sub("", content)
         for paragraph in re.split(r"\n\s*\n", prose):
-            if "0.2.2" in paragraph and _UNPUBLISHED_MARKER.search(paragraph) is None:
-                unconditional.append(f"{path}: {paragraph.strip()[:80]}")
-    assert unconditional == []
+            if version in paragraph and _PREPUBLICATION_WORDING.search(paragraph):
+                hedged.append(f"{path}: {paragraph.strip()[:80]}")
+    assert hedged == []

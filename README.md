@@ -24,21 +24,13 @@ flowchart LR
 
 You need Python 3.11 or newer and an internet connection. The commands below use `python`; on macOS and Linux it may be called `python3`, and on Windows `py`.
 
-**1. Install CAL-MCP.**
+**1. Install CAL-MCP** from [PyPI](https://pypi.org/project/cal-mcp/).
 
 ```bash
 python -m pip install "cal-mcp==0.2.2"
 ```
 
 If pip refuses with an "externally managed environment" error, install it with [pipx](https://pipx.pypa.io/) instead: `pipx install "cal-mcp==0.2.2"`. Check that it worked with `cal-mcp --version`.
-
-If PyPI does not list 0.2.2 yet, it has not been released. Until then, install it from a copy of this repository:
-
-```bash
-git clone https://github.com/alexsosn/CAL-MCP.git
-cd CAL-MCP
-python -m pip install .
-```
 
 Please use 0.2.2 or later. Earlier releases do not fully follow CAL's published [Automated Access Policy](https://cal.huc.edu/automated-access.html).
 
@@ -95,7 +87,7 @@ Each tool call returns one bounded result, such as one lexicon entry, one text p
 
 | Version | Highlights | Tools |
 | --- | --- | --- |
-| 0.2.2 | Follows CAL's published access policy; Mandaic KWIC and Jerusalem Talmud pages; text-concordance fixes. Check [PyPI](https://pypi.org/project/cal-mcp/) for availability. | 37 public tools |
+| [0.2.2](https://github.com/alexsosn/CAL-MCP/releases/tag/v0.2.2) | Follows CAL's published access policy; Mandaic KWIC and Jerusalem Talmud pages; text-concordance fixes | 37 public tools |
 | [0.2.1](https://github.com/alexsosn/CAL-MCP/releases/tag/v0.2.1) | Enforces the word-analysis limit agreed with CAL | 37 public tools |
 | [0.2.0](https://github.com/alexsosn/CAL-MCP/releases/tag/v0.2.0) | Adds CAL's recent-bibliography list | 37 public tools |
 | [0.1.0](https://pypi.org/project/cal-mcp/0.1.0/) | First release | 36 public tools |

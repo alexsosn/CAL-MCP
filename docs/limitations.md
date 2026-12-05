@@ -1,8 +1,8 @@
 # Limitations
 
-**Version guide:** The historical `cal-mcp==0.1.0` distribution has 36 tools; published **v0.2.0** has 37 and passed full live smoke, and **v0.2.1** added the fixed six-request `getlex.php` ceiling. **0.2.2**, prepared in this source, keeps them and follows CAL's published [Automated Access Policy](https://cal.huc.edu/automated-access.html). Earlier releases do not fully follow it; see [Installation](installation.md).
+**Version guide:** The historical `cal-mcp==0.1.0` distribution has 36 tools; published **v0.2.0** has 37 and passed full live smoke, and **v0.2.1** added the fixed six-request `getlex.php` ceiling. Published **v0.2.2** keeps them and follows CAL's published [Automated Access Policy](https://cal.huc.edu/automated-access.html). Earlier releases do not fully follow it; see [Installation](installation.md).
 
-CAL-MCP is a thin live adapter, not a local replacement for the Comprehensive Aramaic Lexicon. These boundaries apply to published v0.1.0, v0.2.0 and v0.2.1 code and to the prepared 0.2.2, except where a version-specific change is explicitly identified.
+CAL-MCP is a thin live adapter, not a local replacement for the Comprehensive Aramaic Lexicon. These boundaries apply to published v0.1.0, v0.2.0, v0.2.1 and v0.2.2 code, except where a version-specific change is explicitly identified.
 
 ## CAL is a live upstream dependency
 
@@ -69,7 +69,7 @@ The immutable v0.1.0 release implements targeted author/text-subject/lemma bibli
 
 ## Token analysis needs CAL's permission and is paced
 
-On 2026-12-03 the CAL maintainer confirmed access for CAL-MCP within agreed limits, including six `getlex.php` requests per minute. CAL's published Automated Access Policy also asks for at least 10 seconds between word analyses. CAL-MCP sends them one at a time, each more than 10 seconds after the previous one returned, so analysing a passage token by token takes more than 10 seconds plus the request time per token. KWIC and concordance calls share this spacing until CAL says which pages need what, so following a KWIC search with its full context or a word analysis waits more than 10 seconds after the first returned. More than six such requests at once fail locally. The published v0.2.1 release does not yet enforce the 10-second spacing for word analyses, KWIC or concordance pages; the prepared 0.2.2 does. A refusal still returns a typed error and the CAL page's link, pauses new CAL requests for at least 60 seconds, and is never retried; no bypass is attempted. See [Token analysis](tools/token-analysis.md#cal-access-policy-for-word-analysis).
+On 2026-12-03 the CAL maintainer confirmed access for CAL-MCP within agreed limits, including six `getlex.php` requests per minute. CAL's published Automated Access Policy also asks for at least 10 seconds between word analyses. CAL-MCP sends them one at a time, each more than 10 seconds after the previous one returned, so analysing a passage token by token takes more than 10 seconds plus the request time per token. KWIC and concordance calls share this spacing until CAL says which pages need what, so following a KWIC search with its full context or a word analysis waits more than 10 seconds after the first returned. More than six such requests at once fail locally. Releases before v0.2.2 do not enforce the 10-second spacing for word analyses, KWIC or concordance pages; v0.2.2 does. A refusal still returns a typed error and the CAL page's link, pauses new CAL requests for at least 60 seconds, and is never retried; no bypass is attempted. See [Token analysis](tools/token-analysis.md#cal-access-policy-for-word-analysis).
 
 ## Static/legacy CAL documents are not wrapped automatically
 
@@ -79,7 +79,7 @@ This avoids tool proliferation and accidental content redistribution.
 
 ## Published and development installation status
 
-The standalone [v0.1.0 release](https://github.com/alexsosn/CAL-MCP/releases/tag/v0.1.0), [v0.2.0](https://github.com/alexsosn/CAL-MCP/releases/tag/v0.2.0) and [v0.2.1](https://github.com/alexsosn/CAL-MCP/releases/tag/v0.2.1) releases are published. Install `cal-mcp==0.2.2` once PyPI lists it: earlier releases do not fully follow CAL's published access policy, and v0.1.0 and v0.2.0 also lack the agreed `getlex.php` ceiling. Future releases require their own strict bounded validation and publishing gates. Availability must be checked rather than inferred from source metadata.
+The standalone [v0.1.0 release](https://github.com/alexsosn/CAL-MCP/releases/tag/v0.1.0), [v0.2.0](https://github.com/alexsosn/CAL-MCP/releases/tag/v0.2.0) [v0.2.1](https://github.com/alexsosn/CAL-MCP/releases/tag/v0.2.1) and [v0.2.2](https://github.com/alexsosn/CAL-MCP/releases/tag/v0.2.2) releases are published. Install `cal-mcp==0.2.2`: earlier releases do not fully follow CAL's published access policy, and v0.1.0 and v0.2.0 also lack the agreed `getlex.php` ceiling. Future releases require their own strict bounded validation and publishing gates. Availability must be checked rather than inferred from source metadata.
 
 See [Installation](installation.md).
 

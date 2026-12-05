@@ -14,11 +14,11 @@ Researchers of Aramaic, Syriac and Targum traditions should be able to use the e
 
 ## Minimum usable release
 
-An independently installed MCP server launches over stdio and a researcher/client can complete representative real, bounded CAL requests across the published tool surface with typed results, source links, honest unavailable/uncertain states, clear failures and documented rate/resource limits. Offline contract checks and limited live CAL smoke both matter. Published v0.1.0, v0.2.0 and the access-policy patch v0.2.1 are verified on PyPI/GitHub. 0.2.2, which follows CAL's published Automated Access Policy, is prepared in source; distinguish it and later source changes from published releases until their distribution is actually verified.
+An independently installed MCP server launches over stdio and a researcher/client can complete representative real, bounded CAL requests across the published tool surface with typed results, source links, honest unavailable/uncertain states, clear failures and documented rate/resource limits. Offline contract checks and limited live CAL smoke both matter. Published v0.1.0, v0.2.0, the access-policy patch v0.2.1 and v0.2.2, which follows CAL's published Automated Access Policy, are verified on PyPI/GitHub. A release-preparation PR writes the user documentation as it will read in the tagged package; otherwise distinguish unreleased source changes from published releases.
 
 ## Scope boundary and priority
 
-CAL owns lexicon, text, bibliography and scholarly judgment. This service must not mirror, crawl, scrape in bulk, prefetch entire CAL corpora, persist CAL contents or manufacture linguistic analyses. Use one existing stdio/MCP transport, not separate adapters per CAL page. Keep Agora optional. Priority: publish and verify 0.2.2, then upgrade downstream pins (Agora) and verify first-researcher workflows before adding more specialized tools or generalized middleware.
+CAL owns lexicon, text, bibliography and scholarly judgment. This service must not mirror, crawl, scrape in bulk, prefetch entire CAL corpora, persist CAL contents or manufacture linguistic analyses. Use one existing stdio/MCP transport, not separate adapters per CAL page. Keep Agora optional. Priority: upgrade downstream pins (Agora) to the published 0.2.2 and verify first-researcher workflows before adding more specialized tools or generalized middleware.
 
 ## Autonomous-development decision rules
 
