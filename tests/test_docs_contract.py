@@ -213,3 +213,21 @@ def test_relative_markdown_links_resolve() -> None:
                 broken.append(f"{markdown_file.relative_to(ROOT)} -> {target}")
 
     assert broken == []
+
+
+_README_BLOB_LINK_RE = re.compile(r"https://github\.com/alexsosn/CAL-MCP/blob/main/([^)#?\s]+)")
+
+
+def test_readme_uses_absolute_links_that_resolve_in_this_repository() -> None:
+    """PyPI renders the README as the package description and cannot resolve relative links."""
+    readme = README.read_text(encoding="utf-8")
+    relative = [
+        target
+        for target in _MARKDOWN_LINK_RE.findall(readme)
+        if not target.strip().startswith(("http://", "https://", "mailto:", "#"))
+    ]
+    assert relative == []
+    targets = _README_BLOB_LINK_RE.findall(readme)
+    assert targets
+    missing = [target for target in targets if not (ROOT / unquote(target)).exists()]
+    assert missing == []
