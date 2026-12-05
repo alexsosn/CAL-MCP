@@ -1,6 +1,6 @@
 # Standalone MCP
 
-**Version guide:** Historical `cal-mcp==0.1.0` exposes 36 tools; published v0.2.0 and v0.2.1 have 37. **0.2.2**, prepared in this source, keeps local stdio transport and the 37 tools and follows CAL's published access policy; earlier versions do not fully follow it. See [Installation](../installation.md).
+**Version guide:** Historical `cal-mcp==0.1.0` exposes 36 tools; published v0.2.0, v0.2.1 and v0.2.2 have 37. **v0.2.2** keeps local stdio transport and follows CAL's published access policy; earlier versions do not fully follow it. See [Installation](../installation.md).
 
 CAL-MCP is designed to run as a normal local MCP server without Agora. The v0.1 release coordinate is `cal-mcp==0.1.0`, and the required v0.1 transport is stdio.
 
@@ -30,7 +30,7 @@ Starting the process does not itself send a CAL query. CAL traffic begins only w
 
 Exact client configuration syntax differs by MCP client and changes independently of CAL-MCP. The stable launch contract is the pinned package plus executable, arguments, and transport rather than a copied client-specific JSON schema.
 
-Release pin, once PyPI lists 0.2.2 (until then, the latest published pin is `cal-mcp==0.2.1`):
+Release pin:
 
 ```text
 package: cal-mcp==0.2.2
@@ -51,7 +51,7 @@ The client should launch the command in an environment where CAL-MCP and its dep
 
 ## Checking the tool inventory in a connected client
 
-When a client omits a tool, compare its advertised inventory with `tools/list` from the exact executable configured for that server. The published v0.2.1 server exposes 37 tools, including `cal_text_search` and `cal_token_analysis`. The example below can list tools without contacting CAL.
+When a client omits a tool, compare its advertised inventory with `tools/list` from the exact executable configured for that server. v0.2.0 and later, including v0.2.2, expose 37 tools, including `cal_text_search` and `cal_token_analysis`. The example below can list tools without contacting CAL.
 
 For a local Codex plugin, `codex mcp get cal-mcp --json` shows the effective launch command and any local tool allowlist or denylist. The [Codex plugin documentation](https://developers.openai.com/plugins/build/plugins#configure-installed-server-policy) describes plugin-scoped tool controls. When the executable exposes a tool and the current chat omits it, record both inventories and the active plugin configuration for client-side diagnosis. A permitted standalone stdio client can use the tools the installed server advertises.
 
