@@ -24,7 +24,7 @@ def test_readme_tool_table_matches_current_surface() -> None:
     # Scope this to the table, not to other documentation or references.
     table = readme.split("## What you can do", 1)[1].split("## Versions", 1)[0]
     assert set(re.findall(r"`(cal_[a-z0-9_]+)`", table)) == CURRENT_PUBLIC_TOOLS
-    # The tool new in 0.2.0 must say so, and the README must not pin an unpublished version.
+    # The tool new in 0.2.0 must say so, and the README must not pin superseded releases.
     recent_rows = [line for line in table.splitlines() if "`cal_bibliography_recent`" in line]
     assert len(recent_rows) == 1
     assert "0.2.0" in recent_rows[0]

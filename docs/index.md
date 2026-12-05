@@ -32,7 +32,7 @@ Start with [Getting started](getting-started.md). For local setup, see [Installa
 
 The Targum concordance and Hebrew-reflex example follow-ups are already implemented and included in **published v0.1.0**, using `cal_targum_concordance_examples` and `cal_targum_reflex_examples`. Their selectors must come from a previous explicit CAL-backed call; examples are never prefetched.
 
-Completed [#39](https://github.com/alexsosn/CAL-MCP/issues/39) added `cal_bibliography_recent()` to the published **v0.2.0** tool set. The reviewed implementation does **not** change pinned v0.1.0 installs. The **published v0.2.1** patch retains the full 37-tool surface and adds the agreed `getlex.php` ceiling; it passed its own tagged release gate. Other CAL URLs are not automatically MCP-followable merely because they are preserved as provenance.
+Completed [#39](https://github.com/alexsosn/CAL-MCP/issues/39) added `cal_bibliography_recent()` to the published **v0.2.0** tool set. The reviewed implementation does **not** change pinned v0.1.0 installs. The **published v0.2.1** patch retains the full 37-tool surface and adds the agreed `getlex.php` ceiling; it passed its own tagged release gate. The **0.2.2** prepared in this source keeps the 37 tools and follows CAL's published access policy; it is a release only once PyPI lists it. Other CAL URLs are not automatically MCP-followable merely because they are preserved as provenance.
 
 CAL's text-browser **show all** presentation is deliberately **not exposed** as a separate MCP operation because it removes the page bound. Use bounded `cal_text_page(..., page=...)` calls and explicit returned page navigation instead.
 

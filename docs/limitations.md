@@ -63,13 +63,13 @@ CAL-MCP only exposes specialist workflows that current CAL supports faithfully. 
 
 See [Targum Studies](tools/targum.md) and [Syriac Studies](tools/syriac.md) for current specialist boundaries.
 
-## Recent bibliography on development source
+## Recent bibliography (0.2.0 and later)
 
 The immutable v0.1.0 release implements targeted author/text-subject/lemma bibliography queries, but not the recent-years snapshot. v0.2.0 adds [`cal_bibliography_recent()`](tools/bibliography.md) for one CAL-owned ordered snapshot, with no selectable years and no computed recency boundary. CAL showed 2021–2025 in 2026. Unknown pagination or missing entries fail closed as parser drift; there is no local archive traversal.
 
 ## Token analysis needs CAL's permission and is paced
 
-On 2026-12-03 the CAL maintainer confirmed access for CAL-MCP within agreed limits, including six `getlex.php` requests per minute. CAL's published Automated Access Policy also asks for at least 10 seconds between word analyses. CAL-MCP sends them one at a time, each more than 10 seconds after the previous one returned, so analysing a passage token by token takes more than 10 seconds plus the request time per token. KWIC and concordance calls share this spacing until CAL says which pages need what, so following a KWIC search with its full context or a word analysis waits more than 10 seconds after the first returned. More than six such requests at once fail locally. The published v0.2.1 release does not yet enforce the 10-second spacing for word analyses, KWIC or concordance pages; 0.2.2 does. A refusal still returns a typed error and the CAL page's link, pauses new CAL requests for at least 60 seconds, and is never retried; no bypass is attempted. See [Token analysis](tools/token-analysis.md#cal-access-policy-for-word-analysis).
+On 2026-12-03 the CAL maintainer confirmed access for CAL-MCP within agreed limits, including six `getlex.php` requests per minute. CAL's published Automated Access Policy also asks for at least 10 seconds between word analyses. CAL-MCP sends them one at a time, each more than 10 seconds after the previous one returned, so analysing a passage token by token takes more than 10 seconds plus the request time per token. KWIC and concordance calls share this spacing until CAL says which pages need what, so following a KWIC search with its full context or a word analysis waits more than 10 seconds after the first returned. More than six such requests at once fail locally. The published v0.2.1 release does not yet enforce the 10-second spacing for word analyses, KWIC or concordance pages; the prepared 0.2.2 does. A refusal still returns a typed error and the CAL page's link, pauses new CAL requests for at least 60 seconds, and is never retried; no bypass is attempted. See [Token analysis](tools/token-analysis.md#cal-access-policy-for-word-analysis).
 
 ## Static/legacy CAL documents are not wrapped automatically
 

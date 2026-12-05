@@ -2,7 +2,7 @@
 
 ## 0.2.2 — 2026-12-05 (CAL Automated Access Policy)
 
-Follows CAL's published [Automated Access Policy](https://cal.huc.edu/automated-access.html) and adds Mandaic and Jerusalem Talmud support. The 37 public tools, the Python requirement (`>=3.11`), runtime dependencies and the `cal-mcp` stdio entry point are unchanged. Two additive interface changes: `cal_text_concordance` results gain a `status` field, and `cal_kwic_full_context` accepts the Mandaic charset `M`. This version is published only after the tagged release pipeline passes; check [PyPI](https://pypi.org/project/cal-mcp/) for the versions actually available.
+Follows CAL's published [Automated Access Policy](https://cal.huc.edu/automated-access.html) and adds Mandaic KWIC and Jerusalem Talmud pages. The 37 public tools, the Python requirement (`>=3.11`), runtime dependencies and the `cal-mcp` stdio entry point are unchanged. Two additive interface changes: `cal_text_concordance` results gain a `status` field, and `cal_kwic_full_context` accepts the Mandaic charset `M`. This version is published only after the tagged release pipeline passes; check [PyPI](https://pypi.org/project/cal-mcp/) for the versions actually available.
 
 ### Changed
 
@@ -13,8 +13,8 @@ Follows CAL's published [Automated Access Policy](https://cal.huc.edu/automated-
 
 ### Added
 
-- `cal_kwic_dialect` reads CAL's Mandaic KWIC results (dialect 74), with CAL's per-form counts and duplicate hits, and `cal_kwic_full_context` opens a returned Mandaic hit with charset `M` (#380).
-- `cal_text_page` reads the Jerusalem Talmud (file `53300`), whose line and token coordinates include a folio-side letter, such as the `b` in `533001202b0802`; `cal_token_analysis` accepts those coordinates (#382).
+- `cal_kwic_dialect` reads CAL's Mandaic KWIC results (dialect 74), with CAL's per-form counts and duplicate hits, and `cal_kwic_full_context` opens a returned Mandaic hit with charset `M`. Some Mandaic context lines are plain text with no tokens (`tokens: []`); other than the target line, such a line has a `coordinate` only when CAL links a comment for it, and otherwise `null` (#380).
+- `cal_text_page` reads the Jerusalem Talmud (file `53300`), whose line and token coordinates include a folio-side letter, such as the `b` in `533001202b0802`, and the returned coordinates can be passed to `cal_token_analysis` (#382).
 - `cal_text_concordance` results carry `status`: `found`, or `not_found` with no lemmas (#392).
 
 ### Fixed
@@ -24,7 +24,7 @@ Follows CAL's published [Automated Access Policy](https://cal.huc.edu/automated-
 
 ### Tool descriptions and documentation
 
-- The KWIC tools explain that a dialect's `total` is not an exact-form count, and how to read `requested_form_listed` when it is `true`, `false` or `null` (#381).
+- The KWIC tools explain that `total` is not an exact-form count, and how to read `requested_form_listed` when it is `true`, `false` or `null`. `cal_kwic_texts` says that its `total` is the returned KWIC total, its `forms` is empty and its `requested_form_listed` is `null` (#381).
 - `cal_text_search` is described as a search of CAL's index of text names and descriptions, and the standalone guide shows how to compare a connected client's tool list with the server's (#383).
 
 ## 0.2.1 — 2026-12-03 (CAL access-policy patch)

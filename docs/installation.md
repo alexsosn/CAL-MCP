@@ -23,19 +23,27 @@ These historical compatibility results concern their tested artifacts, not every
 
 ## Install the released package
 
-Install the exact current release:
+Once PyPI lists it, install the exact 0.2.2 release:
 
 ```bash
 python -m pip install "cal-mcp==0.2.2"
 ```
 
-If PyPI does not list 0.2.2 yet, it has not been published. Until it is, install from a [repository checkout](#install-from-a-repository-checkout), or use `cal-mcp==0.2.1` and leave at least 10 seconds between the end of one word-analysis, KWIC or concordance call and the start of the next yourself.
+If PyPI does not list 0.2.2 yet, it has not been published. Until it is, install from a [repository checkout](#install-from-a-repository-checkout). The latest published release, `cal-mcp==0.2.1`, does not fully follow CAL's published access policy. If you use it, make one call at a time, leave at least 10 seconds between the end of one word-analysis, KWIC or concordance call and the start of the next, and stop after any HTTP 403 or 429.
 
-Avoid an unpinned install when reproducible integration metadata is required. The v0.1.0, v0.2.0 and v0.2.1 release coordinates are historical. None of them fully follows CAL's published access policy, and v0.1.0 and v0.2.0 also lack the fixed `getlex.php` ceiling.
+Avoid an unpinned install when reproducible integration metadata is required. The older v0.1.0 and v0.2.0 coordinates also lack the fixed `getlex.php` ceiling that v0.2.1 added.
 
 ## Install from a repository checkout
 
-For development against unreleased source changes, install from the CAL-MCP repository root:
+To use source that is not on PyPI yet, clone the repository and install it:
+
+```bash
+git clone https://github.com/alexsosn/CAL-MCP.git
+cd CAL-MCP
+python -m pip install .
+```
+
+For development, install it editable with the development tools instead:
 
 ```bash
 python -m pip install -e ".[dev]"

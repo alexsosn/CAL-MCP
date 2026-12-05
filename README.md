@@ -2,7 +2,7 @@
 
 CAL-MCP lets your AI assistant use the [Comprehensive Aramaic Lexicon (CAL)](https://cal.huc.edu/). Ask in plain language to look up an Aramaic or Syriac word, read a text, see where a word occurs, compare Targum readings or find scholarship. The assistant gets the answer from CAL itself, together with the CAL page it came from and when it was retrieved, so you can check it and cite it.
 
-CAL-MCP is a [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) server: a small program that runs on your computer and that MCP clients such as Claude, Codex or Cursor can call. It is an independent project, not affiliated with or endorsed by the Comprehensive Aramaic Lexicon Project or Hebrew Union College.
+CAL-MCP is a [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) server: a small program that runs on your computer and that MCP clients such as Claude Desktop, Claude Code, Codex or Cursor can call. It is an independent project, not affiliated with or endorsed by the Comprehensive Aramaic Lexicon Project or Hebrew Union College.
 
 ```mermaid
 flowchart LR
@@ -22,7 +22,7 @@ flowchart LR
 
 ## Get started
 
-You need Python 3.11 or newer and an internet connection.
+You need Python 3.11 or newer and an internet connection. The commands below use `python`; on macOS and Linux it may be called `python3`, and on Windows `py`.
 
 **1. Install CAL-MCP.**
 
@@ -30,7 +30,15 @@ You need Python 3.11 or newer and an internet connection.
 python -m pip install "cal-mcp==0.2.2"
 ```
 
-If pip refuses with an "externally managed environment" error, install it with [pipx](https://pipx.pypa.io/) instead: `pipx install "cal-mcp==0.2.2"`. Check that it worked with `cal-mcp --version`. If PyPI does not list 0.2.2 yet, it has not been released: install from a checkout of this repository instead, as described in [Installation](docs/installation.md#install-from-a-repository-checkout).
+If pip refuses with an "externally managed environment" error, install it with [pipx](https://pipx.pypa.io/) instead: `pipx install "cal-mcp==0.2.2"`. Check that it worked with `cal-mcp --version`.
+
+If PyPI does not list 0.2.2 yet, it has not been released. Until then, install it from a copy of this repository:
+
+```bash
+git clone https://github.com/alexsosn/CAL-MCP.git
+cd CAL-MCP
+python -m pip install .
+```
 
 Please use 0.2.2 or later. Earlier releases do not fully follow CAL's published [Automated Access Policy](https://cal.huc.edu/automated-access.html).
 
@@ -48,11 +56,11 @@ Please use 0.2.2 or later. Earlier releases do not fully follow CAL's published 
   }
   ```
 
-  Desktop apps often cannot find commands installed by pip. If the client reports that `cal-mcp` was not found, use its full path, which `which cal-mcp` (macOS, Linux) or `where cal-mcp` (Windows) prints.
+  Desktop apps often cannot find commands installed by pip. If the client reports that `cal-mcp` was not found, use its full path, which `which cal-mcp` (macOS, Linux) or `where.exe cal-mcp` (Windows) prints.
 
 **3. Ask a question.** Restart the client if needed, then try one of the questions above. The client starts CAL-MCP when it needs it.
 
-Behind a proxy or a custom certificate authority? See [Installation](docs/installation.md#proxy-and-ca-troubleshooting-for-mcp-clients). CAL-MCP also has an entry in the [Agora](docs/integrations/agora.md) plugin registry. That entry is merged, but the candidate v1.1 marketplace release that would list it is not yet published, so install CAL-MCP directly as above. Agora is optional.
+Behind a proxy or a custom certificate authority? See [Installation](https://github.com/alexsosn/CAL-MCP/blob/main/docs/installation.md#proxy-and-ca-troubleshooting-for-mcp-clients).
 
 ## What you can do
 
@@ -72,38 +80,39 @@ You don't need to know the tool names: your assistant picks the right ones. They
 | Targum | Compare a biblical verse across the Targums, count a word in the Targums and see examples, and trace a Hebrew word to its Targum equivalents. | `cal_targum_parallel`, `cal_targum_concordance`, `cal_targum_concordance_examples`, `cal_targum_hebrew_lemmas`, `cal_targum_hebrew_reflexes`, `cal_targum_reflex_examples` |
 | Syriac | Browse Syriac texts by category and group, see CAL's lists of words missing from *A Syriac Lexicon*, and compare a verse in the Hebrew Bible and the Peshitta. | `cal_syriac_texts`, `cal_syriac_group`, `cal_syriac_missing_words`, `cal_syriac_peshitta_parallel` |
 
-Each tool call fetches one thing from CAL. To see more (the next page, a fuller context, another text), the assistant makes another call.
+Each tool call returns one bounded result, such as one lexicon entry, one text page or one list of hits, and sends only the few CAL requests needed for it. To see more (the next page, a fuller context, another text), the assistant makes another call.
 
 ## Good to know
 
 - **Live, and only on request.** CAL-MCP contacts CAL only when your assistant calls a tool. It does not download, copy or store the CAL database, so it is not an offline lexicon.
-- **Some answers take a few seconds.** CAL asks automated tools to go slowly, so CAL-MCP sends one request at a time, at least 3 seconds apart, and waits more than 10 seconds between word analyses, KWIC searches and concordances. If CAL refuses a request, CAL-MCP stops sending requests for at least a minute.
-- **Every answer shows its source.** Results include the CAL page they came from and when they were retrieved. CAL is a work in progress and asks scholars to cite the date they consulted it; see [Provenance and citation](docs/concepts/provenance-and-citation.md).
+- **Some answers take ten seconds or more.** CAL asks automated tools to go slowly, so CAL-MCP sends one request at a time, at least 3 seconds apart, and waits more than 10 seconds between word analyses, KWIC searches and concordances. If CAL refuses a request, CAL-MCP stops sending requests for at least a minute.
+- **Every answer shows its source.** Results include the CAL page they came from and when they were retrieved. CAL is a work in progress and asks scholars to cite the date they consulted it; see [Provenance and citation](https://github.com/alexsosn/CAL-MCP/blob/main/docs/concepts/provenance-and-citation.md).
 - **CAL is the authority.** Results are passed on as CAL gives them. CAL-MCP does not correct them or add its own linguistic analysis, and when CAL offers several possible readings you get all of them.
-- **Clear failures.** If CAL is unreachable or its pages change in a way CAL-MCP does not recognise, the tool reports an error rather than guessing. See [Limitations](docs/limitations.md).
+- **Clear failures.** If CAL is unreachable or its pages change in a way CAL-MCP does not recognise, the tool reports an error rather than guessing. See [Limitations](https://github.com/alexsosn/CAL-MCP/blob/main/docs/limitations.md).
+- **Agora is optional.** CAL-MCP has an entry in the [Agora](https://github.com/alexsosn/CAL-MCP/blob/main/docs/integrations/agora.md) plugin registry. That entry is merged, but the candidate v1.1 marketplace release that would list it is not yet published, so install CAL-MCP directly as above.
 
 ## Versions
 
 | Version | Highlights | Tools |
 | --- | --- | --- |
-| 0.2.2 | Follows CAL's published access policy; Mandaic and Jerusalem Talmud support; text-concordance fixes. Check [PyPI](https://pypi.org/project/cal-mcp/) for availability. | 37 public tools |
+| 0.2.2 | Follows CAL's published access policy; Mandaic KWIC and Jerusalem Talmud pages; text-concordance fixes. Check [PyPI](https://pypi.org/project/cal-mcp/) for availability. | 37 public tools |
 | [0.2.1](https://github.com/alexsosn/CAL-MCP/releases/tag/v0.2.1) | Enforces the word-analysis limit agreed with CAL | 37 public tools |
 | [0.2.0](https://github.com/alexsosn/CAL-MCP/releases/tag/v0.2.0) | Adds CAL's recent-bibliography list | 37 public tools |
 | [0.1.0](https://pypi.org/project/cal-mcp/0.1.0/) | First release | 36 public tools |
 
-See the [changelog](CHANGELOG.md) for details.
+See the [changelog](https://github.com/alexsosn/CAL-MCP/blob/main/CHANGELOG.md) for details.
 
 ## Documentation
 
-- [User documentation](docs/index.md): everything CAL-MCP can do.
-- [Getting started](docs/getting-started.md): first research workflows.
-- [Tool reference](docs/index.md#tool-reference): each tool in detail.
-- [Configuration](docs/configuration.md): request limits and settings for programmatic use.
-- [Limitations](docs/limitations.md): what CAL-MCP does not do.
+- [User documentation](https://github.com/alexsosn/CAL-MCP/blob/main/docs/index.md): everything CAL-MCP can do.
+- [Getting started](https://github.com/alexsosn/CAL-MCP/blob/main/docs/getting-started.md): first research workflows.
+- [Tool reference](https://github.com/alexsosn/CAL-MCP/blob/main/docs/index.md#tool-reference): each tool in detail.
+- [Configuration](https://github.com/alexsosn/CAL-MCP/blob/main/docs/configuration.md): request limits and settings for programmatic use.
+- [Limitations](https://github.com/alexsosn/CAL-MCP/blob/main/docs/limitations.md): what CAL-MCP does not do.
 
 ## Contributing
 
-Development is issue-driven and test-first, and the normal test suite runs offline. Start with [AGENTS.md](AGENTS.md) and [PRODUCT_GOALS.md](PRODUCT_GOALS.md). The [maintainer wiki](wiki/README.md) covers architecture, testing and releases, and [Installation](docs/installation.md#install-from-a-repository-checkout) shows how to set up a development checkout.
+Development is issue-driven and test-first, and the normal test suite runs offline. Start with [AGENTS.md](https://github.com/alexsosn/CAL-MCP/blob/main/AGENTS.md) and [PRODUCT_GOALS.md](https://github.com/alexsosn/CAL-MCP/blob/main/PRODUCT_GOALS.md). The [maintainer wiki](https://github.com/alexsosn/CAL-MCP/blob/main/wiki/README.md) covers architecture, testing and releases, and [Installation](https://github.com/alexsosn/CAL-MCP/blob/main/docs/installation.md#install-from-a-repository-checkout) shows how to set up a development checkout.
 
 ## License
 

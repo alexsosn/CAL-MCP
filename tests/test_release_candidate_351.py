@@ -3,6 +3,7 @@
 Pure local inspection: no CAL requests, no PyPI publication, no git tagging.
 """
 
+import re
 import tomllib
 from pathlib import Path
 
@@ -40,8 +41,11 @@ def test_documentation_distinguishes_candidate_and_published_releases() -> None:
         current = content
         if path == "CHANGELOG.md":
             # Older sections keep historical candidate notes; the 0.2.2 section must not.
-            assert "## Unreleased" not in content
-            current = content.split("## 0.2.2", 1)[1].split("\n## ", 1)[0]
+            # 0.2.2 has its own dated heading above 0.2.1 (a later Unreleased section may
+            # precede it).
+            assert re.search(r"^## 0\.2\.2 — \d{4}-\d{2}-\d{2} ", content, re.MULTILINE)
+            assert content.index("\n## 0.2.2 — ") < content.index("\n## 0.2.1 — ")
+            current = content.split("\n## 0.2.2 — ", 1)[1].split("\n## ", 1)[0]
         assert "release candidate" not in current.lower(), path
         assert "0.2.0.dev0" not in content, path
         assert "0.1.0" in content, path
@@ -63,6 +67,9 @@ def test_documentation_distinguishes_candidate_and_published_releases() -> None:
         assert "https://github.com/alexsosn/CAL-MCP/releases/tag/v0.2.1" in document
         assert "https://github.com/alexsosn/CAL-MCP/releases/tag/v0.2.2" not in document
     assert "checkout" in installation
+    assert "Install the exact current release" not in installation
+    assert "git clone https://github.com/alexsosn/CAL-MCP.git" in installation
+    assert "git clone https://github.com/alexsosn/CAL-MCP.git" in readme
     assert "https://github.com/alexsosn/CAL-MCP/releases/tag/v0.2.0" in readme
     assert "https://github.com/alexsosn/CAL-MCP/releases/tag/v0.2.0" in installation
 
@@ -88,3 +95,33 @@ def test_release_tag_pipeline_checks_full_37_47_same_artifact_before_pypi() -> N
     assert "  publish-pypi:\n    needs:\n      - build-and-test\n      - live-smoke" in workflow
     assert "    environment: pypi" in workflow
     assert 'python scripts/verify_release_artifact.py dist --tag "${GITHUB_REF_NAME}"' in workflow
+
+
+# Every guide that names 0.2.2 must say it is prepared, not published, until the tag
+# pipeline publishes it. The README has its own conditional-install contract above.
+_VERSION_GUIDES = (
+    "docs/index.md",
+    "docs/installation.md",
+    "docs/getting-started.md",
+    "docs/limitations.md",
+    "docs/tools/bibliography.md",
+    "docs/integrations/standalone-mcp.md",
+    "docs/integrations/agora.md",
+)
+_UNPUBLISHED_MARKER = re.compile(
+    r"prepare[ds]|once pypi lists|once it is listed|does not list 0\.2\.2 yet", re.IGNORECASE
+)
+_FENCED_BLOCK = re.compile(r"^```.*?^```", re.MULTILINE | re.DOTALL)
+
+
+def test_every_version_guide_calls_022_prepared_until_published() -> None:
+    unconditional: list[str] = []
+    for path in _VERSION_GUIDES:
+        content = (ROOT / path).read_text(encoding="utf-8")
+        assert "0.2.2" in content, path
+        assert "releases/tag/v0.2.2" not in content, path
+        prose = _FENCED_BLOCK.sub("", content)
+        for paragraph in re.split(r"\n\s*\n", prose):
+            if "0.2.2" in paragraph and _UNPUBLISHED_MARKER.search(paragraph) is None:
+                unconditional.append(f"{path}: {paragraph.strip()[:80]}")
+    assert unconditional == []
