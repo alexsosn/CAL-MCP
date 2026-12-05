@@ -51,7 +51,7 @@ The client should launch the command in an environment where CAL-MCP and its dep
 
 ## Checking the tool inventory in a connected client
 
-When a client omits a tool, compare its advertised inventory with `tools/list` from the exact executable configured for that server. The published v0.2.1 server exposes 37 tools, including `cal_text_search` and `cal_token_analysis`. The example below can list tools without contacting CAL.
+When a client omits a tool, compare its advertised inventory with `tools/list` from the exact executable configured for that server. v0.2.0 and later, including v0.2.2, expose 37 tools, including `cal_text_search` and `cal_token_analysis`. The example below can list tools without contacting CAL.
 
 For a local Codex plugin, `codex mcp get cal-mcp --json` shows the effective launch command and any local tool allowlist or denylist. The [Codex plugin documentation](https://developers.openai.com/plugins/build/plugins#configure-installed-server-policy) describes plugin-scoped tool controls. When the executable exposes a tool and the current chat omits it, record both inventories and the active plugin configuration for client-side diagnosis. A permitted standalone stdio client can use the tools the installed server advertises.
 

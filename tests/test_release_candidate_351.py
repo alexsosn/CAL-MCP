@@ -110,8 +110,15 @@ _VERSION_GUIDES = (
     "docs/integrations/standalone-mcp.md",
     "docs/integrations/agora.md",
 )
+# Pages that mention the release only for its request policy.
+_POLICY_PAGES = (
+    "docs/tools/token-analysis.md",
+    "docs/tools/concordance.md",
+    "docs/tools/targum.md",
+)
 _PREPUBLICATION_WORDING = re.compile(
-    r"prepared|once pypi lists|once it is listed|does not list [0-9.]+ yet|for availability",
+    r"prepare[ds]|in this source|once pypi lists|once it is listed|does not list [0-9.]+ yet"
+    r"|for availability|actually available",
     re.IGNORECASE,
 )
 _FENCED_BLOCK = re.compile(r"^```.*?^```", re.MULTILINE | re.DOTALL)
@@ -125,11 +132,17 @@ def test_version_guides_describe_the_current_version_as_released() -> None:
     assert f"https://github.com/alexsosn/CAL-MCP/releases/tag/v{version}" in readme
 
     hedged: list[str] = []
-    for path in _VERSION_GUIDES:
+    for path in (*_VERSION_GUIDES, *_POLICY_PAGES):
         content = (ROOT / path).read_text(encoding="utf-8")
-        assert version in content, path
+        if path in _VERSION_GUIDES:
+            assert version in content, path
         prose = _FENCED_BLOCK.sub("", content)
         for paragraph in re.split(r"\n\s*\n", prose):
             if version in paragraph and _PREPUBLICATION_WORDING.search(paragraph):
                 hedged.append(f"{path}: {paragraph.strip()[:80]}")
+    # The changelog's release section becomes the GitHub Release notes: scan all of it.
+    changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+    section = changelog.split(f"\n## {version} — ", 1)[1].split("\n## ", 1)[0]
+    if _PREPUBLICATION_WORDING.search(section):
+        hedged.append(f"CHANGELOG.md: {version} section")
     assert hedged == []

@@ -79,7 +79,7 @@ This avoids tool proliferation and accidental content redistribution.
 
 ## Published and development installation status
 
-The standalone [v0.1.0 release](https://github.com/alexsosn/CAL-MCP/releases/tag/v0.1.0), [v0.2.0](https://github.com/alexsosn/CAL-MCP/releases/tag/v0.2.0) [v0.2.1](https://github.com/alexsosn/CAL-MCP/releases/tag/v0.2.1) and [v0.2.2](https://github.com/alexsosn/CAL-MCP/releases/tag/v0.2.2) releases are published. Install `cal-mcp==0.2.2`: earlier releases do not fully follow CAL's published access policy, and v0.1.0 and v0.2.0 also lack the agreed `getlex.php` ceiling. Future releases require their own strict bounded validation and publishing gates. Availability must be checked rather than inferred from source metadata.
+The standalone [v0.1.0 release](https://github.com/alexsosn/CAL-MCP/releases/tag/v0.1.0), [v0.2.0](https://github.com/alexsosn/CAL-MCP/releases/tag/v0.2.0), [v0.2.1](https://github.com/alexsosn/CAL-MCP/releases/tag/v0.2.1) and [v0.2.2](https://github.com/alexsosn/CAL-MCP/releases/tag/v0.2.2) releases are published. Install `cal-mcp==0.2.2`: earlier releases do not fully follow CAL's published access policy, and v0.1.0 and v0.2.0 also lack the agreed `getlex.php` ceiling. Future releases require their own strict bounded validation and publishing gates.
 
 See [Installation](installation.md).
 
