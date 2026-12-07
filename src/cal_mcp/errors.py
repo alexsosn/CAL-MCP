@@ -179,12 +179,13 @@ def classify_public_tool_error(operation: str, error: BaseException) -> PublicTo
         )
     if isinstance(error, CalRateLimitCooldownError):
         # A 429 pause may be retried after it ends. CAL asks clients to stop after a
-        # 403 (R-103), so a pause started by one is not advertised as retryable.
+        # 403 (R-103), so a pause started by one is not advertised as retryable; nor is
+        # one that a CAL API 429 started, for API requests: it may be the daily quota.
         return PublicToolError(
             kind=PublicErrorKind.UPSTREAM_HTTP,
             operation=operation,
             upstream_reached=False,
-            retryable=error.status_code == 429,
+            retryable=error.status_code == 429 and not error.api_stop,
             message=_safe_message(error),
             status_code=error.status_code,
         )

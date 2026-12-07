@@ -420,11 +420,17 @@ class _TextExtractor(HTMLParser):
     def __init__(self) -> None:
         super().__init__(convert_charrefs=True)
         self.parts: list[str] = []
+        # Each <dial> is one dialect abbreviation; keep two adjacent ones apart even when
+        # CAL puts nothing between them (only tags such as </sup><sup>).
+        self._after_dial = False
 
     def handle_data(self, data: str) -> None:
         self.parts.append(data)
+        self._after_dial = False
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag == "dial" and self._after_dial:
+            self.parts.append(" ")
         self._tag(tag)
 
     def handle_startendtag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
@@ -432,6 +438,8 @@ class _TextExtractor(HTMLParser):
 
     def handle_endtag(self, tag: str) -> None:
         self._tag(tag)
+        if tag == "dial":
+            self._after_dial = True
 
     def _tag(self, tag: str) -> None:
         if tag in _BREAK_TAGS:

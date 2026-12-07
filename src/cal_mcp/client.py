@@ -98,10 +98,22 @@ class CalNetworkError(CalClientError):
 class CalRateLimitCooldownError(CalClientError):
     """A prior CAL HTTP 429 or 403 suppresses this new request before transport."""
 
-    def __init__(self, remaining_seconds: int, status_code: int = 429) -> None:
+    def __init__(
+        self, remaining_seconds: int, status_code: int = 429, *, api_stop: bool = False
+    ) -> None:
         self.remaining_seconds = remaining_seconds
         self.status_code = status_code
-        if status_code == 429:
+        # True for a CAL API request during a pause that a CAL API 429 started: it may be
+        # the key's daily quota, so no retry-after advice (D-031).
+        self.api_stop = api_stop and status_code == 429
+        if self.api_stop:
+            message = (
+                "CAL's API answered a recent request with HTTP 429 (daily quota used up, "
+                "which resets at 00:00 UTC, or rate limit hit); CAL-MCP paused all new CAL "
+                f"requests (at least {remaining_seconds} more seconds). Do not retry "
+                "automatically; ask the user"
+            )
+        elif status_code == 429:
             message = (
                 f"CAL rate-limit cooldown active; retry after at least {remaining_seconds} seconds"
             )
@@ -449,6 +461,9 @@ class CalHttpClient:
         # While a pause started by a 403 lasts, it is reported as a 403 (stop), even if
         # a later 429 extends the pause.
         self._refused_until = 0.0
+        # Until then, a pause started by a CAL API 429 is reported to API requests as a
+        # stop, not as a retry-after (D-031).
+        self._api_stopped_until = 0.0
         self._recent_transport_starts: deque[float] = deque()
         # Heavy pages (word analysis, KWIC, concordance) are sent one at a time, each
         # strictly more than 10 s after the previous one returned; see _request_once.
@@ -704,13 +719,25 @@ class CalHttpClient:
             except CalLocalRequestBudgetError as exc:
                 exc.upstream_reached = prior_http_response
                 raise
+            except CalRateLimitCooldownError as exc:
+                if (
+                    exc.status_code == 429
+                    and _is_api_path(request.path)
+                    and self._clock() < self._api_stopped_until
+                ):
+                    raise CalRateLimitCooldownError(
+                        exc.remaining_seconds, 429, api_stop=True
+                    ) from None
+                raise
 
             if response.status_code in _STOP_STATUS_CODES:
                 # CAL asks clients to stop on 403 or 429 (R-103): never retry, and
                 # pause every new uncached request from this client.
                 hint = self._retry_after_seconds(response) if response.status_code == 429 else None
                 cooldown = max(_RATE_LIMIT_COOLDOWN_SECONDS, hint or 0)
-                self._set_rate_limit_cooldown(cooldown, status_code=response.status_code)
+                self._set_rate_limit_cooldown(
+                    cooldown, status_code=response.status_code, api=_is_api_path(request.path)
+                )
                 raise CalUpstreamError(
                     response.status_code,
                     response.url,
@@ -751,10 +778,12 @@ class CalHttpClient:
         except (TypeError, ValueError, OverflowError):
             return None
 
-    def _set_rate_limit_cooldown(self, seconds: int, *, status_code: int) -> None:
+    def _set_rate_limit_cooldown(self, seconds: int, *, status_code: int, api: bool) -> None:
         until = self._clock() + seconds
         if status_code == 403:
             self._refused_until = max(self._refused_until, until)
+        if status_code == 429 and api:
+            self._api_stopped_until = max(self._api_stopped_until, until)
         if until > self._rate_limited_until:
             self._rate_limited_until = until
             self._rate_limit_status = status_code

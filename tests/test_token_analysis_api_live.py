@@ -13,11 +13,12 @@ from __future__ import annotations
 import importlib
 import json
 import os
+from typing import Any
 
 import pytest
 from mcp import Client
 
-from cal_mcp.api_key import CAL_API_KEY_ENV, ApiKeySetting, ApiKeyStatus
+from cal_mcp.api_key import CAL_API_KEY_ENV, ApiKeySetting, ApiKeyStatus, CalApiKey
 
 ENABLED = os.environ.get("CAL_MCP_LIVE_API_SMOKE") == "1" and bool(
     os.environ.get(CAL_API_KEY_ENV, "").strip()
@@ -36,25 +37,35 @@ def anyio_backend() -> str:
     return "asyncio"
 
 
-async def test_one_live_word_analysis_through_the_api() -> None:
-    setting = ApiKeySetting.from_environment(os.environ)
-    assert setting.status is ApiKeyStatus.CONFIGURED
-    assert setting.key is not None
+async def _call_without_leak(key: CalApiKey) -> tuple[bool, Any] | None:
+    """Call the tool once; return (is_error, structured content), or None if the key leaked.
 
+    The key stays inside its redacting CalApiKey object, so no frame holds it in plain text,
+    and a leaked result is dropped before the caller fails (also with --showlocals).
+    """
     server_module = importlib.import_module("cal_mcp.server")
     async with Client(server_module.mcp, raise_exceptions=True) as client:
         result = await client.call_tool(
             "cal_token_analysis_api", {"coordinate": "11200204", "word_index": 6}
         )
-
-    # Check for the key before any assertion that could print the result, and keep it in no
-    # local variable: pytest must never print it (also not with --showlocals).
-    leaked = setting.key.header_value() in json.dumps(
+    leaked = key.header_value() in json.dumps(
         result.structured_content, ensure_ascii=False, default=str
-    ) or any(setting.key.header_value() in getattr(item, "text", "") for item in result.content)
-    assert not leaked, "the CAL API key appears in the tool result"
-    assert result.is_error is False
-    payload = result.structured_content
+    ) or any(key.header_value() in getattr(item, "text", "") for item in result.content)
+    if leaked:
+        return None
+    return result.is_error, result.structured_content
+
+
+async def test_one_live_word_analysis_through_the_api() -> None:
+    setting = ApiKeySetting.from_environment(os.environ)
+    assert setting.status is ApiKeyStatus.CONFIGURED
+    assert setting.key is not None
+
+    outcome = await _call_without_leak(setting.key)
+    if outcome is None:
+        pytest.fail("the CAL API key appears in the tool result")
+    is_error, payload = outcome
+    assert is_error is False
     assert isinstance(payload, dict)
     assert payload["status"] == "found"
     assert payload["analysis"]["type"] == "parse"

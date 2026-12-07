@@ -204,7 +204,7 @@ One call sends one logical CAL request, with `hasvariant=0` as in the word links
 | HTTP 400 | `upstream_http`, status 400 | CAL rejected the coordinate or word as bad input. Not retried; no pause. |
 | HTTP 401 | `upstream_http`, status 401 | CAL rejected the key. Check `CAL_API_KEY`. Not retried; no pause. |
 | HTTP 403 | `upstream_http`, status 403 | CAL refused the key (revoked, expired or not authorised for this endpoint). Not retried; new CAL requests pause for at least 60 seconds. |
-| HTTP 429 | `upstream_http`, status 429, `retryable: false` | The daily quota is used up (it resets at 00:00 UTC) or a rate limit was hit; CAL's answer does not say which. Not retried; new CAL requests pause for at least 60 seconds. |
+| HTTP 429 | `upstream_http`, status 429, `retryable: false` | The daily quota is used up (it resets at 00:00 UTC) or a rate limit was hit; CAL's answer does not say which. Not retried; new CAL requests pause for at least 60 seconds, and a `cal_token_analysis_api` call during that pause is also `retryable: false`. |
 
 None of these switches to the HTML page by itself. After a 401 the error mentions that `cal_token_analysis` works without a key. After a 403 or 429 CAL asks clients to stop, so the error says not to retry or work around it and to ask you first. CAL's API data is CAL's: cite the Comprehensive Aramaic Lexicon, the `source_url` and the retrieval date as for any other result ([Provenance and citation](../concepts/provenance-and-citation.md)).
 

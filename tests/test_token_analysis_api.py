@@ -27,6 +27,7 @@ from cal_mcp.client import (
     CalClientConfig,
     CalContentError,
     CalHttpClient,
+    CalRateLimitCooldownError,
     CalRequest,
     CalResponse,
     CalUpstreamError,
@@ -446,6 +447,10 @@ def _with_gloss(gloss_html: str) -> CalResponse:
         ("<b>x</b> <small>see <i>y</i></small>", "x see y"),
         ("< Akk. x", "< Akk. x"),
         ("x &lt; y &amp; z", "x < y & z"),
+        # Adjacent dialect tags are separate abbreviations, even with nothing between them.
+        ("<dial>A</dial><dial>B</dial>", "A B"),
+        ("<sup><dial>-OA</dial></sup><sup><dial>-BA</dial></sup>", "-OA -BA"),
+        ("<dial>Com</dial>, <sup><dial>-OA</dial></sup>", "Com, -OA"),
     ],
 )
 def test_plain_text_keeps_every_word(gloss_html: str, gloss_text: str) -> None:
@@ -877,6 +882,50 @@ async def test_key_reaches_no_log_record_and_no_cache_entry(
     assert SECRET not in cache_keys[0]
     assert not any(SECRET in record.getMessage() for record in caplog.records)
     assert SECRET not in caplog.text
+
+
+@pytest.mark.anyio
+async def test_pause_after_an_api_429_is_not_advertised_as_retryable_for_the_api() -> None:
+    now = [1000.0]
+    quota = CalResponse(
+        status_code=429,
+        url=_api_url("11200204", 6),
+        body=b"",
+        content_type="application/json",
+        retrieved_at=RETRIEVED_AT,
+    )
+    transport = RecordingTransport(quota)
+
+    async def no_sleep(seconds: float) -> None:
+        del seconds
+
+    client = CalHttpClient(transport=transport, clock=lambda: now[0], sleep=no_sleep)
+    service = TokenAnalysisApiService(client, CONFIGURED)
+    with pytest.raises(CalUpstreamError):
+        await service.analyze("11200204", 6)
+
+    now[0] += 30
+    with pytest.raises(CalRateLimitCooldownError) as api_pause:
+        await service.analyze("620570101", 1)
+    with pytest.raises(CalRateLimitCooldownError) as page_pause:
+        await client.fetch(
+            CalRequest(method="GET", path="entry.php", params=(("a", "b"),)),
+            parser=lambda response: response,
+            cache_namespace="test",
+        )
+    assert len(transport.requests) == 1
+
+    api_error = classify_public_tool_error(OPERATION, api_pause.value)
+    page_error = classify_public_tool_error("cal_lexicon_lookup", page_pause.value)
+    assert api_error is not None and page_error is not None
+    api_dict = api_error.to_dict()["error"]
+    assert (api_dict["status_code"], api_dict["retryable"]) == (429, False)
+    assert "00:00 UTC" in api_dict["message"]
+    assert "ask the user" in api_dict["message"]
+    assert "retry after" not in api_dict["message"]
+    # Other pages have no daily quota: their ordinary 429 pause advice is unchanged.
+    page_dict = page_error.to_dict()["error"]
+    assert (page_dict["status_code"], page_dict["retryable"]) == (429, True)
 
 
 # --- public errors -----------------------------------------------------------------------
