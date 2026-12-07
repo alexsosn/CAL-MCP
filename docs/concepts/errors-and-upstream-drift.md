@@ -20,7 +20,7 @@ Anticipated CAL-MCP failures return an MCP tool result with `isError=true`, one 
 }
 ```
 
-`kind` is one of `invalid_input`, `network`, `upstream_http`, `response_too_large`, `content`, or `parser_drift`.
+`kind` is one of `invalid_input`, `network`, `upstream_http`, `local_rate_limit`, `response_too_large`, `content`, or `parser_drift`, and for `cal_token_analysis_api` (not yet released) also `api_key_required` or `api_key_invalid`; see [CAL API key errors](#cal-api-key-errors).
 
 `upstream_reached` is deliberately three-valued:
 
@@ -58,6 +58,24 @@ CAL-MCP retries only explicitly classified transient conditions and never create
 `CalUpstreamError` represents a non-successful CAL HTTP response after the bounded retry policy. The typed object records the status code and URL. The status is public; the URL is included only when it passes the exact CAL-origin validation described above.
 
 Redirect responses are not followed automatically. A 3xx therefore remains an upstream error rather than silently moving a request outside the already validated CAL boundary.
+
+## CAL API key errors
+
+`cal_token_analysis_api` (not yet released) uses CAL's JSON API with the user's own key; see [Configuration](../configuration.md#cal-api-key-optional). Two kinds report a key problem found before any request, both with `upstream_reached: false` and `retryable: false`:
+
+- `api_key_required`: no `CAL_API_KEY` is set. Only this error has a `key_request` object, with CAL's API guide URL, a contact address, a subject and a request email to fill in, and where to put the key once it arrives. The user decides whether to send the email; CAL-MCP never does.
+- `api_key_invalid`: `CAL_API_KEY` is set to something that cannot be sent as a key, such as a value with spaces.
+
+CAL's answers from the API are `upstream_http` errors with the status code, none retried:
+
+| Status | Meaning | Pause |
+| --- | --- | --- |
+| 400 | CAL rejected the coordinate or word as bad input | none |
+| 401 | CAL rejected the key: missing, malformed or unknown | none |
+| 403 | CAL refused the key: revoked, expired or not authorised for the endpoint | at least 60 s for all CAL requests |
+| 429 | the daily quota is used up (it resets at 00:00 UTC) or a rate limit was hit | at least 60 s for all CAL requests |
+
+The 401, 403 and 429 messages say that CAL-MCP did not switch to the public HTML page. Only the 401 message mentions that `cal_token_analysis` works without a key. After a 403 or 429 CAL asks clients to stop, so those messages say not to retry or work around the refusal and to ask the user, and an API 429 is `retryable: false` because it may be a daily quota that lasts until 00:00 UTC. No error message, `source_url` or result contains the key. CAL's 404 "no data for this word" answer is not an error: it is a `not_found` result.
 
 ## Content and size failures
 
@@ -101,6 +119,7 @@ A contradictory page containing both a not-found marker and valid result blocks 
 ## What to do as a caller
 
 - **`invalid_input`:** correct the input locally; do not retry the same invalid request.
+- **`api_key_required` or `api_key_invalid`:** the user has to set or fix `CAL_API_KEY` and restart the server; until then, use `cal_token_analysis`.
 - **retryable `network` or `upstream_http`:** retry only according to the client/application policy; CAL-MCP itself already applies its bounded retry budget.
 - **non-retryable `network` or `upstream_http`:** inspect the failure and request semantics before deciding on another action.
 - **`response_too_large`, `content`, or `parser_drift`:** do not interpret the failure as empty or partial CAL data. The adapter needs a configuration/research/parser decision rather than blind retry.

@@ -6,7 +6,12 @@ All checks are deterministic and must not contact CAL.
 import re
 from pathlib import Path
 
-from cal_mcp.release_surface import CURRENT_PUBLIC_TOOLS, V01_PUBLIC_TOOLS
+from cal_mcp.release_surface import (
+    CURRENT_PUBLIC_TOOLS,
+    UNRELEASED_PUBLIC_TOOLS,
+    V01_PUBLIC_TOOLS,
+    V02_PUBLIC_TOOLS,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -18,8 +23,8 @@ def _doc(path: str) -> str:
 def test_readme_tool_table_matches_current_surface() -> None:
     readme = _doc("README.md")
     assert len(V01_PUBLIC_TOOLS) == 36
-    assert len(CURRENT_PUBLIC_TOOLS) == 37
-    assert {"cal_bibliography_recent"} == CURRENT_PUBLIC_TOOLS - V01_PUBLIC_TOOLS
+    assert len(V02_PUBLIC_TOOLS) == 37
+    assert {"cal_bibliography_recent"} == V02_PUBLIC_TOOLS - V01_PUBLIC_TOOLS
 
     # Scope this to the table, not to other documentation or references.
     table = readme.split("## What you can do", 1)[1].split("## Versions", 1)[0]
@@ -28,6 +33,11 @@ def test_readme_tool_table_matches_current_surface() -> None:
     recent_rows = [line for line in table.splitlines() if "`cal_bibliography_recent`" in line]
     assert len(recent_rows) == 1
     assert "0.2.0" in recent_rows[0]
+    # A tool on main but in no release must say so in its row.
+    for tool in UNRELEASED_PUBLIC_TOOLS:
+        rows = [line for line in table.splitlines() if f"`{tool}`" in line]
+        assert len(rows) == 1, tool
+        assert "not yet released" in rows[0], tool
     assert "cal-mcp==0.2.0" not in readme
     # 0.2.1 is the latest published release; no stale release-candidate wording.
     assert "https://github.com/alexsosn/CAL-MCP/releases/tag/v0.2.1" in readme

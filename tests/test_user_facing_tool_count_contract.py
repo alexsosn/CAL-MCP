@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from cal_mcp.release_surface import CURRENT_PUBLIC_TOOLS, V01_PUBLIC_TOOLS
+from cal_mcp.release_surface import V01_PUBLIC_TOOLS, V02_PUBLIC_TOOLS
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -16,8 +16,8 @@ def _read(path: str) -> str:
 
 def test_user_facing_versioned_tool_counts_match_both_manifests() -> None:
     assert len(V01_PUBLIC_TOOLS) == 36
-    assert len(CURRENT_PUBLIC_TOOLS) == 37
-    assert {"cal_bibliography_recent"} == CURRENT_PUBLIC_TOOLS - V01_PUBLIC_TOOLS
+    assert len(V02_PUBLIC_TOOLS) == 37
+    assert {"cal_bibliography_recent"} == V02_PUBLIC_TOOLS - V01_PUBLIC_TOOLS
 
     for path in (
         "README.md",

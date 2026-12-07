@@ -2,7 +2,7 @@
 
 CAL-MCP's request layer is deliberately conservative because CAL is a live academic service. CAL publishes an [Automated Access Policy](https://cal.huc.edu/automated-access.html) for automated clients (last updated 12/02/2026; see [CAL's access policy](#cals-automated-access-policy) below). This page documents the request-policy contract implemented by `CalClientConfig`.
 
-The current MCP server creates one `CalHttpClient` with these defaults for its running server lifespan and reuses it across all CAL-backed tool calls. Starting the client does not itself contact CAL; a request is made only for a CAL-backed tool operation. The shared lifecycle preserves the process/session-local cache and single-flight guarantees described below, and the client is closed when the server shuts down. CLI/environment wiring is not implemented yet; callers cannot widen the safety bounds through the MCP schema. Programmatic use of `CalHttpClient` may supply an explicit `CalClientConfig` within the enforced limits below.
+The current MCP server creates one `CalHttpClient` with these defaults for its running server lifespan and reuses it across all CAL-backed tool calls. Starting the client does not itself contact CAL; a request is made only for a CAL-backed tool operation. The shared lifecycle preserves the process/session-local cache and single-flight guarantees described below, and the client is closed when the server shuts down. Apart from the optional [CAL API key](#cal-api-key-optional), the server takes no CAL-MCP settings from the command line or environment (proxy and certificate variables are handled as described in [Installation](installation.md#proxy-and-ca-troubleshooting-for-mcp-clients)); callers cannot widen the safety bounds through the MCP schema. Programmatic use of `CalHttpClient` may supply an explicit `CalClientConfig` within the enforced limits below.
 
 ## Default request policy
 
@@ -14,7 +14,7 @@ The current MCP server creates one `CalHttpClient` with these defaults for its r
 | Maximum concurrency | 1 for plain `CalHttpClient()` and the MCP server (one request at a time); 2 for explicitly supplied `CalClientConfig()` or injected fake transport | integer; 1–8 |
 | Minimum CAL transport interval | 3 s for plain `CalHttpClient()` and the MCP server; 0 s for explicitly supplied `CalClientConfig()` or injected fake transport | number (`int`/`float`, not boolean); finite, 0–5 s |
 | Local rolling CAL start ceiling | 8 starts per rolling 60 s for plain real-transport client, MCP server and explicit live-smoke client; disabled for explicit `CalClientConfig()` and injected fake by default | `max_cal_attempts_per_60s`: `None` or actual integer 1–25 |
-| Heavy-page spacing | one word-analysis (`getlex.php`, `bablex.php`), KWIC or concordance request at a time, including retries; each starts strictly more than 10 s after the previous one of any of these kinds returned (plus the connect timeout if it failed or was abandoned); at most six waiting or in flight per client; see [Word-analysis spacing](#word-analysis-spacing-fixed) and [KWIC and concordance pages](#heavy-pages-such-as-kwic-concordances) | not configurable; also applies with explicit configuration or injected transport |
+| Heavy-page spacing | one word-analysis (`getlex.php`, `bablex.php`, and CAL's JSON API `getlex_api.php`), KWIC or concordance request at a time, including retries; each starts strictly more than 10 s after the previous one of any of these kinds returned (plus the connect timeout if it failed or was abandoned); at most six waiting or in flight per client; see [Word-analysis spacing](#word-analysis-spacing-fixed) and [KWIC and concordance pages](#heavy-pages-such-as-kwic-concordances) | not configurable; also applies with explicit configuration or injected transport |
 | Retry count | 1 (transient failures only; never HTTP 403 or 429) | integer; 0–3 |
 | Initial retry backoff | 0.25 s | number (`int`/`float`, not boolean); finite, 0–1 s; exponential, capped at 1 second per retry sleep |
 | Maximum response body | 2 MiB | integer; 1 byte–16 MiB; enforced while streaming decoded response bytes |
@@ -174,7 +174,7 @@ Direct programmatic clients supplying an explicit `CalClientConfig()` do **not**
 
 ## Word-analysis spacing (fixed)
 
-CAL's access policy says that "complicated pages requiring heavy database searching, in particular lexical display of parsing tags", should be spaced no closer than 10 seconds apart to avoid 403 responses. These are CAL's word-analysis pages: `getlex.php`, which `cal_token_analysis` requests, and `bablex.php`, CAL's word-analysis page for Babylonian Talmud tokens. CAL-MCP preserves `bablex.php` links but does not request that page today; the rule covers it in case a future tool does. Any request path with either name as a segment, in any letter case, counts.
+CAL's access policy says that "complicated pages requiring heavy database searching, in particular lexical display of parsing tags", should be spaced no closer than 10 seconds apart to avoid 403 responses. These are CAL's word-analysis pages: `getlex.php`, which `cal_token_analysis` requests, and `bablex.php`, CAL's word-analysis page for Babylonian Talmud tokens. CAL-MCP preserves `bablex.php` links but does not request that page today; the rule covers it in case a future tool does. Until CAL says which limit applies to its JSON API, `getlex_api.php`, which `cal_token_analysis_api` requests with the user's [API key](#cal-api-key-optional), counts as a word-analysis page too (D-031). Any request path with one of these names as a segment, in any letter case, counts.
 
 The client sends these requests **one at a time**, including retries, and starts each one **strictly more than 10 seconds after the previous one returned**. asyncio may fire a timer up to the clock's resolution early (15.625 ms on Windows before Python 3.13), so the wait is padded by that resolution. An injected `sleep` that still wakes before the boundary gets at most two more sleeps; an injected clock that does not advance ends the wait after one. A request that returns normally reached CAL no later than its return, so network delay cannot bring two of them closer than 10 seconds at CAL. A request that fails, times out or is cancelled may still be in transit (for example through a proxy), so the next one waits an extra `connect_timeout_seconds` (5 s by default); that margin is a heuristic, not a guarantee. The ordinary three-second pacing and eight-start cap apply on top. The spacing cannot be configured and applies with an explicit configuration or an injected transport.
 
@@ -197,8 +197,36 @@ CAL's policy says: "Heavy pages, such as KWIC concordances, need more spacing. C
 | `cal_targum_concordance_examples` | `show1dialectKWIC.php` |
 | `cal_targum_reflex_examples` | `getOMT.php` (Onqelos), `getNMT.php` (Neofiti) |
 | `cal_token_analysis` (word analysis) | `getlex.php` |
+| `cal_token_analysis_api` (word analysis with an API key; not yet released) | `getlex_api.php` |
 
 `showKWIC.php`, the CAL page behind a concordance row's `kwic_url`, is covered too, although no tool requests it. Each of these requests starts strictly more than 10 seconds after the previous one of any of these kinds returned, so after a KWIC search, its full context, a concordance or a word analysis waits until more than 10 seconds have passed since the earlier request returned (15 seconds by default if that request failed). Ordinary pages, including gloss, citation and text searches, are served meanwhile and keep the ordinary policy: one request at a time, three seconds between starts and at most eight starts per 60 seconds. Because requests are sent one at a time, a slow KWIC page also delays the next request until it has returned. At most six of these requests may wait or be in flight together; a seventh fails at once with `local_rate_limit`. The installed-wheel release smoke additionally waits 60 seconds between CAL-backed cases. This rule changes only on CAL's word or evidence: it is relaxed if CAL says these pages need less, tightened if CAL gives a longer figure or returns 403 or 429 for them, and extended if CAL returns 403 or 429 for other pages. The published v0.2.1 release does not apply this spacing to KWIC and concordance pages; with that release, leave at least 10 seconds between the end of one such call and the start of the next yourself.
+
+## CAL API key (optional)
+
+**Not in any release yet**: the main branch reads this setting; v0.2.2 does not.
+
+CAL issues personal keys for its [JSON API](https://cal.huc.edu/cal-api-guide.html). With a key, [`cal_token_analysis_api`](tools/token-analysis.md#structured-analysis-with-your-own-cal-api-key) returns CAL's structured analysis of a word. Every other tool works without one, and CAL-MCP never needs a key to start.
+
+**Getting a key.** Ask the CAL project, as the [API guide](https://cal.huc.edu/cal-api-guide.html) says. When `cal_token_analysis_api` is called without a key, its `api_key_required` error carries a `key_request` field with CAL's contact address, a subject and a request email to fill in with your name, affiliation and intended use. CAL-MCP never sends it for you.
+
+**Setting the key.** CAL-MCP reads the key once, when the server starts, from the `CAL_API_KEY` environment variable of the `cal-mcp` process. Set it in your MCP client's server settings, then restart the client or the server. For a client configured with JSON:
+
+```json
+{
+  "mcpServers": {
+    "cal-mcp": {
+      "command": "cal-mcp",
+      "env": { "CAL_API_KEY": "<your CAL API key>" }
+    }
+  }
+}
+```
+
+Use exactly the name `CAL_API_KEY`. On macOS and Linux environment names are case-sensitive, so a lowercase `cal_api_key` is not read (Windows ignores the case). CAL-MCP does not read `.env` files. Surrounding spaces and line breaks are removed; an empty value counts as no key.
+
+**Keeping it private.** CAL's keys are personal. CAL-MCP sends yours only in the `X-API-Key` header of requests to CAL's API endpoint, over HTTPS to `cal.huc.edu`, and never to other CAL pages. It never puts the key in a URL, tool result, error, log message or cache key, and the key object prints as `CalApiKey(<redacted>)`. A client configuration file holds the key in plain text, so keep that file out of shared folders and repositories. Never paste the key into a chat with an assistant, an issue or a public repository.
+
+**Pacing and errors.** API requests share the [10-second word-analysis queue](#word-analysis-spacing-fixed) until CAL says which limit applies to them. CAL reports the remaining daily allowance in each response, and `cal_token_analysis_api` passes it on as `quota`. An HTTP 401 means CAL rejected the key; a 403 or 429 also starts the [60-second pause](#stop-on-http-403-or-429). None of them is retried, and an API 429 is reported as not retryable because it may be the daily quota, which lasts until 00:00 UTC. See [Token analysis](tools/token-analysis.md#requests-quota-and-errors).
 
 ## CAL's Automated Access Policy
 

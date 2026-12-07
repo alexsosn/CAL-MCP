@@ -7,7 +7,7 @@ import re
 import tomllib
 from pathlib import Path
 
-from cal_mcp.release_surface import CURRENT_PUBLIC_TOOLS, V01_PUBLIC_TOOLS
+from cal_mcp.release_surface import V01_PUBLIC_TOOLS, V02_PUBLIC_TOOLS
 
 ROOT = Path(__file__).resolve().parents[1]
 RELEASE_WORKFLOW = ROOT / ".github/workflows/release.yml"
@@ -19,9 +19,9 @@ def test_stable_candidate_version_without_mutating_historical_v01_contract() -> 
     assert project["readme"] == "README.md"
     assert project["version"] == "0.2.2"
     assert len(V01_PUBLIC_TOOLS) == 36
-    assert len(CURRENT_PUBLIC_TOOLS) == 37
-    assert V01_PUBLIC_TOOLS <= CURRENT_PUBLIC_TOOLS
-    assert {"cal_bibliography_recent"} == CURRENT_PUBLIC_TOOLS - V01_PUBLIC_TOOLS
+    assert len(V02_PUBLIC_TOOLS) == 37
+    assert V01_PUBLIC_TOOLS <= V02_PUBLIC_TOOLS
+    assert {"cal_bibliography_recent"} == V02_PUBLIC_TOOLS - V01_PUBLIC_TOOLS
 
 
 def test_documentation_describes_the_current_release_and_historical_ones() -> None:

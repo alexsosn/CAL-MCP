@@ -104,6 +104,110 @@ A 403 remains an `upstream_http` error with `status_code` 403 and the page as `s
 
 v0.2.1 enforces the six-per-minute ceiling but not the 10-second spacing, which v0.2.2 adds; with v0.2.1, leave at least 10 seconds between the end of one `cal_token_analysis`, KWIC or concordance call and the start of the next yourself.
 
+## Structured analysis with your own CAL API key
+
+**Not in any release yet.** `cal_token_analysis_api` is on the main branch and will ship in the next release; v0.2.2 does not have it.
+
+```text
+cal_token_analysis_api(
+    coordinate: string,
+    word_index: integer,
+)
+```
+
+It takes the same `coordinate` and zero-based `word_index` as `cal_token_analysis` and returns the same token's analysis from CAL's [JSON API](https://cal.huc.edu/cal-api-guide.html) (`getlex_api.php`) instead of the HTML page. The JSON is more detailed: every sense and sub-sense of each dictionary entry, the dialects CAL lists for each, the decoded parse, and each manuscript variant. `cal_token_analysis` is unchanged and needs no key; use it when you do not have one.
+
+### It needs your own key
+
+CAL issues personal API keys on request. CAL-MCP reads one only from the `CAL_API_KEY` environment variable of the `cal-mcp` server and sends it only in the `X-API-Key` header of requests to CAL's API. The key never appears in a URL, result, error, log or cache key. See [Configuration](../configuration.md#cal-api-key-optional) for how to set it in your MCP client.
+
+Without a key, the tool makes no CAL request and returns an `api_key_required` error whose `key_request` field says how to ask CAL for one:
+
+- `guide_url`: CAL's API guide;
+- `email_to`, `email_subject` and `email_body`: a request email to the CAL project with `[Your name]`, `[Your affiliation]` and `[Brief description]` placeholders for you to fill in;
+- `configure`: where to put the key when it arrives.
+
+CAL-MCP never sends the email; you send it yourself if you want a key. A `CAL_API_KEY` value that cannot be sent as an HTTP header (spaces, non-ASCII characters, more than 512 characters) gives `api_key_invalid`, also without a request. Neither error repeats the value.
+
+### Result
+
+```json
+{
+  "status": "found",
+  "coordinate": "11200204",
+  "word_index": 6,
+  "analysis": {
+    "type": "parse",
+    "has_variant_note": false,
+    "speculative_reading": false,
+    "variants": [
+      {
+        "variant_number": 1, "variant_count": 1, "omitted": false,
+        "morphemes": [
+          {
+            "type": "lemma", "lemma": "gwgl", "pos_code": "N01",
+            "binyan_label": "noun sg. abs. or construct", "lookup_key": "gwgl N", "no_match": false,
+            "entries": [
+              {
+                "redirect_from": null, "redirect_to": null, "meanings_found": true,
+                "header": {"cal_lemma": "gwgl N", "formal_shape": "gwgl", "pos": "n.m.", "...": "..."},
+                "senses_status": "available",
+                "senses_excluded_reason": null,
+                "senses": [
+                  {
+                    "binyan_label": null,
+                    "top": {
+                      "hier": "", "hlevel": 1,
+                      "gloss_html": "canal inspector, supervisor of water-works",
+                      "gloss_text": "canal inspector, supervisor of water-works",
+                      "dialect_html": "<dial dnumber=\"11\">OA-Mesop</dial>",
+                      "dialect_text": "OA-Mesop"
+                    },
+                    "subs": []
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "quota": {"units_remaining": 4990, "units_limit": 5000},
+  "provenance": {
+    "source": "CAL",
+    "source_url": "https://cal.huc.edu/getlex.php?coord=11200204&word=6",
+    "api_url": "https://cal.huc.edu/getlex_api.php?coord=11200204&word=6&hasvariant=0",
+    "retrieved_via": "cal_json_api",
+    "retrieved_at": "2026-12-07T12:00:00+00:00",
+    "coordinate": "11200204",
+    "word_index": 6
+  }
+}
+```
+
+- `analysis` keeps CAL's field names and values as the [API guide](https://cal.huc.edu/cal-api-guide.html) documents them. CAL-MCP adds only `gloss_text` and `dialect_text`, the text of `gloss_html` and `dialect_html` without markup and with character references decoded. Morphemes have the types `lemma`, `proper_noun`, `non_aramaic`, `part_of_previous_word` and `incomplete`. A redirected lemma has `redirect_from` and `redirect_to`; its `header` and senses describe the target. A lemma with `no_match: true` has no entries.
+- Each entry's `senses_status` says why `senses` is empty or not: `available` (senses returned), `excluded` (CAL deliberately withholds the senses of very frequent lemmas such as `w_ c` and `dy p`, as its word-analysis page does, and `senses_excluded_reason` says so), `none_on_file` (no senses in the lexicon) or `no_lexicon_entry` (no lexicon row; `header` is `null`). An excluded lemma is not missing data; its `header` still gives the headword and primary gloss.
+- `analysis.type` is `parse`, or `prose_comment` with CAL's `form` and `comment` for a word CAL explains in prose. CAL's guide documents `prose_comment`, but CAL-MCP has not yet observed one.
+- `status: "not_found"` with `analysis: null` is CAL's "there is no data for this word" answer (HTTP 404). As with `cal_token_analysis`, it does not show that the coordinate or word exists.
+- `quota` is CAL's remaining daily allowance and limit from the response headers. It is `null` when the result came from CAL-MCP's cache, which uses none of the allowance, or when CAL sent no quota headers; either field can also be `null` on its own if its header is missing or not a number. A call that shared an identical request already in flight reports that request's quota.
+- `provenance.source_url` is CAL's word-analysis page for the same token, the page a reader can open and cite. `provenance.api_url` is the API request, which carries no key.
+
+CAL-MCP checks the whole response against the documented shape. An unknown field, a missing field, a wrong type or a `coord`/`word_num` that does not match the request fails as `parser_drift`, as for the HTML tools.
+
+### Requests, quota and errors
+
+One call sends one logical CAL request, with `hasvariant=0` as in the word links on CAL's text pages and the guide's examples; `has_variant_note` is therefore `false`. A transient HTTP 500, 502, 503 or 504 is retried once, which may use a second unit. Until CAL says which limit applies to its API, CAL-MCP spaces API requests like word-analysis pages: they share the [10-second queue](#cal-access-policy-for-word-analysis). Results are cached like other results for 15 minutes in memory.
+
+| CAL answer | Error | What happens |
+| --- | --- | --- |
+| HTTP 400 | `upstream_http`, status 400 | CAL rejected the coordinate or word as bad input. Not retried; no pause. |
+| HTTP 401 | `upstream_http`, status 401 | CAL rejected the key. Check `CAL_API_KEY`. Not retried; no pause. |
+| HTTP 403 | `upstream_http`, status 403 | CAL refused the key (revoked, expired or not authorised for this endpoint). Not retried; new CAL requests pause for at least 60 seconds. |
+| HTTP 429 | `upstream_http`, status 429, `retryable: false` | The daily quota is used up (it resets at 00:00 UTC) or a rate limit was hit; CAL's answer does not say which. Not retried; new CAL requests pause for at least 60 seconds. |
+
+None of these switches to the HTML page by itself. After a 401 the error mentions that `cal_token_analysis` works without a key. After a 403 or 429 CAL asks clients to stop, so the error says not to retry or work around it and to ask you first. CAL's API data is CAL's: cite the Comprehensive Aramaic Lexicon, the `source_url` and the retrieval date as for any other result ([Provenance and citation](../concepts/provenance-and-citation.md)).
+
 ## Fixture-backed examples
 
 Offline tests use reduced semantic excerpts rechecked against current CAL behavior through 2026-09-08. They cover:

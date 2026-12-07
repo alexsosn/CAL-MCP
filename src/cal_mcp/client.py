@@ -14,6 +14,7 @@ from urllib.parse import urlencode, urljoin, urlsplit
 import httpx2
 
 from cal_mcp import __version__
+from cal_mcp.api_key import CalApiKey
 from cal_mcp.request_policy import CacheRecord, MemoryResponseCache
 
 T = TypeVar("T")
@@ -58,8 +59,17 @@ _HEAVY_PAGE_PATHS = frozenset(
         "showtargumKWIC.php",
         "getOMT.php",
         "getNMT.php",
+        # CAL's JSON word analysis (D-031): same spacing until CAL says which limit applies.
+        "getlex_api.php",
     )
 )
+# CAL's authenticated JSON API (R-105, D-031). Only these paths ever get the user's key,
+# answer in JSON, and report their "no data" answer as HTTP 404 with a JSON body.
+_API_PATHS = frozenset({"getlex_api.php"})
+_API_KEY_HEADER = "X-API-Key"
+_JSON_CONTENT_TYPES = frozenset({"application/json"})
+_API_NOT_FOUND_STATUS = 404
+_MAX_UNITS_DIGITS = 9
 _HEAVY_PAGE_SPACING_SECONDS = 10.0
 _HEAVY_PAGE_MAX_PENDING = 6
 # Sleep granularity that makes the spacing strictly longer than 10 s.
@@ -174,6 +184,9 @@ class CalResponse:
     content_type: str | None
     retrieved_at: datetime
     retry_after: str | None = None
+    # CAL API quota headers (X-Units-Remaining, X-Units-Limit); None elsewhere.
+    units_remaining: int | None = None
+    units_limit: int | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -183,6 +196,26 @@ class CalFetchResult(Generic[T]):
     retrieved_at: datetime
     cache_hit: bool
     cache_age_seconds: float | None = None
+    # Quota reported by this live CAL API response; always None for a cache hit.
+    units_remaining: int | None = None
+    units_limit: int | None = None
+
+
+def _is_api_path(path: str) -> bool:
+    """Whether a validated, normalized request path is CAL's authenticated JSON API."""
+    return path.lstrip("/").casefold() in _API_PATHS
+
+
+def _api_units(value: str | None) -> int | None:
+    """A CAL quota header as a non-negative integer, or None when absent or malformed."""
+    if (
+        type(value) is not str
+        or not value.isascii()
+        or not value.isdecimal()
+        or len(value) > _MAX_UNITS_DIGITS
+    ):
+        return None
+    return int(value)
 
 
 def _is_heavy_page_path(path: str) -> bool:
@@ -296,7 +329,8 @@ Transport = Callable[[CalRequest, CalClientConfig], Awaitable[CalResponse]]
 
 
 class _Httpx2Transport:
-    def __init__(self, config: CalClientConfig) -> None:
+    def __init__(self, config: CalClientConfig, *, api_key: CalApiKey | None = None) -> None:
+        self._api_key = api_key
         timeout = httpx2.Timeout(
             config.read_timeout_seconds,
             connect=config.connect_timeout_seconds,
@@ -316,7 +350,14 @@ class _Httpx2Transport:
     async def __call__(self, request: CalRequest, config: CalClientConfig) -> CalResponse:
         url = urljoin(CAL_BASE_URL, request.path.lstrip("/"))
         form_content = urlencode(request.data).encode("utf-8") if request.data else None
-        headers = {"Content-Type": "application/x-www-form-urlencoded"} if request.data else None
+        headers: dict[str, str] = {}
+        if request.data:
+            headers["Content-Type"] = "application/x-www-form-urlencoded"
+        api = _is_api_path(request.path)
+        if api and self._api_key is not None:
+            # The key goes only to CAL's API endpoint, only in this header. Redirects are
+            # not followed, so it cannot be forwarded to another URL.
+            headers[_API_KEY_HEADER] = self._api_key.header_value()
         chunk_size = min(_MAX_STREAM_CHUNK_BYTES, config.max_response_bytes + 1)
 
         async with self._client.stream(
@@ -324,9 +365,15 @@ class _Httpx2Transport:
             url,
             params=list(request.params),
             content=form_content,
-            headers=headers,
+            headers=headers or None,
         ) as response:
-            if response.status_code >= 300:
+            units_remaining = _api_units(response.headers.get("x-units-remaining")) if api else None
+            units_limit = _api_units(response.headers.get("x-units-limit")) if api else None
+            # The API's documented "no data" answer is a 404 with a JSON body, which the
+            # parser checks; every other error status keeps its body unread.
+            if response.status_code >= 300 and not (
+                api and response.status_code == _API_NOT_FOUND_STATUS
+            ):
                 return CalResponse(
                     status_code=response.status_code,
                     url=str(response.url),
@@ -336,6 +383,8 @@ class _Httpx2Transport:
                     retry_after=(
                         response.headers.get("retry-after") if response.status_code == 429 else None
                     ),
+                    units_remaining=units_remaining,
+                    units_limit=units_limit,
                 )
 
             body = bytearray()
@@ -350,6 +399,8 @@ class _Httpx2Transport:
                 body=bytes(body),
                 content_type=response.headers.get("content-type"),
                 retrieved_at=datetime.now(UTC),
+                units_remaining=units_remaining,
+                units_limit=units_limit,
             )
 
     async def aclose(self) -> None:
@@ -372,6 +423,7 @@ class CalHttpClient:
         before_transport_attempt: Callable[[], None] | None = None,
         clock: Callable[[], float] = time.monotonic,
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+        api_key: CalApiKey | None = None,
     ) -> None:
         # Live CAL traffic is paced and sent one request at a time by default.
         # Injected/offline fake transports retain their fast direct-client behavior
@@ -413,11 +465,18 @@ class CalHttpClient:
         self._inflight_guard = asyncio.Lock()
         self._inflight: dict[str, asyncio.Future[CalFetchResult[Any]]] = {}
         self._transport_owner: _Httpx2Transport | None = None
+        # The key lives only in the default transport, which adds it to API requests.
+        self._has_api_key = api_key is not None
         if transport is None:
-            self._transport_owner = _Httpx2Transport(self.config)
+            self._transport_owner = _Httpx2Transport(self.config, api_key=api_key)
             self._transport: Transport = self._transport_owner
         else:
             self._transport = transport
+
+    @property
+    def has_api_key(self) -> bool:
+        """Whether this client was given a CAL API key for CAL's JSON API endpoint."""
+        return self._has_api_key
 
     async def __aenter__(self) -> CalHttpClient:
         return self
@@ -519,7 +578,7 @@ class CalHttpClient:
     ) -> CalFetchResult[T]:
         response = await self._request_with_retries(request)
         try:
-            self._validate_content(response)
+            self._validate_content(response, request.path)
             parsed = parser(response)
         except CalContentError as exc:
             if exc.url is None:
@@ -539,6 +598,8 @@ class CalHttpClient:
             source_url=response.url,
             retrieved_at=response.retrieved_at,
             cache_hit=False,
+            units_remaining=response.units_remaining,
+            units_limit=response.units_limit,
         )
 
     @staticmethod
@@ -661,6 +722,10 @@ class CalHttpClient:
                     await self._backoff(attempt)
                     continue
                 raise CalUpstreamError(response.status_code, response.url)
+            if response.status_code == _API_NOT_FOUND_STATUS and _is_api_path(request.path):
+                # CAL's API answers "no data for this word" with a JSON 404 (R-105):
+                # the endpoint parser decides whether this body is that answer.
+                return response
             if response.status_code >= 300:
                 raise CalUpstreamError(response.status_code, response.url)
             return response
@@ -815,9 +880,10 @@ class CalHttpClient:
         if delay > 0:
             await asyncio.sleep(delay)
 
-    def _validate_content(self, response: CalResponse) -> None:
+    def _validate_content(self, response: CalResponse, path: str) -> None:
         media_type = (response.content_type or "").split(";", 1)[0].strip().lower()
-        if media_type not in _HTML_CONTENT_TYPES:
+        expected = _JSON_CONTENT_TYPES if _is_api_path(path) else _HTML_CONTENT_TYPES
+        if media_type not in expected:
             raise CalContentError(
                 f"CAL returned unexpected content type {response.content_type!r} for {response.url}"
             )

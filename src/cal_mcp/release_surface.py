@@ -43,4 +43,12 @@ V01_PUBLIC_TOOLS: frozenset[str] = frozenset(
 
 # Additive development surface after the immutable v0.1.0 release.
 # The tagged v0.1.0 manifest above must never be expanded in place.
-CURRENT_PUBLIC_TOOLS: frozenset[str] = V01_PUBLIC_TOOLS | {"cal_bibliography_recent"}
+# The published v0.2.0, v0.2.1 and v0.2.2 surface; never expand it in place either.
+V02_PUBLIC_TOOLS: frozenset[str] = V01_PUBLIC_TOOLS | {"cal_bibliography_recent"}
+
+# Tools on main that no release has published yet. The tagged release gate still requires
+# 37 tools, each covered by the installed-wheel live smoke, so a tag fails until the next
+# release preparation covers these tools in that gate (wiki/release-checklist.md).
+UNRELEASED_PUBLIC_TOOLS: frozenset[str] = frozenset({"cal_token_analysis_api"})
+
+CURRENT_PUBLIC_TOOLS: frozenset[str] = V02_PUBLIC_TOOLS | UNRELEASED_PUBLIC_TOOLS

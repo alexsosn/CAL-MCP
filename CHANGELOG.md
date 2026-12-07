@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- `cal_token_analysis_api` returns CAL's structured JSON analysis of one text word from CAL's [JSON API](https://cal.huc.edu/cal-api-guide.html), using the user's own CAL API key (#403). It takes the same `coordinate` and `word_index` as `cal_token_analysis` and keeps CAL's field names: manuscript variants, typed morphemes (including proper nouns), every sense and sub-sense with its dialects, and each entry's `senses_status`. It adds plain-text `gloss_text` and `dialect_text` beside CAL's markup, CAL's remaining daily quota from live responses, and provenance with both the human-readable `getlex.php` page and the API URL. `cal_token_analysis` is unchanged and needs no key. The public tool count becomes 38.
+- The key is read once at start-up from the `CAL_API_KEY` environment variable of the server and sent only in the `X-API-Key` header of requests to CAL's API; it never appears in a URL, result, error, log or cache key (#403). Without a key the tool makes no CAL request and returns an `api_key_required` error with a `key_request` object: CAL's API guide, a contact address and a request email to fill in, and how to configure the key (#402). An unusable value gives `api_key_invalid`.
+
+### Changed
+
+- CAL API requests (`getlex_api.php`) share the 10-second word-analysis queue until CAL says which limit applies to them. API 401, 403 and 429 are never retried and do not fall back to the HTML page; 403 and 429 also start the 60-second pause, and an API 429 is reported as `retryable: false` because it may be the daily quota (#403, D-031).
+
 ## 0.2.2 — 2026-12-05 (CAL Automated Access Policy)
 
 Follows CAL's published [Automated Access Policy](https://cal.huc.edu/automated-access.html) and adds Mandaic KWIC and Jerusalem Talmud pages. The 37 public tools, the Python requirement (`>=3.11`), runtime dependencies and the `cal-mcp` stdio entry point are unchanged. Two additive interface changes: `cal_text_concordance` results gain a `status` field, and `cal_kwic_full_context` accepts the Mandaic charset `M`. Published on [PyPI](https://pypi.org/project/cal-mcp/0.2.2/) and as a [GitHub Release](https://github.com/alexsosn/CAL-MCP/releases/tag/v0.2.2) after the release pipeline's live gate passed.

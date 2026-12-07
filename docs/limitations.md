@@ -71,6 +71,19 @@ The immutable v0.1.0 release implements targeted author/text-subject/lemma bibli
 
 On 2026-12-03 the CAL maintainer confirmed access for CAL-MCP within agreed limits, including six `getlex.php` requests per minute. CAL's published Automated Access Policy also asks for at least 10 seconds between word analyses. CAL-MCP sends them one at a time, each more than 10 seconds after the previous one returned, so analysing a passage token by token takes more than 10 seconds plus the request time per token. KWIC and concordance calls share this spacing until CAL says which pages need what, so following a KWIC search with its full context or a word analysis waits more than 10 seconds after the first returned. More than six such requests at once fail locally. Releases before v0.2.2 do not enforce the 10-second spacing for word analyses, KWIC or concordance pages; v0.2.2 does. A refusal still returns a typed error and the CAL page's link, pauses new CAL requests for at least 60 seconds, and is never retried; no bypass is attempted. See [Token analysis](tools/token-analysis.md#cal-access-policy-for-word-analysis).
 
+## CAL's JSON API needs your own key (not yet released)
+
+`cal_token_analysis_api`, on the main branch but in no release yet, reads CAL's [JSON API](https://cal.huc.edu/cal-api-guide.html) only with a personal key that the user asks CAL for and sets as `CAL_API_KEY`; CAL-MCP does not come with one. Its limits:
+
+- **One word per call.** It reads one token with `getlex_api.php`. CAL's line endpoint (`getlex_line_api.php`) is not used, so analysing a line still takes one call per word.
+- **Same pacing as word-analysis pages.** Until CAL says which limit applies to the API, its requests share the 10-second word-analysis queue.
+- **Daily quota.** CAL counts each request against the key's daily allowance, which resets at 00:00 UTC; `quota` shows what is left. Cached results use none. When the allowance runs out, CAL answers 429; CAL-MCP pauses new requests for at least 60 seconds, does not retry and reports the error as not retryable. A transient server error is retried once, which may use a second unit.
+- **`hasvariant=0`.** Requests send `hasvariant=0`, as the word links on CAL's text pages do, so `has_variant_note` is `false`. CAL's guide says a client passes `hasvariant=1` for a word with an adjacent manuscript variant; CAL-MCP does not.
+- **Prose comments unobserved.** CAL's guide documents a `prose_comment` answer for words it explains in prose. CAL-MCP accepts the documented shape but has not yet seen one from CAL.
+- **No automatic fallback.** A rejected key, a used-up quota or a refusal is an error; CAL-MCP does not quietly switch to the HTML page. After a 403 or 429, CAL asks clients to stop: ask the user before trying anything else.
+
+See [Token analysis](tools/token-analysis.md#structured-analysis-with-your-own-cal-api-key).
+
 ## Static/legacy CAL documents are not wrapped automatically
 
 A public CAL link does not automatically justify an MCP tool. Static bibliography addenda, front matter, help pages, and historical documents remain ordinary references unless a focused issue demonstrates a research operation that benefits from a bounded typed adapter.
