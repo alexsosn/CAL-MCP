@@ -8,7 +8,7 @@ from collections.abc import AsyncIterator, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Annotated, Any
+from typing import Annotated, Any, TypedDict
 
 from mcp.server import MCPServer
 from mcp.server.mcpserver import Context
@@ -17,6 +17,7 @@ from mcp.types import CallToolResult, InputRequiredResult, TextContent
 from pydantic import Field, ValidationError
 
 from cal_mcp import __version__
+from cal_mcp.api_key import ApiKeySetting, CalApiKey
 from cal_mcp.biblical import BIBLICAL_BOOK_LABELS
 from cal_mcp.bibliography import BibliographyService
 from cal_mcp.client import CalClientConfig, CalHttpClient
@@ -40,11 +41,18 @@ from cal_mcp.targum_concordance_examples import TargumConcordanceExamplesService
 from cal_mcp.targum_examples import TargumReflexExamplesService
 from cal_mcp.texts import TextService
 from cal_mcp.token_analysis import TokenAnalysisService
+from cal_mcp.token_analysis_api import TokenAnalysisApiService
+
+
+class _ApiKeyArgument(TypedDict, total=False):
+    api_key: CalApiKey
 
 
 @dataclass(frozen=True, slots=True)
 class AppContext:
     client: CalHttpClient
+    # The user's optional CAL API key (CAL_API_KEY); renders as <redacted>.
+    api_key: ApiKeySetting = ApiKeySetting.from_environment({})
 
 
 # Runtime validation stays in cal_biblical_book_id; the schema enum makes the labels discoverable.
@@ -110,9 +118,12 @@ class CalMCPServer(MCPServer[AppContext]):
 @asynccontextmanager
 async def app_lifespan(_server: MCPServer[AppContext]) -> AsyncIterator[AppContext]:
     smoke_budget = os.environ.get("CAL_MCP_LIVE_SMOKE_MAX_ATTEMPTS")
+    api_key = ApiKeySetting.from_environment(os.environ)
+    # Without a key the client is built exactly as before the API tool existed.
+    key_argument: _ApiKeyArgument = {} if api_key.key is None else {"api_key": api_key.key}
     budget: SmokeAttemptBudget | None = None
     if smoke_budget is None:
-        client = CalHttpClient()
+        client = CalHttpClient(**key_argument)
     else:
         # Never silently accept an expanded cap or apply this policy to ordinary users.
         if smoke_budget != "25":
@@ -127,9 +138,10 @@ async def app_lifespan(_server: MCPServer[AppContext]) -> AsyncIterator[AppConte
                 max_cal_attempts_per_60s=8,
             ),
             before_transport_attempt=budget.before_attempt,
+            **key_argument,
         )
     try:
-        yield AppContext(client=client)
+        yield AppContext(client=client, api_key=api_key)
     finally:
         await client.aclose()
         if budget is not None:
@@ -172,7 +184,13 @@ mcp = CalMCPServer(
         "other free-form Text Information metadata for one returned file/subtext identifier. "
         "Use cal_text_line_comments with one returned TextLine.coordinate for CAL line "
         "comments/translations. Use cal_token_analysis for every CAL lexical analysis attached "
-        "to one explicit text coordinate and zero-based token index. Use cal_text_concordance "
+        "to one explicit text coordinate and zero-based token index; it needs no key. "
+        "cal_token_analysis_api returns CAL's structured JSON analysis of the same token "
+        "(manuscript variants, typed word parts, every sense with its dialects) and works only "
+        "when the user has configured their own CAL API key as the CAL_API_KEY environment "
+        "variable of this server; without one it makes no CAL request and returns how to "
+        "request a key from the CAL project. Never ask the user to paste a key into the chat. "
+        "Use cal_text_concordance "
         "for one text's ordered lemma-frequency index, cal_kwic_texts for one lemma in 1-8 "
         "explicit texts, cal_kwic_dialects to discover CAL's current dialect identifiers, "
         "cal_kwic_dialect for one explicit dialect (CAL may group hits by related lemma forms; "
@@ -505,6 +523,48 @@ async def cal_text_line_comments(
 
     client = ctx.request_context.lifespan_context.client
     result = await TextService(client).line_comments(coordinate)
+    return result.to_dict()
+
+
+@mcp.tool(
+    name="cal_token_analysis_api",
+    title="Analyze one CAL text token with the user's CAL API key",
+    structured_output=True,
+)
+async def cal_token_analysis_api(
+    coordinate: str,
+    word_index: int,
+    ctx: Context[AppContext],
+) -> dict[str, object]:
+    """Return CAL's structured JSON analysis of one text token, using the user's CAL API key.
+
+    Takes the same ``coordinate`` and zero-based ``word_index`` as ``cal_token_analysis``.
+    Requires the user's own CAL API key in the ``CAL_API_KEY`` environment variable of this
+    server. Without a key it returns an ``api_key_required`` error, with ``key_request``
+    guidance for asking the CAL project for a key, and makes no CAL request.
+
+    ``analysis`` keeps CAL's own field names: manuscript ``variants``, each a list of
+    ``morphemes`` (``lemma``, ``proper_noun``, ``non_aramaic``, ``part_of_previous_word`` or
+    ``incomplete``); a lemma's dictionary ``entries`` with ``header``, ``senses_status`` and
+    every sense, with sub-senses and dialects. ``senses_status`` ``excluded`` means CAL
+    deliberately withholds a very frequent lemma's senses (``senses_excluded_reason`` says
+    why); it is not missing data. ``gloss_html`` and ``dialect_html`` are CAL's markup;
+    ``gloss_text`` and ``dialect_text`` are the same text without markup. ``quota`` is CAL's
+    remaining daily allowance from a live response, or null when the result came from
+    CAL-MCP's cache (no allowance used). ``provenance.source_url`` is CAL's word-analysis page
+    for people; ``provenance.api_url`` is the API request, which carries no key.
+
+    One explicit call submits one new logical CAL request, spaced like word-analysis pages; a
+    transient HTTP 5xx is retried once, which may use a second unit. A rejected key, an
+    exhausted quota or a refusal is an error that is not retried, and CAL-MCP does not switch
+    to the public page; after a 403 or 429 ask the user before trying anything else. A
+    completed cache hit performs no new upstream I/O.
+    """
+
+    context = ctx.request_context.lifespan_context
+    result = await TokenAnalysisApiService(context.client, context.api_key).analyze(
+        coordinate, word_index
+    )
     return result.to_dict()
 
 

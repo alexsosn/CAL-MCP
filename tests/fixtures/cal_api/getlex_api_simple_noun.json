@@ -1,0 +1,54 @@
+{
+ "coord": "11200204",
+ "word_num": 6,
+ "type": "parse",
+ "has_variant_note": false,
+ "speculative_reading": false,
+ "variants": [
+  {
+   "variant_number": 1,
+   "variant_count": 1,
+   "omitted": false,
+   "morphemes": [
+    {
+     "type": "lemma",
+     "lemma": "gwgl",
+     "pos_code": "N01",
+     "binyan_label": "noun sg. abs. or construct",
+     "lookup_key": "gwgl N",
+     "no_match": false,
+     "entries": [
+      {
+       "redirect_from": null,
+       "redirect_to": null,
+       "meanings_found": true,
+       "header": {
+        "cal_lemma": "gwgl N",
+        "formal_shape": "gwgl",
+        "pos": "n.m.",
+        "vocalized_shape": "",
+        "is_verb": false,
+        "homonym_number": null,
+        "primary_gloss": "canal inspector"
+       },
+       "senses_status": "available",
+       "senses_excluded_reason": null,
+       "senses": [
+        {
+         "binyan_label": null,
+         "top": {
+          "hier": "",
+          "hlevel": 1,
+          "gloss_html": "canal inspector, supervisor of water-works",
+          "dialect_html": "<dial dnumber=\"11\">OA-Mesop</dial>"
+         },
+         "subs": []
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

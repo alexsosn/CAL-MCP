@@ -1,0 +1,61 @@
+{
+ "coord": "620570101",
+ "word_num": 1,
+ "type": "parse",
+ "has_variant_note": false,
+ "speculative_reading": false,
+ "variants": [
+  {
+   "variant_number": 1,
+   "variant_count": 1,
+   "omitted": false,
+   "morphemes": [
+    {
+     "type": "lemma",
+     "lemma": ")syr",
+     "pos_code": "N02",
+     "binyan_label": "noun sg. emphatic",
+     "lookup_key": ")syr N",
+     "no_match": false,
+     "entries": [
+      {
+       "redirect_from": ")syr N",
+       "redirect_to": ")syr A",
+       "meanings_found": true,
+       "header": {
+        "cal_lemma": ")syr A",
+        "formal_shape": "ˀsyr",
+        "pos": "adj.",
+        "vocalized_shape": "ˀăsīr",
+        "is_verb": false,
+        "homonym_number": null,
+        "primary_gloss": "captured; forbidden"
+       },
+       "senses_status": "available",
+       "senses_excluded_reason": null,
+       "senses": [
+        {
+         "binyan_label": null,
+         "top": {
+          "hier": "1",
+          "hlevel": 1,
+          "gloss_html": "captive, bound",
+          "dialect_html": "<dial dnumber=\"00\">Com</dial>, <sup><dial dnumber=\"-1\" title=\"Old Aramaic\">-OA</dial></sup>  <sup><dial dnumber=\"-3\" title=\"Biblical Aramaic\">-BA</dial></sup>"
+         },
+         "subs": [
+          {
+           "hier": "a",
+           "hlevel": 2,
+           "gloss_html": "ܒܝܬ ܐܣܝܪ&#776;ܐ : prison : <small>see s.v. <i>byt &#x2C0;syryn, byt &#x2C0;syr&#x2C0; </i></small>",
+           "dialect_html": "<dial dnumber=\"51\">JLAtg</dial>, <dial dnumber=\"60\">Syr</dial>, <dial dnumber=\"71\">JBA</dial>, <dial dnumber=\"81\">LJLA</dial>"
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

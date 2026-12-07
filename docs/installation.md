@@ -78,6 +78,10 @@ Any other argument, including one combined with `--help` or `--version` and abbr
 
 See [Standalone MCP](integrations/standalone-mcp.md) for the client/process boundary and [Configuration](configuration.md) for request-policy defaults.
 
+### Optional: your CAL API key (not yet released)
+
+No key is needed to install or run CAL-MCP, and every tool in 0.2.2 works without one. The next release adds `cal_token_analysis_api`, which uses CAL's JSON API with a personal key that you request from the CAL project. Set it as the `CAL_API_KEY` environment variable of the `cal-mcp` server in your MCP client's settings and restart the server. Do not paste the key into a chat, a URL or a shared file. See [Configuration](configuration.md#cal-api-key-optional) for an example, how to request a key and how the key is protected.
+
 ## Proxy and CA troubleshooting for MCP clients
 
 An MCP client starts `cal-mcp` as a **child process**. The server's HTTP client

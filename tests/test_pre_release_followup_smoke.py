@@ -4,7 +4,7 @@ import asyncio
 import importlib
 from types import SimpleNamespace
 
-from cal_mcp.release_surface import CURRENT_PUBLIC_TOOLS
+from cal_mcp.release_surface import CURRENT_PUBLIC_TOOLS, V02_PUBLIC_TOOLS
 from cal_mcp.stdio_live_smoke import DEFAULT_SMOKE_CASES, SmokeOutcome
 
 
@@ -33,7 +33,8 @@ def test_followup_batch_covers_every_remaining_public_tool_exactly_once() -> Non
     from cal_mcp.pre_release_smoke import BATCH_CASES
 
     previously = {case.tool for case in DEFAULT_SMOKE_CASES} | {case.tool for case in BATCH_CASES}
-    assert CURRENT_PUBLIC_TOOLS - previously == _EXPECTED_NEW_TOOLS
+    # The live smoke covers the published surface; unreleased tools join it at release prep.
+    assert V02_PUBLIC_TOOLS - previously == _EXPECTED_NEW_TOOLS
     assert len(module.STEPS) == 21
     assert len({step.name for step in module.STEPS}) == 21
     actual = {step.tool for step in module.STEPS if step.tool not in previously}

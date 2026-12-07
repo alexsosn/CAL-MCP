@@ -11,7 +11,12 @@ from typing import Any
 
 import pytest
 
-from cal_mcp.release_surface import CURRENT_PUBLIC_TOOLS, V01_PUBLIC_TOOLS
+from cal_mcp.release_surface import (
+    CURRENT_PUBLIC_TOOLS,
+    UNRELEASED_PUBLIC_TOOLS,
+    V01_PUBLIC_TOOLS,
+    V02_PUBLIC_TOOLS,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 VERIFIER_PATH = ROOT / "scripts" / "verify_release_artifact.py"
@@ -81,7 +86,8 @@ def test_release_verifier_frozen_tool_surface_matches_current_public_tools() -> 
     module = _load_verifier()
 
     assert module.CURRENT_PUBLIC_TOOLS is CURRENT_PUBLIC_TOOLS
-    assert len(CURRENT_PUBLIC_TOOLS) == 37
+    assert len(V02_PUBLIC_TOOLS) == 37
+    assert CURRENT_PUBLIC_TOOLS == V02_PUBLIC_TOOLS | UNRELEASED_PUBLIC_TOOLS
     assert len(V01_PUBLIC_TOOLS) == 36
     assert {
         "cal_convert_to_code",

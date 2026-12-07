@@ -7,3 +7,6 @@ __pycache__/
 build/
 dist/
 *.egg-info/
+# Local secrets, such as a personal CAL API key (#403). Never commit them.
+.env
+.env.*

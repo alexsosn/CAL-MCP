@@ -1,9 +1,16 @@
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from enum import StrEnum
 from urllib.parse import urlsplit
 
+from cal_mcp.api_key import (
+    CAL_API_GUIDE_URL,
+    KEY_REQUEST,
+    CalApiKeyInvalidError,
+    CalApiKeyRequiredError,
+)
 from cal_mcp.client import (
     _RETRYABLE_TRANSPORT_EXCEPTIONS,
     CalContentError,
@@ -18,6 +25,18 @@ from cal_mcp.client import (
 _TRANSIENT_STATUS_CODES = frozenset({500, 502, 503, 504})
 # CAL's word-analysis pages, as source-URL paths (R-024, R-030, R-103).
 _WORD_ANALYSIS_PATHS = frozenset({"/getlex.php", "/bablex.php"})
+# CAL's authenticated JSON API (R-105, D-031).
+_API_PATHS = frozenset({"/getlex_api.php"})
+_NO_FALLBACK = (
+    "CAL-MCP does not switch to CAL's public word-analysis page instead; "
+    "cal_token_analysis works without a key."
+)
+# After an API 403 or 429 CAL asks clients to stop; suggesting another tool would spend
+# CAL's other limits to get around the key's (D-031).
+_STOP = (
+    "CAL-MCP does not switch to CAL's public word-analysis page. Do not retry or work "
+    "around it automatically; ask the user."
+)
 _MAX_PUBLIC_MESSAGE_CHARS = 500
 _UNEXPECTED_CONTENT_TYPE_PREFIX = "CAL returned unexpected content type "
 _MAINTENANCE_PAGE_PREFIX = "CAL maintenance page returned"
@@ -48,6 +67,8 @@ class PublicErrorKind(StrEnum):
     RESPONSE_TOO_LARGE = "response_too_large"
     CONTENT = "content"
     PARSER_DRIFT = "parser_drift"
+    API_KEY_REQUIRED = "api_key_required"
+    API_KEY_INVALID = "api_key_invalid"
 
 
 @dataclass(frozen=True, slots=True)
@@ -59,6 +80,8 @@ class PublicToolError:
     message: str
     source_url: str | None = None
     status_code: int | None = None
+    # Only for api_key_required: how to ask CAL for a key and configure it.
+    key_request: Mapping[str, str] | None = None
 
     def __post_init__(self) -> None:
         # SDK validation does not originate in our typed exception classifier.
@@ -66,22 +89,49 @@ class PublicToolError:
         object.__setattr__(self, "message", _safe_text(self.message))
 
     def to_dict(self) -> dict[str, object]:
-        return {
-            "error": {
-                "kind": self.kind.value,
-                "operation": self.operation,
-                "upstream_reached": self.upstream_reached,
-                "retryable": self.retryable,
-                "message": self.message,
-                "source_url": self.source_url,
-                "status_code": self.status_code,
-            }
+        error: dict[str, object] = {
+            "kind": self.kind.value,
+            "operation": self.operation,
+            "upstream_reached": self.upstream_reached,
+            "retryable": self.retryable,
+            "message": self.message,
+            "source_url": self.source_url,
+            "status_code": self.status_code,
         }
+        if self.key_request is not None:
+            error["key_request"] = dict(self.key_request)
+        return {"error": error}
 
 
 def classify_public_tool_error(operation: str, error: BaseException) -> PublicToolError | None:
     """Classify only explicitly allowlisted CAL-MCP failures for public serialization."""
 
+    if isinstance(error, CalApiKeyRequiredError):
+        return PublicToolError(
+            kind=PublicErrorKind.API_KEY_REQUIRED,
+            operation=operation,
+            upstream_reached=False,
+            retryable=False,
+            message=(
+                f"{operation} needs your own CAL API key, which CAL-MCP reads from the "
+                "CAL_API_KEY environment variable of its server; none is set, so no CAL "
+                "request was made. cal_token_analysis gives CAL's word analysis without a "
+                "key. To ask the CAL project for a key, see key_request."
+            ),
+            key_request=KEY_REQUEST,
+        )
+    if isinstance(error, CalApiKeyInvalidError):
+        return PublicToolError(
+            kind=PublicErrorKind.API_KEY_INVALID,
+            operation=operation,
+            upstream_reached=False,
+            retryable=False,
+            message=(
+                "CAL_API_KEY is set, but its value cannot be sent as a CAL API key: it must be "
+                "one line of printable ASCII characters without spaces. No CAL request was "
+                "made. Check the setting in your MCP client; never paste the key into a chat."
+            ),
+        )
     if isinstance(error, CalRejectedInputError):
         return PublicToolError(
             kind=PublicErrorKind.INVALID_INPUT,
@@ -129,12 +179,13 @@ def classify_public_tool_error(operation: str, error: BaseException) -> PublicTo
         )
     if isinstance(error, CalRateLimitCooldownError):
         # A 429 pause may be retried after it ends. CAL asks clients to stop after a
-        # 403 (R-103), so a pause started by one is not advertised as retryable.
+        # 403 (R-103), so a pause started by one is not advertised as retryable; nor is
+        # one that a CAL API 429 started, for API requests: it may be the daily quota.
         return PublicToolError(
             kind=PublicErrorKind.UPSTREAM_HTTP,
             operation=operation,
             upstream_reached=False,
-            retryable=error.status_code == 429,
+            retryable=error.status_code == 429 and not error.api_stop,
             message=_safe_message(error),
             status_code=error.status_code,
         )
@@ -159,7 +210,27 @@ def classify_public_tool_error(operation: str, error: BaseException) -> PublicTo
                 f"{error.cooldown_seconds} seconds and does not retry automatically. "
             )
         )
-        if (
+        api = source_url is not None and urlsplit(source_url).path in _API_PATHS
+        if api and error.status_code == 401:
+            message = (
+                "CAL rejected the configured CAL API key (HTTP 401: missing, malformed or "
+                "unknown key). Check the CAL_API_KEY setting of the cal-mcp server. "
+                f"{_NO_FALLBACK} Key guide: {CAL_API_GUIDE_URL}"
+            )
+        elif api and error.status_code == 403:
+            message = (
+                "CAL refused the configured CAL API key (HTTP 403: key revoked, expired, or "
+                f"not authorized for this endpoint). {paused}Ask the CAL project about the "
+                f"key. {_STOP} Key guide: {CAL_API_GUIDE_URL}"
+            )
+        elif api and error.status_code == 429:
+            # Keep the cooldown and Retry-After details built above, in the same order.
+            details = message.removeprefix("CAL returned HTTP 429")
+            message = (
+                "CAL's API daily quota is used up or its rate limit was hit (HTTP 429; the "
+                f"daily quota resets at 00:00 UTC){details}. {_STOP}"
+            )
+        elif (
             source_url is not None
             and error.status_code == 403
             and urlsplit(source_url).path in _WORD_ANALYSIS_PATHS
@@ -182,7 +253,10 @@ def classify_public_tool_error(operation: str, error: BaseException) -> PublicTo
             kind=PublicErrorKind.UPSTREAM_HTTP,
             operation=operation,
             upstream_reached=True,
-            retryable=error.status_code == 429 or error.status_code in _TRANSIENT_STATUS_CODES,
+            # An API 429 may be a daily quota that lasts until 00:00 UTC, which CAL does not
+            # distinguish from its rate limit: no automatic retry (D-031).
+            retryable=(error.status_code == 429 and not api)
+            or error.status_code in _TRANSIENT_STATUS_CODES,
             message=_safe_text(message),
             source_url=source_url,
             status_code=error.status_code,

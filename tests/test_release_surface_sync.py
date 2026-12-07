@@ -41,14 +41,43 @@ async def test_current_release_surface_matches_actual_runtime_registry(
     assert len(release_surface.V01_PUBLIC_TOOLS) == 36
     assert (
         release_surface.V01_PUBLIC_TOOLS | {"cal_bibliography_recent"}
+        == release_surface.V02_PUBLIC_TOOLS
+    )
+    assert {"cal_token_analysis_api"} == release_surface.UNRELEASED_PUBLIC_TOOLS
+    assert (
+        release_surface.V02_PUBLIC_TOOLS | release_surface.UNRELEASED_PUBLIC_TOOLS
         == release_surface.CURRENT_PUBLIC_TOOLS
     )
+    assert not release_surface.V02_PUBLIC_TOOLS & release_surface.UNRELEASED_PUBLIC_TOOLS
 
     server_module = importlib.import_module("cal_mcp.server")
     async with Client(server_module.mcp, raise_exceptions=True) as client:
         actual = frozenset(tool.name for tool in (await client.list_tools()).tools)
 
     assert actual == release_surface.CURRENT_PUBLIC_TOOLS
+
+
+def test_release_gate_rejects_a_tag_until_unreleased_tools_are_covered() -> None:
+    """The tagged preflight pins 37 tools and full smoke coverage, so it fails for now."""
+    release_surface = _load_release_surface()
+    workflow = (Path(__file__).resolve().parents[1] / ".github/workflows/release.yml").read_text(
+        encoding="utf-8"
+    )
+    assert "assert len(CURRENT_PUBLIC_TOOLS) == 37" in workflow
+    assert "assert base | extra | dependent == CURRENT_PUBLIC_TOOLS" in workflow
+    assert len(release_surface.CURRENT_PUBLIC_TOOLS) != 37
+
+    from cal_mcp.pre_release_followup_smoke import STEPS
+    from cal_mcp.pre_release_smoke import BATCH_CASES
+    from cal_mcp.stdio_live_smoke import DEFAULT_SMOKE_CASES
+
+    covered = (
+        {case.tool for case in DEFAULT_SMOKE_CASES}
+        | {case.tool for case in BATCH_CASES}
+        | {step.tool for step in STEPS}
+    )
+    assert covered == release_surface.V02_PUBLIC_TOOLS
+    assert not covered & release_surface.UNRELEASED_PUBLIC_TOOLS
 
 
 def test_surface_equality_rejects_equal_count_name_drift() -> None:

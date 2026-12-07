@@ -1,0 +1,53 @@
+{
+ "coord": "620570101",
+ "word_num": 2,
+ "type": "parse",
+ "has_variant_note": false,
+ "speculative_reading": false,
+ "variants": [
+  {
+   "variant_number": 1,
+   "variant_count": 1,
+   "omitted": false,
+   "morphemes": [
+    {
+     "type": "lemma",
+     "lemma": "d_",
+     "pos_code": "p",
+     "binyan_label": null,
+     "lookup_key": "d_ p",
+     "no_match": false,
+     "entries": [
+      {
+       "redirect_from": "d_ p",
+       "redirect_to": "dy p",
+       "meanings_found": true,
+       "header": {
+        "cal_lemma": "dy p",
+        "formal_shape": "dy",
+        "pos": "prep.",
+        "vocalized_shape": "",
+        "is_verb": false,
+        "homonym_number": null,
+        "primary_gloss": "of, genitive particle"
+       },
+       "senses_status": "excluded",
+       "senses_excluded_reason": "too frequent, with too many meanings: its senses are deliberately not returned, so that they do not obscure the semantics of the content words",
+       "senses": []
+      }
+     ]
+    },
+    {
+     "type": "proper_noun",
+     "lemma": "y$w(",
+     "code": "PN",
+     "category": "Personal name",
+     "lookup_key": "y$w( PN",
+     "description": null,
+     "xref": null,
+     "xref_description": null
+    }
+   ]
+  }
+ ]
+}

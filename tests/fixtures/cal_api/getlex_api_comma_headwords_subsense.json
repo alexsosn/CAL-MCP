@@ -1,0 +1,61 @@
+{
+ "coord": "5101801011",
+ "word_num": 0,
+ "type": "parse",
+ "has_variant_note": false,
+ "speculative_reading": false,
+ "variants": [
+  {
+   "variant_number": 1,
+   "variant_count": 1,
+   "omitted": false,
+   "morphemes": [
+    {
+     "type": "lemma",
+     "lemma": "nbw)h",
+     "pos_code": "N02",
+     "binyan_label": "noun sg. emphatic",
+     "lookup_key": "nbw)h N",
+     "no_match": false,
+     "entries": [
+      {
+       "redirect_from": null,
+       "redirect_to": null,
+       "meanings_found": true,
+       "header": {
+        "cal_lemma": "nbw)h N",
+        "formal_shape": "nbwˀh, nbwˀtˀ",
+        "pos": "n.f.",
+        "vocalized_shape": "",
+        "is_verb": false,
+        "homonym_number": null,
+        "primary_gloss": "prophecy"
+       },
+       "senses_status": "available",
+       "senses_excluded_reason": null,
+       "senses": [
+        {
+         "binyan_label": null,
+         "top": {
+          "hier": "",
+          "hlevel": 1,
+          "gloss_html": "prophecy",
+          "dialect_html": "<dial dnumber=\"31\">BA-Ez</dial>, <dial dnumber=\"51\">JLAtg</dial>, <dial dnumber=\"54\">PTA</dial>, <dial dnumber=\"55\">CPA</dial>, <dial dnumber=\"71\">JBA</dial>, <dial dnumber=\"81\">LJLA</dial>"
+         },
+         "subs": [
+          {
+           "hier": "a",
+           "hlevel": 2,
+           "gloss_html": "prophetic book",
+           "dialect_html": "<dial dnumber=\"71\">JBA</dial>"
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
