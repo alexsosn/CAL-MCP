@@ -1,6 +1,6 @@
 # Getting started
 
-**Version guide:** The published v0.1.0 tool set has 36 operations; v0.2.0 has 37 and passed the full tagged live smoke, and v0.2.1 added the word-analysis limit agreed with CAL. [v0.2.2](https://github.com/alexsosn/CAL-MCP/releases/tag/v0.2.2) keeps all 37 and follows CAL's published [Automated Access Policy](https://cal.huc.edu/automated-access.html); install it from [PyPI](https://pypi.org/project/cal-mcp/0.2.2/). See [Installation](installation.md).
+**Version guide:** The published v0.1.0 tool set has 36 operations; v0.2.0 has 37 and passed the full tagged live smoke, and v0.2.1 added the word-analysis limit agreed with CAL. v0.2.2 keeps all 37 and follows CAL's published [Automated Access Policy](https://cal.huc.edu/automated-access.html). [v0.3.0](https://github.com/alexsosn/CAL-MCP/releases/tag/v0.3.0) adds `cal_token_analysis_api` (38 tools), which needs your own CAL API key; install it from [PyPI](https://pypi.org/project/cal-mcp/0.3.0/). See [Installation](installation.md).
 
 CAL-MCP works best when each tool call corresponds to one explicit research step. Start with the narrowest operation that answers the immediate question, then pass CAL-returned identifiers into a second tool only when you actually need the next layer of context.
 
@@ -45,6 +45,12 @@ A text page preserves CAL machine coordinates and token positions. A separate to
 cal_token_analysis(coordinate="7102601002203", word_index=0)
 ```
 
+With your own CAL API key, `cal_token_analysis_api` (v0.3.0 and later) takes the same coordinate and token index and returns CAL's structured analysis from its JSON API, with every sense and dialect. Without a key it makes no CAL request and explains how to ask the CAL project for one; see [Configuration](configuration.md#cal-api-key-optional).
+
+```text
+cal_token_analysis_api(coordinate="11200204", word_index=6)
+```
+
 CAL-MCP never analyses every token on a page automatically.
 
 See [Texts](tools/texts.md), [Token analysis](tools/token-analysis.md), and [Corpus context](guides/corpus-context.md).
@@ -70,7 +76,7 @@ Choose the workflow that matches the identifier you have:
 - search one exact CAL text/subject tag with `cal_bibliography_keyword`;
 - search one exact CAL lemma key with `cal_bibliography_lemma`.
 
-The published `cal-mcp==0.1.0` includes the four targeted bibliography operations above. Published **v0.2.0**, **v0.2.1** and **v0.2.2** also provide CAL's ordered, bounded recent-bibliography snapshot:
+The published `cal-mcp==0.1.0` includes the four targeted bibliography operations above. Published **v0.2.0** and later, including **v0.3.0**, also provide CAL's ordered, bounded recent-bibliography snapshot:
 
 ```text
 cal_bibliography_recent()

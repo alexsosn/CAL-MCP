@@ -1,6 +1,6 @@
 # Installation
 
-**Version guide:** Published [`cal-mcp==0.1.0`](https://pypi.org/project/cal-mcp/0.1.0/) has 36 tools; [v0.2.0](https://github.com/alexsosn/CAL-MCP/releases/tag/v0.2.0) has 37 and passed all 47 live scenarios in [release run 47001268962](https://github.com/alexsosn/CAL-MCP/actions/runs/47001268962). [v0.2.1](https://github.com/alexsosn/CAL-MCP/releases/tag/v0.2.1) retains those tools, adds the fixed six-request `getlex.php` ceiling, and passed the strict 47-scenario gate with a positive token analysis in [release run 47080434606](https://github.com/alexsosn/CAL-MCP/actions/runs/47080434606) before [PyPI](https://pypi.org/project/cal-mcp/0.2.1/) publication. [v0.2.2](https://github.com/alexsosn/CAL-MCP/releases/tag/v0.2.2) keeps the 37 tools and follows CAL's published [Automated Access Policy](https://cal.huc.edu/automated-access.html): one request at a time, word-analysis, KWIC and concordance pages more than 10 seconds apart, and a pause after HTTP 403 or 429. The release pipeline publishes it to [PyPI](https://pypi.org/project/cal-mcp/0.2.2/) only after the same strict 47-scenario gate, with a positive token analysis, passes on the built wheel. Earlier releases do not fully follow that policy.
+**Version guide:** Published [`cal-mcp==0.1.0`](https://pypi.org/project/cal-mcp/0.1.0/) has 36 tools; [v0.2.0](https://github.com/alexsosn/CAL-MCP/releases/tag/v0.2.0) has 37 and passed all 47 live scenarios in [release run 47001268962](https://github.com/alexsosn/CAL-MCP/actions/runs/47001268962). [v0.2.1](https://github.com/alexsosn/CAL-MCP/releases/tag/v0.2.1) retains those tools, adds the fixed six-request `getlex.php` ceiling, and passed the strict 47-scenario gate with a positive token analysis in [release run 47080434606](https://github.com/alexsosn/CAL-MCP/actions/runs/47080434606) before [PyPI](https://pypi.org/project/cal-mcp/0.2.1/) publication. [v0.2.2](https://github.com/alexsosn/CAL-MCP/releases/tag/v0.2.2) keeps the 37 tools and follows CAL's published [Automated Access Policy](https://cal.huc.edu/automated-access.html): one request at a time, word-analysis, KWIC and concordance pages more than 10 seconds apart, and a pause after HTTP 403 or 429. It was published to [PyPI](https://pypi.org/project/cal-mcp/0.2.2/) after the same strict 47-scenario gate, with a positive token analysis, passed on the built wheel. Earlier releases do not fully follow that policy. [v0.3.0](https://github.com/alexsosn/CAL-MCP/releases/tag/v0.3.0) adds `cal_token_analysis_api` (38 tools), CAL's structured word analysis through its JSON API with your own CAL API key. The release pipeline publishes it to [PyPI](https://pypi.org/project/cal-mcp/0.3.0/) only after the same 47 live scenarios, with a positive token analysis, and a keyless check of the new tool pass on the built wheel.
 
 The v0.1 release coordinate is `cal-mcp==0.1.0`. The repository release workflow publishes that exact version from the `v0.1.0` tag after deterministic tests, built-artifact validation, and the bounded CAL live smoke pass.
 
@@ -26,10 +26,10 @@ These historical compatibility results concern their tested artifacts, not every
 Install the exact current release:
 
 ```bash
-python -m pip install "cal-mcp==0.2.2"
+python -m pip install "cal-mcp==0.3.0"
 ```
 
-Earlier releases do not fully follow CAL's published access policy. If you must stay on `cal-mcp==0.2.1`, make one call at a time, leave at least 10 seconds between the end of one word-analysis, KWIC or concordance call and the start of the next, and stop after any HTTP 403 or 429.
+`cal-mcp==0.2.2` follows CAL's published access policy but lacks `cal_token_analysis_api`. Earlier releases do not fully follow that policy. If you must stay on `cal-mcp==0.2.1`, make one call at a time, leave at least 10 seconds between the end of one word-analysis, KWIC or concordance call and the start of the next, and stop after any HTTP 403 or 429.
 
 Avoid an unpinned install when reproducible integration metadata is required. The older v0.1.0 and v0.2.0 coordinates do not follow that policy either, and they lack the fixed `getlex.php` ceiling that v0.2.1 added.
 
@@ -78,9 +78,9 @@ Any other argument, including one combined with `--help` or `--version` and abbr
 
 See [Standalone MCP](integrations/standalone-mcp.md) for the client/process boundary and [Configuration](configuration.md) for request-policy defaults.
 
-### Optional: your CAL API key (not yet released)
+### Optional: your CAL API key
 
-No key is needed to install or run CAL-MCP, and every tool in 0.2.2 works without one. The next release adds `cal_token_analysis_api`, which uses CAL's JSON API with a personal key that you request from the CAL project. Set it as the `CAL_API_KEY` environment variable of the `cal-mcp` server in your MCP client's settings and restart the server. Do not paste the key into a chat, a URL or a shared file. See [Configuration](configuration.md#cal-api-key-optional) for an example, how to request a key and how the key is protected.
+No key is needed to install or run CAL-MCP, and every tool except `cal_token_analysis_api` works without one. That tool uses CAL's JSON API with a personal key that you request from the CAL project; called without a key, it makes no CAL request and returns a request email you can send. Set the key as the `CAL_API_KEY` environment variable of the `cal-mcp` server in your MCP client's settings and restart the server. Do not paste the key into a chat, a URL or a shared file. See [Configuration](configuration.md#cal-api-key-optional) for an example, how to request a key and how the key is protected.
 
 ## Proxy and CA troubleshooting for MCP clients
 

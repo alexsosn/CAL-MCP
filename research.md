@@ -1797,3 +1797,16 @@ CAL publishes a [JSON API guide](https://cal.huc.edu/cal-api-guide.html) for pre
 So, of the issues listed in #403, issue 1 (HTML before the JSON) and issue 6 (excluded senses look missing) are fixed by CAL; 2, 3, 4, 5, 8 and 9 stand; 7 was withdrawn. The API fixtures in `tests/fixtures/cal_api/` are reduced from the afternoon responses.
 
 **Requests for this record:** two GETs of the guide, 15 `getlex_api.php` calls and one `getlex_line_api.php` call (25 units), and the one refused `getlex.php` request above. **Implication:** see D-031.
+
+## R-106 — CAL's API guide documents `pos_description` before the API sends it (2026-12-08, #403)
+
+Re-read before the v0.3.0 release: CAL's [JSON API guide](https://cal.huc.edu/cal-api-guide.html), fetched on 2026-12-08 at 20:48 UTC with `CAL-MCP/0.3.0 (+https://github.com/alexsosn/CAL-MCP)`, had changed again since R-105 (`Last-Modified: Mon, 07 Dec 2026 23:11:36 GMT`). Compared with the 19:07 UTC copy:
+
+- **New field.** A `lemma` morpheme has `pos_description`, "the decoded part-of-speech and form information taken from pos_code", for example `verb G`, `noun sg. emphatic` or `adj. sg. abs. or construct`, and `null` "for other parts of speech". The guide gives this field to lemma morphemes only.
+- **`binyan_label` clarified.** The guide already described it as the short stem tag (R-105); it now adds that it has "the same form on a lemma morpheme and inside senses" and is `null` for every morpheme that is not a verb. It documents the field for lemma morphemes and senses only, not for proper nouns or the other morpheme types. This answers #403 issue 3 in the guide.
+- **New section** on parsing-data lemma strings and how CAL derives `lookup_key` from them: split on `+` or `;`, keep the lemma and only the part-of-speech letter, change `T` to `+`, and `P`, `a` and `n` to `R`, `X` and `b`; proper names (`PN`, `GN`) are not converted, and the reverse conversion cannot recover the digits.
+- Wording only: `prose_comment`, `redirect_from`/`redirect_to` and `meanings_found` no longer name CAL's internal tables.
+
+**Live check** (20:48 UTC, 2 `getlex_api.php` calls 11 s apart, 2 units, the key only in `X-API-Key`): `11200204`/6 and `56000112010`/0 returned HTTP 200 bodies identical to the 2026-12-07 19:07 UTC responses: no `pos_description`, and morpheme-level `binyan_label` still `noun sg. abs. or construct` and `verb G`. CAL has documented the change but not yet deployed it.
+
+**Implication.** `cal_token_analysis_api` checked CAL's answer against exact field sets, so the documented field would have failed every call as `parser_drift` once CAL sends it, and the guide had changed twice in two days. Before the 0.3.0 tag the tool was changed to pass CAL's JSON on as CAL sends it, checking only that the answer is a JSON object about the requested word (D-031, item 2). The documented shape, with `pos_description` optional on lemma morphemes, moved to `tests/cal_api_documented_shape.py`, which the opt-in keyed live test runs to notice CAL's next change.

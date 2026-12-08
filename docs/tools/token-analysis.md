@@ -106,7 +106,7 @@ v0.2.1 enforces the six-per-minute ceiling but not the 10-second spacing, which 
 
 ## Structured analysis with your own CAL API key
 
-**Not in any release yet.** `cal_token_analysis_api` is on the main branch and will ship in the next release; v0.2.2 does not have it.
+`cal_token_analysis_api` was added in v0.3.0; earlier releases do not have it.
 
 ```text
 cal_token_analysis_api(
@@ -186,14 +186,15 @@ CAL-MCP never sends the email; you send it yourself if you want a key. A `CAL_AP
 }
 ```
 
-- `analysis` keeps CAL's field names and values as the [API guide](https://cal.huc.edu/cal-api-guide.html) documents them. CAL-MCP adds only `gloss_text` and `dialect_text`, the text of `gloss_html` and `dialect_html` without markup and with character references decoded. Morphemes have the types `lemma`, `proper_noun`, `non_aramaic`, `part_of_previous_word` and `incomplete`. A redirected lemma has `redirect_from` and `redirect_to`; its `header` and senses describe the target. A lemma with `no_match: true` has no entries.
+- `analysis` is CAL's JSON as CAL sends it, including any field CAL adds after the [API guide](https://cal.huc.edu/cal-api-guide.html) and this page were written; only CAL's echo of the word (`coord`, `word_num`) moves to `coordinate` and `word_index`. CAL-MCP adds only `gloss_text` and `dialect_text` after each `gloss_html` and `dialect_html` text: the same text without markup and with character references decoded. A text field is `null` if the markup has a tag or attribute CAL-MCP does not know, a comment or an unfinished tag, and is not added if the HTML field is not text or CAL already sends a field of that name; the HTML field always has everything. Morphemes have the types `lemma`, `proper_noun`, `non_aramaic`, `part_of_previous_word` and `incomplete`. A redirected lemma has `redirect_from` and `redirect_to`; its `header` and senses describe the target. A lemma with `no_match: true` has no entries.
+- CAL's guide, updated on 2026-12-07, adds `pos_description` to `lemma` morphemes: the decoded part of speech and form, such as `verb G` or `noun sg. emphatic`, which CAL so far sends in `binyan_label`. `binyan_label` then holds only the short stem tag (`G`, `D`, `C`, …), and `null` for a morpheme that is not a verb. CAL had not made this change on 2026-12-08. When it does, the tool passes the new values on without a CAL-MCP release.
 - Each entry's `senses_status` says why `senses` is empty or not: `available` (senses returned), `excluded` (CAL deliberately withholds the senses of very frequent lemmas such as `w_ c` and `dy p`, as its word-analysis page does, and `senses_excluded_reason` says so), `none_on_file` (no senses in the lexicon) or `no_lexicon_entry` (no lexicon row; `header` is `null`). An excluded lemma is not missing data; its `header` still gives the headword and primary gloss.
 - `analysis.type` is `parse`, or `prose_comment` with CAL's `form` and `comment` for a word CAL explains in prose. CAL's guide documents `prose_comment`, but CAL-MCP has not yet observed one.
-- `status: "not_found"` with `analysis: null` is CAL's "there is no data for this word" answer (HTTP 404). As with `cal_token_analysis`, it does not show that the coordinate or word exists.
+- `status: "not_found"` is CAL's "there is no data for this word" answer (HTTP 404); `analysis` is then CAL's answer as sent, such as `{"error": "there is no data for this word …"}`. As with `cal_token_analysis`, it does not show that the coordinate or word exists.
 - `quota` is CAL's remaining daily allowance and limit from the response headers. It is `null` when the result came from CAL-MCP's cache, which uses none of the allowance, or when CAL sent no quota headers; either field can also be `null` on its own if its header is missing or not a number. A call that shared an identical request already in flight reports that request's quota.
 - `provenance.source_url` is CAL's word-analysis page for the same token, the page a reader can open and cite. `provenance.api_url` is the API request, which carries no key.
 
-CAL-MCP checks the whole response against the documented shape. An unknown field, a missing field, a wrong type or a `coord`/`word_num` that does not match the request fails as `parser_drift`, as for the HTML tools.
+CAL's API is new and still changing, so CAL-MCP does not hold CAL's answer to the documented shape: a field, morpheme type or value that CAL adds later is passed on as CAL sends it, for the assistant to read with the guide. The call fails as `parser_drift` only if CAL's answer cannot be passed on safely: CAL answers with a status other than 200 or 404; the answer is not UTF-8 JSON (`NaN`, infinite numbers and unpaired surrogates included), not an object, repeats a key or nests more than 64 levels; it is about another word (`coord` or `word_num` differs); a 404 lacks CAL's `error` text; or it contains your API key anywhere, which CAL-MCP never passes on.
 
 ### Requests, quota and errors
 

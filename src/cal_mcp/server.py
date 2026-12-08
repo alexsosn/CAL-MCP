@@ -543,13 +543,15 @@ async def cal_token_analysis_api(
     server. Without a key it returns an ``api_key_required`` error, with ``key_request``
     guidance for asking the CAL project for a key, and makes no CAL request.
 
-    ``analysis`` keeps CAL's own field names: manuscript ``variants``, each a list of
+    ``analysis`` is CAL's JSON as CAL sends it: manuscript ``variants``, each a list of
     ``morphemes`` (``lemma``, ``proper_noun``, ``non_aramaic``, ``part_of_previous_word`` or
     ``incomplete``); a lemma's dictionary ``entries`` with ``header``, ``senses_status`` and
-    every sense, with sub-senses and dialects. ``senses_status`` ``excluded`` means CAL
-    deliberately withholds a very frequent lemma's senses (``senses_excluded_reason`` says
-    why); it is not missing data. ``gloss_html`` and ``dialect_html`` are CAL's markup;
-    ``gloss_text`` and ``dialect_text`` are the same text without markup. ``quota`` is CAL's
+    every sense, with sub-senses and dialects. CAL's API is new and may add fields or values
+    not listed here; CAL's guide (https://cal.huc.edu/cal-api-guide.html) explains them.
+    ``senses_status`` ``excluded`` means CAL deliberately withholds a very frequent lemma's
+    senses (``senses_excluded_reason`` says why); it is not missing data. ``gloss_html`` and
+    ``dialect_html`` are CAL's markup; ``gloss_text`` and ``dialect_text`` are the same text
+    without markup, or null if the markup has a tag CAL-MCP does not know. ``quota`` is CAL's
     remaining daily allowance from a live response, or null when the result came from
     CAL-MCP's cache (no allowance used). ``provenance.source_url`` is CAL's word-analysis page
     for people; ``provenance.api_url`` is the API request, which carries no key.

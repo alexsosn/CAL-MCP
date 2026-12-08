@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from cal_mcp.release_surface import V01_PUBLIC_TOOLS, V02_PUBLIC_TOOLS
+from cal_mcp.release_surface import V01_PUBLIC_TOOLS, V02_PUBLIC_TOOLS, V03_PUBLIC_TOOLS
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -17,10 +17,11 @@ def _read(path: str) -> str:
 def test_user_facing_versioned_tool_counts_match_both_manifests() -> None:
     assert len(V01_PUBLIC_TOOLS) == 36
     assert len(V02_PUBLIC_TOOLS) == 37
+    assert len(V03_PUBLIC_TOOLS) == 38
     assert {"cal_bibliography_recent"} == V02_PUBLIC_TOOLS - V01_PUBLIC_TOOLS
 
+    # The README states only the current count (test_docs_contract); these keep the history.
     for path in (
-        "README.md",
         "docs/index.md",
         "docs/installation.md",
         "docs/integrations/standalone-mcp.md",
@@ -29,6 +30,7 @@ def test_user_facing_versioned_tool_counts_match_both_manifests() -> None:
         # Each count must refer to its version, not an unrelated nearby number.
         assert re.search(r"v?0\.1\.0[\s\S]{0,160}\b36\b", content, re.IGNORECASE), path
         assert re.search(r"v?0\.2\.0[\s\S]{0,180}\b37(?:th)?\b", content, re.IGNORECASE), path
+        assert re.search(r"v?0\.3\.0[\s\S]{0,120}\b38\b", content, re.IGNORECASE), path
 
     changelog = _read("CHANGELOG.md")
     assert "## 0.1.0" in changelog

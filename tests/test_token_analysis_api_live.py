@@ -3,9 +3,11 @@
 Skipped unless both CAL_MCP_LIVE_API_SMOKE=1 and CAL_API_KEY are set in the environment, so
 normal and CI runs make no CAL request and need no key. When enabled it makes one tool call:
 one getlex_api.php request (one unit of the key's daily quota; a transient 5xx is retried
-once) through the real server, and checks
-that CAL's answer parses and that the key appears nowhere in the result. Never store a key in
-the repository, a workflow or a CI secret for this check.
+once) through the real server, and checks that CAL answers for the word, that the key appears
+nowhere in the result, and that the analysis still has the shape CAL's guide documents. The
+tool passes CAL's JSON on whatever its shape (D-031); a shape difference here means CAL's API
+changed and docs/tools/token-analysis.md and tests/cal_api_documented_shape.py need updating.
+Never store a key in the repository, a workflow or a CI secret for this check.
 """
 
 from __future__ import annotations
@@ -16,6 +18,7 @@ import os
 from typing import Any
 
 import pytest
+from cal_api_documented_shape import documented_shape_differences
 from mcp import Client
 
 from cal_mcp.api_key import CAL_API_KEY_ENV, ApiKeySetting, ApiKeyStatus, CalApiKey
@@ -76,3 +79,5 @@ async def test_one_live_word_analysis_through_the_api() -> None:
     assert provenance["source_url"] == "https://cal.huc.edu/getlex.php?coord=11200204&word=6"
     assert provenance["api_url"].startswith("https://cal.huc.edu/getlex_api.php?")
     assert provenance["retrieved_via"] == "cal_json_api"
+    differences = documented_shape_differences(payload["analysis"])
+    assert differences == [], "CAL's API changed; update the docs and the documented shape"

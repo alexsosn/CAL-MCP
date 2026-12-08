@@ -43,12 +43,15 @@ async def test_current_release_surface_matches_actual_runtime_registry(
         release_surface.V01_PUBLIC_TOOLS | {"cal_bibliography_recent"}
         == release_surface.V02_PUBLIC_TOOLS
     )
-    assert {"cal_token_analysis_api"} == release_surface.UNRELEASED_PUBLIC_TOOLS
     assert (
-        release_surface.V02_PUBLIC_TOOLS | release_surface.UNRELEASED_PUBLIC_TOOLS
+        release_surface.V02_PUBLIC_TOOLS | {"cal_token_analysis_api"}
+        == release_surface.V03_PUBLIC_TOOLS
+    )
+    assert frozenset() == release_surface.UNRELEASED_PUBLIC_TOOLS
+    assert (
+        release_surface.V03_PUBLIC_TOOLS | release_surface.UNRELEASED_PUBLIC_TOOLS
         == release_surface.CURRENT_PUBLIC_TOOLS
     )
-    assert not release_surface.V02_PUBLIC_TOOLS & release_surface.UNRELEASED_PUBLIC_TOOLS
 
     server_module = importlib.import_module("cal_mcp.server")
     async with Client(server_module.mcp, raise_exceptions=True) as client:
@@ -57,27 +60,31 @@ async def test_current_release_surface_matches_actual_runtime_registry(
     assert actual == release_surface.CURRENT_PUBLIC_TOOLS
 
 
-def test_release_gate_rejects_a_tag_until_unreleased_tools_are_covered() -> None:
-    """The tagged preflight pins 37 tools and full smoke coverage, so it fails for now."""
+def test_release_gate_covers_every_current_tool() -> None:
+    """The tagged preflight pins the current tool count and full installed-wheel coverage."""
     release_surface = _load_release_surface()
     workflow = (Path(__file__).resolve().parents[1] / ".github/workflows/release.yml").read_text(
         encoding="utf-8"
     )
-    assert "assert len(CURRENT_PUBLIC_TOOLS) == 37" in workflow
-    assert "assert base | extra | dependent == CURRENT_PUBLIC_TOOLS" in workflow
-    assert len(release_surface.CURRENT_PUBLIC_TOOLS) != 37
+    assert "assert len(CURRENT_PUBLIC_TOOLS) == 38" in workflow
+    assert "assert base | extra | dependent | keyless == CURRENT_PUBLIC_TOOLS" in workflow
+    assert len(release_surface.CURRENT_PUBLIC_TOOLS) == 38
+    assert not release_surface.UNRELEASED_PUBLIC_TOOLS
 
+    from cal_mcp.keyless_api_smoke import KEYLESS_API_CASE
     from cal_mcp.pre_release_followup_smoke import STEPS
     from cal_mcp.pre_release_smoke import BATCH_CASES
     from cal_mcp.stdio_live_smoke import DEFAULT_SMOKE_CASES
 
-    covered = (
+    live = (
         {case.tool for case in DEFAULT_SMOKE_CASES}
         | {case.tool for case in BATCH_CASES}
         | {step.tool for step in STEPS}
     )
-    assert covered == release_surface.V02_PUBLIC_TOOLS
-    assert not covered & release_surface.UNRELEASED_PUBLIC_TOOLS
+    # The live batches cover the published 0.2 surface; the API tool is checked without a
+    # key, because no CAL API key may be stored in CI (D-031).
+    assert live == release_surface.V02_PUBLIC_TOOLS
+    assert live | {KEYLESS_API_CASE.tool} == release_surface.CURRENT_PUBLIC_TOOLS
 
 
 def test_surface_equality_rejects_equal_count_name_drift() -> None:

@@ -27,22 +27,16 @@ def test_readme_tool_table_matches_current_surface() -> None:
     assert {"cal_bibliography_recent"} == V02_PUBLIC_TOOLS - V01_PUBLIC_TOOLS
 
     # Scope this to the table, not to other documentation or references.
-    table = readme.split("## What you can do", 1)[1].split("## Versions", 1)[0]
+    table = readme.split("## What you can do", 1)[1].split("\n## ", 1)[0]
     assert set(re.findall(r"`(cal_[a-z0-9_]+)`", table)) == CURRENT_PUBLIC_TOOLS
-    # The tool new in 0.2.0 must say so, and the README must not pin superseded releases.
-    recent_rows = [line for line in table.splitlines() if "`cal_bibliography_recent`" in line]
-    assert len(recent_rows) == 1
-    assert "0.2.0" in recent_rows[0]
     # A tool on main but in no release must say so in its row.
     for tool in UNRELEASED_PUBLIC_TOOLS:
         rows = [line for line in table.splitlines() if f"`{tool}`" in line]
         assert len(rows) == 1, tool
         assert "not yet released" in rows[0], tool
+    # The README is a new user's landing page: it pins only the current release.
     assert "cal-mcp==0.2.0" not in readme
-    # 0.2.1 is the latest published release; no stale release-candidate wording.
-    assert "https://github.com/alexsosn/CAL-MCP/releases/tag/v0.2.1" in readme
     assert "release candidate" not in readme.lower()
-    assert "0.2.0" in readme
     assert "0.2.0.dev0" not in readme
 
 
@@ -71,8 +65,9 @@ def test_getting_started_distinguishes_new_bibliography_from_published_v01() -> 
 
 
 def test_public_integration_docs_distinguish_merged_agora_from_unpublished_marketplace() -> None:
+    # The README leaves Agora out: a new user installs CAL-MCP directly.
+    assert "agora" not in _doc("README.md").lower()
     for path in (
-        "README.md",
         "docs/index.md",
         "docs/limitations.md",
         "docs/integrations/standalone-mcp.md",
@@ -111,13 +106,13 @@ def test_future_package_readme_does_not_repeat_stale_pypi_release_claims() -> No
     assert "No versioned release has been published yet" not in readme
     assert "active pre-release development" not in readme
     # The README is the PyPI long description, frozen at tag time: pin the release in its
-    # final form and warn that earlier releases do not follow CAL's published policy.
-    assert 'pip install "cal-mcp==0.2.2"' in readme
-    assert 'pip install "cal-mcp==0.2.1"' not in readme
-    assert 'pip install "cal-mcp==0.1.0"' not in readme
-    assert "does not list 0.2.2 yet" not in readme
-    assert "https://github.com/alexsosn/CAL-MCP/releases/tag/v0.2.2" in readme
-    assert "Earlier releases do not fully follow CAL's published" in readme
+    # final form and warn that releases before 0.2.2 do not follow CAL's published policy.
+    assert 'pip install "cal-mcp==0.3.0"' in readme
+    for older in ("0.1.0", "0.2.1", "0.2.2"):
+        assert f'pip install "cal-mcp=={older}"' not in readme
+    assert "does not list 0.3.0 yet" not in readme
+    assert "https://github.com/alexsosn/CAL-MCP/releases/tag/v0.3.0" in readme
+    assert "releases before 0.2.2 do not fully follow CAL's Automated Access Policy" in readme
     checklist = _doc("wiki/release-checklist.md")
     assert "long description" in checklist
     assert "METADATA" in checklist

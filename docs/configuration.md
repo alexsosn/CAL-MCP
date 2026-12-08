@@ -197,19 +197,19 @@ CAL's policy says: "Heavy pages, such as KWIC concordances, need more spacing. C
 | `cal_targum_concordance_examples` | `show1dialectKWIC.php` |
 | `cal_targum_reflex_examples` | `getOMT.php` (Onqelos), `getNMT.php` (Neofiti) |
 | `cal_token_analysis` (word analysis) | `getlex.php` |
-| `cal_token_analysis_api` (word analysis with an API key; not yet released) | `getlex_api.php` |
+| `cal_token_analysis_api` (word analysis with an API key, v0.3.0 and later) | `getlex_api.php` |
 
 `showKWIC.php`, the CAL page behind a concordance row's `kwic_url`, is covered too, although no tool requests it. Each of these requests starts strictly more than 10 seconds after the previous one of any of these kinds returned, so after a KWIC search, its full context, a concordance or a word analysis waits until more than 10 seconds have passed since the earlier request returned (15 seconds by default if that request failed). Ordinary pages, including gloss, citation and text searches, are served meanwhile and keep the ordinary policy: one request at a time, three seconds between starts and at most eight starts per 60 seconds. Because requests are sent one at a time, a slow KWIC page also delays the next request until it has returned. At most six of these requests may wait or be in flight together; a seventh fails at once with `local_rate_limit`. The installed-wheel release smoke additionally waits 60 seconds between CAL-backed cases. This rule changes only on CAL's word or evidence: it is relaxed if CAL says these pages need less, tightened if CAL gives a longer figure or returns 403 or 429 for them, and extended if CAL returns 403 or 429 for other pages. The published v0.2.1 release does not apply this spacing to KWIC and concordance pages; with that release, leave at least 10 seconds between the end of one such call and the start of the next yourself.
 
 ## CAL API key (optional)
 
-**Not in any release yet**: the main branch reads this setting; v0.2.2 does not.
+v0.3.0 and later read this setting; earlier releases do not have `cal_token_analysis_api`.
 
 CAL issues personal keys for its [JSON API](https://cal.huc.edu/cal-api-guide.html). With a key, [`cal_token_analysis_api`](tools/token-analysis.md#structured-analysis-with-your-own-cal-api-key) returns CAL's structured analysis of a word. Every other tool works without one, and CAL-MCP never needs a key to start.
 
 **Getting a key.** Ask the CAL project, as the [API guide](https://cal.huc.edu/cal-api-guide.html) says. When `cal_token_analysis_api` is called without a key, its `api_key_required` error carries a `key_request` field with CAL's contact address, a subject and a request email to fill in with your name, affiliation and intended use. CAL-MCP never sends it for you.
 
-**Setting the key.** CAL-MCP reads the key once, when the server starts, from the `CAL_API_KEY` environment variable of the `cal-mcp` process. Set it in your MCP client's server settings, then restart the client or the server. For a client configured with JSON:
+**Setting the key.** CAL-MCP reads the key once, when the server starts, from the `CAL_API_KEY` environment variable of the `cal-mcp` process. Set it in your MCP client's server settings, then restart the client or the server. For a client configured with JSON, such as Claude Desktop or Cursor:
 
 ```json
 {
@@ -220,6 +220,23 @@ CAL issues personal keys for its [JSON API](https://cal.huc.edu/cal-api-guide.ht
     }
   }
 }
+```
+
+**Claude Code.** Add the server again with the key (use the scope you added it with):
+
+```bash
+claude mcp remove --scope user cal-mcp
+claude mcp add --scope user -e CAL_API_KEY=<your CAL API key> cal-mcp -- cal-mcp
+```
+
+The key is then stored in Claude Code's settings and also stays in your shell history; keep both private.
+
+**Codex.** Add the key to the server's entry in `~/.codex/config.toml`:
+
+```toml
+[mcp_servers.cal-mcp]
+command = "cal-mcp"
+env = { CAL_API_KEY = "<your CAL API key>" }
 ```
 
 Use exactly the name `CAL_API_KEY`. On macOS and Linux environment names are case-sensitive, so a lowercase `cal_api_key` is not read (Windows ignores the case). CAL-MCP does not read `.env` files. Surrounding spaces and line breaks are removed; an empty value counts as no key.
