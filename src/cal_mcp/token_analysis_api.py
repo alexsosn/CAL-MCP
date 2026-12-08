@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import copy
 import json
+import math
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -49,7 +50,8 @@ _MAX_DEPTH = 64
 # the HTML field is still there.
 _TEXT_TAGS = frozenset({"i", "b", "small", "sup", "dial"})
 _BREAK_TAGS = frozenset({"br"})
-_UNTERMINATED_TAG = re.compile(r"<[A-Za-z!/?][^>]*\Z")
+# A tag start after the last ">" is unterminated (searched there only, so time stays linear).
+_TAG_START = re.compile(r"<[A-Za-z!/?]")
 # CAL's markup field, and the plain-text field CAL-MCP adds right after it.
 _TEXT_FIELDS = {"gloss_html": "gloss_text", "dialect_html": "dialect_text"}
 # CAL echoes the requested word; the result reports it as coordinate and word_index.
@@ -67,7 +69,8 @@ class _UnknownMarkup(Exception):
 @dataclass(frozen=True, slots=True)
 class TokenAnalysisApiPage:
     status: TokenAnalysisStatus
-    # CAL's JSON plus text fields; never mutated after parsing (results copy it).
+    # CAL's JSON plus text fields (for not_found, CAL's 404 answer); never mutated after
+    # parsing (results copy it).
     analysis: dict[str, Any] | None
 
 
@@ -135,6 +138,17 @@ class TokenAnalysisApiService:
         if self._api_key.status is not ApiKeyStatus.CONFIGURED:
             raise CalApiKeyRequiredError()
 
+        key = self._api_key.key
+        if key is None:
+            raise CalApiKeyRequiredError()
+
+        def parse(response: CalResponse) -> TokenAnalysisApiPage:
+            page = parse_token_analysis_api_response(response)
+            # CAL's answer is passed on whole, so make sure it cannot carry the key along.
+            if page.analysis is not None and _mentions(page.analysis, key.header_value()):
+                raise TokenAnalysisApiParseError("CAL API answer contains the API key")
+            return page
+
         result = await self._client.fetch(
             CalRequest(
                 method="GET",
@@ -147,7 +161,7 @@ class TokenAnalysisApiService:
                     ("hasvariant", "0"),
                 ),
             ),
-            parser=parse_token_analysis_api_response,
+            parser=parse,
             cache_namespace=_CACHE_NAMESPACE,
         )
         quota = (
@@ -182,17 +196,24 @@ class TokenAnalysisApiService:
 def parse_token_analysis_api_response(response: CalResponse) -> TokenAnalysisApiPage:
     payload = _json_object(response.body)
     if response.status_code == 404:
-        # The documented "no data for this word" answer: {"error": "..."}.
+        # The documented "no data for this word" answer, {"error": "..."}, passed on whole.
         if type(payload.get("error")) is not str:
             raise TokenAnalysisApiParseError("CAL API 404 is not its no-data answer")
-        return TokenAnalysisApiPage(TokenAnalysisStatus.NOT_FOUND, None)
-    if response.status_code != 200:
+        status, answer = TokenAnalysisStatus.NOT_FOUND, payload
+    elif response.status_code == 200:
+        coordinate, word_index = _requested_word(response.url)
+        _check_echo(payload, coordinate, word_index)
+        status = TokenAnalysisStatus.FOUND
+        answer = {key: value for key, value in payload.items() if key not in _ECHO_KEYS}
+    else:
         raise TokenAnalysisApiParseError(f"unexpected CAL API status {response.status_code}")
-
-    coordinate, word_index = _requested_word(response.url)
-    _check_echo(payload, coordinate, word_index)
-    analysis = {key: value for key, value in payload.items() if key not in _ECHO_KEYS}
-    return TokenAnalysisApiPage(TokenAnalysisStatus.FOUND, _with_text(analysis, depth=1))
+    analysis = _with_text(answer, depth=1)
+    try:
+        # A lone surrogate parses but cannot be sent on as UTF-8.
+        json.dumps(analysis, ensure_ascii=False).encode("utf-8")
+    except UnicodeEncodeError as exc:
+        raise TokenAnalysisApiParseError("CAL API response has text that is not Unicode") from exc
+    return TokenAnalysisApiPage(status, analysis)
 
 
 def _json_object(body: bytes) -> dict[str, Any]:
@@ -202,7 +223,12 @@ def _json_object(body: bytes) -> dict[str, Any]:
         raise TokenAnalysisApiParseError("CAL API response is not UTF-8") from exc
     text = text.removeprefix(_RESPONSE_PREFIX)
     try:
-        payload = json.loads(text, object_pairs_hook=_unique_keys)
+        payload = json.loads(
+            text,
+            object_pairs_hook=_unique_keys,
+            parse_constant=_not_json,
+            parse_float=_finite_float,
+        )
     except (ValueError, RecursionError) as exc:
         raise TokenAnalysisApiParseError("CAL API response is not the expected JSON") from exc
     if type(payload) is not dict:
@@ -216,6 +242,30 @@ def _unique_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
         # json.loads would otherwise keep the last value and hide the first.
         raise TokenAnalysisApiParseError("CAL API response repeats a JSON key")
     return result
+
+
+def _not_json(name: str) -> Any:
+    # json.loads accepts NaN, Infinity and -Infinity, which JSON does not allow.
+    raise TokenAnalysisApiParseError("CAL API response is not the expected JSON")
+
+
+def _finite_float(text: str) -> float:
+    value = float(text)
+    if not math.isfinite(value):
+        raise TokenAnalysisApiParseError("CAL API response has a number out of range")
+    return value
+
+
+def _mentions(value: Any, needle: str) -> bool:
+    """Whether a JSON value has ``needle`` in any string or object key."""
+
+    if isinstance(value, str):
+        return needle in value
+    if isinstance(value, list):
+        return any(_mentions(item, needle) for item in value)
+    if isinstance(value, dict):
+        return any(needle in key or _mentions(item, needle) for key, item in value.items())
+    return False
 
 
 def _requested_word(url: str) -> tuple[str, int]:
@@ -304,7 +354,7 @@ def _html_text(value: str) -> str | None:
     (as attributes) or not be text at all, so the text field is null rather than partial.
     """
     # Python versions differ on what an unterminated tag becomes.
-    if _UNTERMINATED_TAG.search(value):
+    if _TAG_START.search(value, value.rfind(">") + 1):
         return None
     extractor = _TextExtractor()
     try:

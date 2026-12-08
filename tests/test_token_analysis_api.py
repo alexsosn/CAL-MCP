@@ -6,6 +6,7 @@ import copy
 import json
 import logging
 import socket
+import time
 from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
@@ -14,6 +15,7 @@ from typing import Any
 import httpx2
 import pytest
 from cal_api_documented_shape import documented_shape_differences
+from jsonschema import Draft202012Validator  # type: ignore[import-untyped]
 from mcp import Client
 
 import cal_mcp.client as client_module
@@ -500,7 +502,16 @@ def test_fixtures_have_the_documented_shape(name: str, coordinate: str, word: in
         ((*_ENTRY, "senses_status"), "withheld", "undocumented senses_status 'withheld'"),
         ((*_ENTRY, "header", "new_field"), "x", "header: undocumented field new_field"),
         ((*_SENSE, "top", "note"), "x", "top: undocumented field note"),
-        ((*_SENSE, "subs"), {}, "senses[0].subs: not a list"),
+        ((*_SENSE, "subs"), {}, "senses[0].subs: 'dict', documented as list"),
+        ((*_SENSE, "top", "hlevel"), "1", "top.hlevel: 'str', documented as int"),
+        ((*_ENTRY, "header", "is_verb"), "false", "header.is_verb: 'str', documented as bool"),
+        (("variants", 0, "omitted"), "no", "variants[0].omitted: 'str', documented as bool"),
+        ((*_SENSE, "top"), "x", "top: 'str', documented as object"),
+        ((*_ENTRY, "header"), None, "header is null only for no_lexicon_entry"),
+        ((*_MORPHEME, "no_match"), True, "no_match disagrees with entries"),
+        (("variants",), [], "variants: empty"),
+        ((*_ENTRY, "senses_status"), "none_on_file", "senses although senses_status is none"),
+        ((*_SENSE, "top", "gloss_html"), "<u>x</u>", "top.gloss_text: null"),
     ],
 )
 def test_the_documented_shape_check_reports_what_cal_changed(
@@ -625,6 +636,7 @@ def test_plain_text_keeps_every_word(gloss_html: str, gloss_text: str) -> None:
     "gloss_html",
     [
         "x <y",  # unterminated: Python versions disagree on what becomes text
+        "a <b c < d",  # an unterminated tag before a later bare "<"
         "x <y and z> w",  # would hide "and z" as attributes of an unknown tag
         "a</",
         "<p>one</p><p>two</p>",
@@ -640,6 +652,22 @@ def test_markup_cal_does_not_use_gives_no_text_rather_than_a_partial_one(gloss_h
     top = _first_entry(page.analysis)["senses"][0]["top"]
     assert top["gloss_html"] == gloss_html
     assert top["gloss_text"] is None
+
+
+@pytest.mark.parametrize("value", [b"NaN", b"Infinity", b"-Infinity", b"1e400", b'"\\ud800"'])
+def test_values_json_cannot_carry_fail_closed(value: bytes) -> None:
+    # NaN and infinities are not JSON, and a lone surrogate cannot be sent on as UTF-8.
+    body = json.dumps(_fixture("getlex_api_simple_noun.json")).encode("utf-8")
+    body = body[:-1] + b', "extra": ' + value + b"}"
+    with pytest.raises(TokenAnalysisApiParseError):
+        parse_token_analysis_api_response(_response(body, coordinate="11200204", word=6))
+
+
+def test_long_markup_without_closing_brackets_is_quick() -> None:
+    started = time.perf_counter()
+    page = parse_token_analysis_api_response(_with_gloss("<a" * 32000 + ">"))
+    assert time.perf_counter() - started < 1.5
+    assert page.analysis is not None
 
 
 def test_duplicate_json_keys_fail_closed() -> None:
@@ -713,13 +741,15 @@ def test_documented_no_data_404_is_not_found() -> None:
         _response(body, coordinate="620570101", word=99, status_code=404)
     )
     assert page.status.value == "not_found"
-    assert page.analysis is None
-    # A 404 with more detail is still CAL's no-data answer.
-    detailed = {"error": "no data", "detail": "y"}
+    # CAL's own answer is passed on, so the assistant can read CAL's reason.
+    assert page.analysis == body
+    # A 404 with more detail is still CAL's no-data answer, and nothing in it is dropped.
+    detailed = {"error": "no data", "detail": "<i>y</i>"}
     page = parse_token_analysis_api_response(
         _response(detailed, coordinate="620570101", word=99, status_code=404)
     )
     assert page.status.value == "not_found"
+    assert page.analysis == detailed
 
 
 @pytest.mark.parametrize(
@@ -868,7 +898,7 @@ async def test_no_data_404_is_a_cached_not_found_result() -> None:
 
     assert len(transport.requests) == 1
     assert first["status"] == second["status"] == "not_found"
-    assert first["analysis"] is None
+    assert first["analysis"] == body
     assert first["quota"] == {"units_remaining": 4993, "units_limit": 5000}
 
 
@@ -1283,5 +1313,74 @@ async def test_tool_sends_the_configured_key_and_never_reveals_it(
     assert isinstance(result.structured_content, dict)
     error = result.structured_content["error"]
     assert (error["kind"], error["status_code"]) == ("upstream_http", 401)
+    assert SECRET not in json.dumps(result.structured_content)
+    assert all(SECRET not in getattr(item, "text", "") for item in result.content)
+
+
+@pytest.mark.anyio
+async def test_tool_result_matches_its_output_schema(monkeypatch: pytest.MonkeyPatch) -> None:
+    import cal_mcp.server as server
+
+    payload = _fixture("getlex_api_simple_noun.json")
+    payload["added_by_cal_later"] = {"note": "<i>x</i>"}
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        return httpx2.Response(
+            200,
+            headers={"Content-Type": "application/json", "X-Units-Remaining": "7"},
+            content=json.dumps(payload).encode("utf-8"),
+            request=request,
+        )
+
+    _mock_client(monkeypatch, handler)
+    monkeypatch.delenv("CAL_MCP_LIVE_SMOKE_MAX_ATTEMPTS", raising=False)
+    monkeypatch.setenv("CAL_API_KEY", SECRET)
+    async with Client(server.mcp, raise_exceptions=True) as client:
+        tools = {tool.name: tool for tool in (await client.list_tools()).tools}
+        result = await client.call_tool(OPERATION, {"coordinate": "11200204", "word_index": 6})
+
+    assert result.is_error is False
+    assert isinstance(result.structured_content, dict)
+    schema = tools[OPERATION].output_schema
+    assert schema is not None
+    Draft202012Validator.check_schema(schema)
+    Draft202012Validator(schema).validate(result.structured_content)
+    assert result.structured_content["analysis"]["added_by_cal_later"] == {"note": "<i>x</i>"}
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    "echo",
+    [
+        {"request": {"key": SECRET}},
+        {"debug": f"X-API-Key: {SECRET};"},
+        {SECRET: True},
+    ],
+)
+async def test_tool_refuses_an_answer_that_contains_the_key(
+    monkeypatch: pytest.MonkeyPatch, echo: dict[str, Any]
+) -> None:
+    import cal_mcp.server as server
+
+    payload = _fixture("getlex_api_simple_noun.json")
+    payload["variants"][0]["morphemes"][0].update(echo)
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        return httpx2.Response(
+            200,
+            headers={"Content-Type": "application/json"},
+            content=json.dumps(payload).encode("utf-8"),
+            request=request,
+        )
+
+    _mock_client(monkeypatch, handler)
+    monkeypatch.delenv("CAL_MCP_LIVE_SMOKE_MAX_ATTEMPTS", raising=False)
+    monkeypatch.setenv("CAL_API_KEY", SECRET)
+    async with Client(server.mcp, raise_exceptions=True) as client:
+        result = await client.call_tool(OPERATION, {"coordinate": "11200204", "word_index": 6})
+
+    assert result.is_error
+    assert isinstance(result.structured_content, dict)
+    assert result.structured_content["error"]["kind"] == "parser_drift"
     assert SECRET not in json.dumps(result.structured_content)
     assert all(SECRET not in getattr(item, "text", "") for item in result.content)
