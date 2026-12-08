@@ -209,7 +209,7 @@ CAL issues personal keys for its [JSON API](https://cal.huc.edu/cal-api-guide.ht
 
 **Getting a key.** Ask the CAL project, as the [API guide](https://cal.huc.edu/cal-api-guide.html) says. When `cal_token_analysis_api` is called without a key, its `api_key_required` error carries a `key_request` field with CAL's contact address, a subject and a request email to fill in with your name, affiliation and intended use. CAL-MCP never sends it for you.
 
-**Setting the key.** CAL-MCP reads the key once, when the server starts, from the `CAL_API_KEY` environment variable of the `cal-mcp` process. Set it in your MCP client's server settings, then restart the client or the server. For a client configured with JSON:
+**Setting the key.** CAL-MCP reads the key once, when the server starts, from the `CAL_API_KEY` environment variable of the `cal-mcp` process. Set it in your MCP client's server settings, then restart the client or the server. For a client configured with JSON, such as Claude Desktop or Cursor:
 
 ```json
 {
@@ -220,6 +220,23 @@ CAL issues personal keys for its [JSON API](https://cal.huc.edu/cal-api-guide.ht
     }
   }
 }
+```
+
+**Claude Code.** Add the server again with the key (use the scope you added it with):
+
+```bash
+claude mcp remove --scope user cal-mcp
+claude mcp add --scope user -e CAL_API_KEY=<your CAL API key> cal-mcp -- cal-mcp
+```
+
+The key is then stored in Claude Code's settings and also stays in your shell history; keep both private.
+
+**Codex.** Add the key to the server's entry in `~/.codex/config.toml`:
+
+```toml
+[mcp_servers.cal-mcp]
+command = "cal-mcp"
+env = { CAL_API_KEY = "<your CAL API key>" }
 ```
 
 Use exactly the name `CAL_API_KEY`. On macOS and Linux environment names are case-sensitive, so a lowercase `cal_api_key` is not read (Windows ignores the case). CAL-MCP does not read `.env` files. Surrounding spaces and line breaks are removed; an empty value counts as no key.

@@ -65,7 +65,7 @@ You don't need to know the tool names: your assistant picks the right ones. They
 
 ## Optional: your own CAL API key
 
-Every tool but one works without a key. `cal_token_analysis_api` uses CAL's JSON API, which needs a personal key from the CAL project. Without a key, that tool answers with a ready-made email you can send to the CAL project to request one, as CAL's [API guide](https://cal.huc.edu/cal-api-guide.html) describes. Once you have a key, add it to CAL-MCP's settings in your assistant as `CAL_API_KEY`, then restart the assistant:
+Every tool but one works without a key. `cal_token_analysis_api` uses CAL's JSON API, which needs a personal key from the CAL project. Without a key, that tool answers with a ready-made email you can send to the CAL project to request one, as CAL's [API guide](https://cal.huc.edu/cal-api-guide.html) describes. Once you have a key, add it to CAL-MCP's settings in your assistant as `CAL_API_KEY`, then restart the assistant. For clients configured with JSON:
 
 ```json
 {
@@ -78,7 +78,7 @@ Every tool but one works without a key. `cal_token_analysis_api` uses CAL's JSON
 }
 ```
 
-Keep the key private: never paste it into a chat or share the settings file. See [Configuration](https://github.com/alexsosn/CAL-MCP/blob/main/docs/configuration.md#cal-api-key-optional) for details.
+For Claude Code and Codex, [Configuration](https://github.com/alexsosn/CAL-MCP/blob/main/docs/configuration.md#cal-api-key-optional) shows where the key goes. Keep the key private: never paste it into a chat or share the settings file.
 
 ## Good to know
 
@@ -90,7 +90,7 @@ Keep the key private: never paste it into a chat or share the settings file. See
 
 ## Versions
 
-The current version is [0.3.0](https://github.com/alexsosn/CAL-MCP/releases/tag/v0.3.0). It adds `cal_token_analysis_api`, CAL's structured word analysis with your own API key. Already using CAL-MCP? Please upgrade: releases before 0.2.2 do not fully follow CAL's Automated Access Policy. The [changelog](https://github.com/alexsosn/CAL-MCP/blob/main/CHANGELOG.md) lists every version.
+The current version is [0.3.0](https://github.com/alexsosn/CAL-MCP/releases/tag/v0.3.0). It adds `cal_token_analysis_api`, CAL's structured word analysis with your own API key. Already using CAL-MCP? Upgrade with `python -m pip install --upgrade "cal-mcp==0.3.0"`, or `pipx install --force "cal-mcp==0.3.0"` if you installed it with pipx, then restart your assistant. This matters most for older versions: releases before 0.2.2 do not fully follow CAL's Automated Access Policy. The [changelog](https://github.com/alexsosn/CAL-MCP/blob/main/CHANGELOG.md) lists every version.
 
 ## Documentation
 

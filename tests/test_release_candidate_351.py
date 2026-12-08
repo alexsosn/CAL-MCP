@@ -76,6 +76,8 @@ def test_documentation_describes_the_current_release() -> None:
     assert "git clone https://github.com/alexsosn/CAL-MCP.git" in installation
     for older in ("v0.2.0", "v0.2.1", "v0.2.2"):
         assert f"https://github.com/alexsosn/CAL-MCP/releases/tag/{older}" in installation
+    limitations = (ROOT / "docs/limitations.md").read_text(encoding="utf-8")
+    assert "releases/tag/v0.2.1), [v0.2.2]" in limitations
 
 
 def test_release_tag_pipeline_checks_full_38_48_same_artifact_before_pypi() -> None:
@@ -158,3 +160,31 @@ def test_version_guides_describe_the_current_version_as_released() -> None:
     if _PREPUBLICATION_WORDING.search(section):
         hedged.append(f"CHANGELOG.md: {version} section")
     assert hedged == []
+
+
+def test_readme_gives_new_users_a_working_upgrade_and_key_setup() -> None:
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    configuration = (ROOT / "docs/configuration.md").read_text(encoding="utf-8")
+    # `pipx install` without --force leaves an older install in place, so give both upgrades.
+    assert 'python -m pip install --upgrade "cal-mcp==0.3.0"' in readme
+    assert 'pipx install --force "cal-mcp==0.3.0"' in readme
+    # The README sets up Claude Code and Codex by command: their key setup is linked, and
+    # docs/configuration.md gives the exact commands for each.
+    key_section = readme.split("## Optional: your own CAL API key", 1)[1].split("\n## ", 1)[0]
+    assert "Claude Code" in key_section and "Codex" in key_section
+    assert "docs/configuration.md#cal-api-key-optional" in key_section
+    assert "claude mcp remove --scope user cal-mcp" in configuration
+    assert "claude mcp add --scope user -e CAL_API_KEY=" in configuration
+    assert "~/.codex/config.toml" in configuration
+    assert "[mcp_servers.cal-mcp]" in configuration
+    assert 'env = { CAL_API_KEY = "<your CAL API key>" }' in configuration
+
+
+def test_release_preparation_does_not_claim_publication_to_agents() -> None:
+    # PRODUCT_GOALS steers autonomous agents; it is not frozen into the package, so it must
+    # not call 0.3.0 verified or published until the release record confirms PyPI and GitHub.
+    checklist = (ROOT / "wiki/release-checklist.md").read_text(encoding="utf-8")
+    goals = (ROOT / "PRODUCT_GOALS.md").read_text(encoding="utf-8")
+    if "**Release record" not in checklist.split("**Preparation, 2026-12-08: v0.3.0.**", 1)[0]:
+        assert "published 0.3.0" not in goals
+        assert "once the release record" in goals

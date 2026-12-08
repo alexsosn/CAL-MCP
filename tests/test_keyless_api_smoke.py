@@ -10,6 +10,8 @@ import importlib
 import json
 import shutil
 import socket
+import sys
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -149,7 +151,9 @@ async def test_an_answer_without_a_key_or_an_untyped_error_fails(
 async def test_installed_server_without_a_key_makes_no_cal_request(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    executable = shutil.which("cal-mcp")
+    # The cal-mcp of this interpreter's environment, not an older global install on PATH.
+    beside = Path(sys.executable).with_name("cal-mcp")
+    executable = str(beside) if beside.exists() else shutil.which("cal-mcp")
     assert executable is not None
     # Even a key in the runner's own environment never reaches the server under test.
     monkeypatch.setenv(CAL_API_KEY_ENV, "not-a-real-key")

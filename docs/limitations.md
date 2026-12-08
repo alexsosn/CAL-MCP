@@ -92,7 +92,7 @@ This avoids tool proliferation and accidental content redistribution.
 
 ## Published and development installation status
 
-The standalone [v0.1.0 release](https://github.com/alexsosn/CAL-MCP/releases/tag/v0.1.0), [v0.2.0](https://github.com/alexsosn/CAL-MCP/releases/tag/v0.2.0), [v0.2.1](https://github.com/alexsosn/CAL-MCP/releases/tag/v0.2.1) [v0.2.2](https://github.com/alexsosn/CAL-MCP/releases/tag/v0.2.2) and [v0.3.0](https://github.com/alexsosn/CAL-MCP/releases/tag/v0.3.0) releases are published. Install `cal-mcp==0.3.0`. v0.2.2 follows CAL's published access policy but lacks `cal_token_analysis_api`; earlier releases do not fully follow that policy, and v0.1.0 and v0.2.0 also lack the agreed `getlex.php` ceiling. Future releases require their own strict bounded validation and publishing gates.
+The standalone [v0.1.0 release](https://github.com/alexsosn/CAL-MCP/releases/tag/v0.1.0), [v0.2.0](https://github.com/alexsosn/CAL-MCP/releases/tag/v0.2.0), [v0.2.1](https://github.com/alexsosn/CAL-MCP/releases/tag/v0.2.1), [v0.2.2](https://github.com/alexsosn/CAL-MCP/releases/tag/v0.2.2) and [v0.3.0](https://github.com/alexsosn/CAL-MCP/releases/tag/v0.3.0) releases are published. Install `cal-mcp==0.3.0`. v0.2.2 follows CAL's published access policy but lacks `cal_token_analysis_api`; earlier releases do not fully follow that policy, and v0.1.0 and v0.2.0 also lack the agreed `getlex.php` ceiling. Future releases require their own strict bounded validation and publishing gates.
 
 See [Installation](installation.md).
 
