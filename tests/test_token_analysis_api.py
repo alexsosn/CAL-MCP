@@ -13,6 +13,7 @@ from typing import Any
 
 import httpx2
 import pytest
+from cal_api_documented_shape import documented_shape_differences
 from mcp import Client
 
 import cal_mcp.client as client_module
@@ -284,7 +285,7 @@ def test_lemma_pos_description_documented_by_the_guide_is_passed_on(
 ) -> None:
     # CAL's guide (updated 2026-12-07, R-106) adds pos_description to lemma morphemes, with the
     # decoded parse that binyan_label carried, and makes binyan_label a short stem tag. CAL did
-    # not send it yet on 2026-12-08; both shapes must parse, and values pass through unchanged.
+    # not send it yet on 2026-12-08; both shapes are passed on exactly as CAL sends them.
     payload = copy.deepcopy(_fixture("getlex_api_verb_and_particle.json"))
     morpheme = payload["variants"][0]["morphemes"][1]
     morpheme["binyan_label"] = binyan_label
@@ -294,28 +295,8 @@ def test_lemma_pos_description_documented_by_the_guide_is_passed_on(
     parsed = page.analysis["variants"][0]["morphemes"][1]
     assert parsed["binyan_label"] == binyan_label
     assert parsed["pos_description"] == pos_description
-    assert list(parsed) == [
-        "type",
-        "lemma",
-        "pos_code",
-        "binyan_label",
-        "pos_description",
-        "lookup_key",
-        "no_match",
-        "entries",
-    ]
-
-
-@pytest.mark.parametrize("field", ["pos_description", "binyan_label"])
-def test_stem_and_pos_fields_stay_off_proper_nouns(field: str) -> None:
-    # The guide gives pos_description to lemma morphemes only, and binyan_label to lemma
-    # morphemes and senses: on a proper noun either is an undocumented change.
-    payload = copy.deepcopy(_fixture("getlex_api_redirect_excluded_proper_noun.json"))
-    morphemes = payload["variants"][0]["morphemes"]
-    proper_noun = next(item for item in morphemes if item["type"] == "proper_noun")
-    proper_noun[field] = None
-    with pytest.raises(TokenAnalysisApiParseError, match="proper noun fields changed"):
-        parse_token_analysis_api_response(_response(payload, coordinate="620570101", word=2))
+    # CAL's key order is kept.
+    assert list(parsed) == list(morpheme)
 
 
 def test_lemma_without_pos_description_does_not_gain_one() -> None:
@@ -398,48 +379,186 @@ _SENSE = (*_ENTRY, "senses", 0)
     "mutate",
     [
         _set(("coord",), "11200205"),
+        _set(("coord",), 11200204),
+        _delete(("coord",)),
         _set(("word_num",), 7),
         _set(("word_num",), "6"),
-        _set(("type",), "lexicon"),
-        _set(("extra",), 1),
-        _delete(("variants",)),
-        _set(("variants",), []),
-        _set(("has_variant_note",), "no"),
-        _set(("variants", 0, "omitted"), True),
-        _set(("variants", 0, "variant_number"), 0),
-        _set(("variants", 0, "variant_count"), True),
-        _set((*_MORPHEME, "type"), "affix"),
-        _set((*_MORPHEME, "extra"), None),
-        _set((*_MORPHEME, "no_match"), True),
-        _set((*_MORPHEME, "entries"), []),
-        _set((*_MORPHEME, "binyan_label"), 3),
-        _set((*_MORPHEME, "pos_description"), 3),
-        _set((*_MORPHEME, "pos_description"), ["noun"]),
-        _set((*_ENTRY, "header", "is_verb"), "false"),
-        _set((*_ENTRY, "header", "new_field"), "x"),
-        _delete((*_ENTRY, "header", "primary_gloss")),
-        _set((*_ENTRY, "meanings_found"), None),
-        _delete((*_ENTRY, "senses_status")),
-        _delete((*_ENTRY, "senses_excluded_reason")),
-        _set((*_ENTRY, "senses_status"), "withheld"),
-        _set((*_ENTRY, "senses_status"), None),
-        _set((*_ENTRY, "senses_excluded_reason"), 1),
-        # The guide: senses are empty unless senses_status is "available".
-        _set((*_ENTRY, "senses_status"), "excluded"),
-        _set((*_ENTRY, "senses_status"), "none_on_file"),
-        # The guide: header is null exactly when the lemma has no lexicon row.
-        _set((*_ENTRY, "header"), None),
-        _set((*_SENSE, "top", "hlevel"), "1"),
-        _set((*_SENSE, "top", "hlevel"), 0),
-        _set((*_SENSE, "top", "gloss_html"), None),
-        _set((*_SENSE, "subs"), {}),
-        _set((*_SENSE, "extra"), []),
+        _set(("word_num",), True),
+        _delete(("word_num",)),
     ],
 )
-def test_schema_changes_fail_closed(mutate: Callable[[dict[str, Any]], None]) -> None:
+def test_an_answer_for_another_word_fails_closed(
+    mutate: Callable[[dict[str, Any]], None],
+) -> None:
+    # The one check kept on CAL's answer: it is about the word that was asked for.
     payload = copy.deepcopy(_fixture("getlex_api_simple_noun.json"))
     mutate(payload)
     with pytest.raises(TokenAnalysisApiParseError):
+        parse_token_analysis_api_response(_response(payload, coordinate="11200204", word=6))
+
+
+_DELETED = object()
+
+
+@pytest.mark.parametrize(
+    ("path", "value"),
+    [
+        (("type",), "lexicon"),
+        (("extra",), 1),
+        (("variants",), _DELETED),
+        (("variants",), []),
+        (("has_variant_note",), "no"),
+        (("variants", 0, "omitted"), True),
+        (("variants", 0, "variant_number"), 0),
+        (("variants", 0, "variant_count"), True),
+        ((*_MORPHEME, "type"), "affix"),
+        ((*_MORPHEME, "extra"), None),
+        ((*_MORPHEME, "no_match"), True),
+        ((*_MORPHEME, "entries"), []),
+        ((*_MORPHEME, "binyan_label"), 3),
+        ((*_MORPHEME, "pos_description"), ["noun"]),
+        ((*_ENTRY, "header", "is_verb"), "false"),
+        ((*_ENTRY, "header", "new_field"), "x"),
+        ((*_ENTRY, "header", "primary_gloss"), _DELETED),
+        ((*_ENTRY, "header"), None),
+        ((*_ENTRY, "meanings_found"), None),
+        ((*_ENTRY, "senses_status"), _DELETED),
+        ((*_ENTRY, "senses_status"), "withheld"),
+        ((*_ENTRY, "senses_status"), "excluded"),
+        ((*_ENTRY, "senses_excluded_reason"), 1),
+        ((*_SENSE, "top", "hlevel"), "1"),
+        ((*_SENSE, "top", "hlevel"), 0),
+        ((*_SENSE, "subs"), {}),
+        ((*_SENSE, "extra"), []),
+    ],
+)
+def test_changes_to_the_documented_shape_are_passed_on_as_cal_sends_them(
+    path: tuple[object, ...], value: object
+) -> None:
+    # CAL's API is young and changes; the agent reads whatever CAL sends (D-031, R-106).
+    payload = copy.deepcopy(_fixture("getlex_api_simple_noun.json"))
+    mutate = _delete(path) if value is _DELETED else _set(path, value)
+    mutate(payload)
+    page = parse_token_analysis_api_response(_response(payload, coordinate="11200204", word=6))
+    assert page.status.value == "found"
+    assert page.analysis is not None
+    target: Any = page.analysis
+    for step in path[:-1]:
+        target = target[step]
+    if value is _DELETED:
+        assert path[-1] not in target
+    else:
+        assert target[path[-1]] == value
+
+
+def test_the_analysis_is_cal_json_without_the_echoed_word_plus_text_fields() -> None:
+    payload = _fixture("getlex_api_redirect_entities.json")
+    page = parse_token_analysis_api_response(_response(payload, coordinate="620570101", word=1))
+    assert page.analysis is not None
+
+    def without_text(value: Any) -> Any:
+        if isinstance(value, dict):
+            return {
+                key: without_text(item)
+                for key, item in value.items()
+                if key not in ("gloss_text", "dialect_text")
+            }
+        if isinstance(value, list):
+            return [without_text(item) for item in value]
+        return value
+
+    expected = {key: item for key, item in payload.items() if key not in ("coord", "word_num")}
+    assert without_text(page.analysis) == expected
+    assert list(page.analysis) == list(expected)
+
+
+@pytest.mark.parametrize(
+    ("name", "coordinate", "word"),
+    [
+        ("getlex_api_simple_noun.json", "11200204", 6),
+        ("getlex_api_redirect_entities.json", "620570101", 1),
+        ("getlex_api_redirect_excluded_proper_noun.json", "620570101", 2),
+        ("getlex_api_verb_and_particle.json", "56000112010", 0),
+        ("getlex_api_comma_headwords_subsense.json", "5101801011", 0),
+    ],
+)
+def test_fixtures_have_the_documented_shape(name: str, coordinate: str, word: int) -> None:
+    page = parse_token_analysis_api_response(
+        _response(_fixture(name), coordinate=coordinate, word=word)
+    )
+    assert documented_shape_differences(page.analysis) == []
+
+
+@pytest.mark.parametrize(
+    ("path", "value", "difference"),
+    [
+        (("extra",), 1, "analysis: undocumented field extra"),
+        (("type",), "lexicon", "analysis: undocumented type 'lexicon'"),
+        ((*_MORPHEME, "type"), "affix", "morphemes[0]: undocumented morpheme type 'affix'"),
+        ((*_MORPHEME, "flag"), True, "morphemes[0]: undocumented field flag"),
+        ((*_MORPHEME, "lookup_key"), _DELETED, "morphemes[0]: missing field lookup_key"),
+        ((*_ENTRY, "senses_status"), "withheld", "undocumented senses_status 'withheld'"),
+        ((*_ENTRY, "header", "new_field"), "x", "header: undocumented field new_field"),
+        ((*_SENSE, "top", "note"), "x", "top: undocumented field note"),
+        ((*_SENSE, "subs"), {}, "senses[0].subs: not a list"),
+    ],
+)
+def test_the_documented_shape_check_reports_what_cal_changed(
+    path: tuple[object, ...], value: object, difference: str
+) -> None:
+    # The keyed live test uses this check to tell maintainers that CAL's API changed.
+    payload = copy.deepcopy(_fixture("getlex_api_simple_noun.json"))
+    (_delete(path) if value is _DELETED else _set(path, value))(payload)
+    page = parse_token_analysis_api_response(_response(payload, coordinate="11200204", word=6))
+    differences = documented_shape_differences(page.analysis)
+    assert len(differences) == 1
+    assert difference in differences[0]
+
+
+def test_the_documented_shape_check_accepts_pos_description_on_lemmas_only() -> None:
+    payload = copy.deepcopy(_fixture("getlex_api_redirect_excluded_proper_noun.json"))
+    morphemes = payload["variants"][0]["morphemes"]
+    for morpheme in morphemes:
+        morpheme["pos_description"] = None
+    page = parse_token_analysis_api_response(_response(payload, coordinate="620570101", word=2))
+    assert documented_shape_differences(page.analysis) == [
+        "variants[0].morphemes[1]: undocumented field pos_description"
+    ]
+
+
+def test_unknown_response_type_is_passed_on() -> None:
+    payload = {"coord": "11200204", "word_num": 6, "type": "lexicon", "items": [{"x": "<i>y</i>"}]}
+    page = parse_token_analysis_api_response(_response(payload, coordinate="11200204", word=6))
+    assert page.status.value == "found"
+    assert page.analysis == {"type": "lexicon", "items": [{"x": "<i>y</i>"}]}
+
+
+def test_text_is_added_wherever_cal_sends_markup_and_never_replaces_cal_fields() -> None:
+    payload = copy.deepcopy(_fixture("getlex_api_simple_noun.json"))
+    morpheme = payload["variants"][0]["morphemes"][0]
+    morpheme["gloss_html"] = "<i>new</i> place"
+    top = morpheme["entries"][0]["senses"][0]["top"]
+    top["dialect_html"] = None
+    top["gloss_text"] = "CAL's own text"
+    page = parse_token_analysis_api_response(_response(payload, coordinate="11200204", word=6))
+    assert page.analysis is not None
+    parsed = page.analysis["variants"][0]["morphemes"][0]
+    assert parsed["gloss_text"] == "new place"
+    assert list(parsed).index("gloss_text") == list(parsed).index("gloss_html") + 1
+    parsed_top = parsed["entries"][0]["senses"][0]["top"]
+    assert parsed_top["gloss_text"] == "CAL's own text"
+    assert parsed_top["dialect_html"] is None
+    assert "dialect_text" not in parsed_top
+
+
+def test_absurdly_deep_json_fails_closed() -> None:
+    payload = copy.deepcopy(_fixture("getlex_api_simple_noun.json"))
+    deep: dict[str, Any] = {}
+    payload["extra"] = deep
+    for _ in range(200):
+        deep["x"] = {}
+        deep = deep["x"]
+    with pytest.raises(TokenAnalysisApiParseError, match="nests too deeply"):
         parse_token_analysis_api_response(_response(payload, coordinate="11200204", word=6))
 
 
@@ -453,34 +572,24 @@ def test_non_object_json_fails_closed(body: bytes) -> None:
 
 
 @pytest.mark.parametrize(
-    ("changes", "accepted"),
+    "changes",
     [
-        # Unobserved statuses, in the shape the guide documents for them.
-        ({"senses_status": "none_on_file", "senses_excluded_reason": None}, True),
-        (
-            {"senses_status": "no_lexicon_entry", "senses_excluded_reason": None, "header": None},
-            True,
-        ),
-        ({"senses_status": "no_lexicon_entry", "senses_excluded_reason": None}, False),
-        # An exclusion must say why.
-        ({"senses_excluded_reason": None}, False),
-        ({"senses_excluded_reason": ""}, False),
-        ({"header": None}, False),
+        {"senses_status": "none_on_file", "senses_excluded_reason": None},
+        {"senses_status": "no_lexicon_entry", "senses_excluded_reason": None, "header": None},
+        # Combinations the guide rules out are CAL's to explain, not CAL-MCP's to reject.
+        {"senses_status": "no_lexicon_entry", "senses_excluded_reason": None},
+        {"senses_excluded_reason": None},
+        {"header": None},
     ],
 )
-def test_senses_status_follows_the_guide(changes: dict[str, Any], accepted: bool) -> None:
+def test_senses_status_is_passed_on(changes: dict[str, Any]) -> None:
     payload = _fixture("getlex_api_redirect_excluded_proper_noun.json")
     entry = payload["variants"][0]["morphemes"][0]["entries"][0]
     entry.update(changes)
-    response = _response(payload, coordinate="620570101", word=2)
-    if accepted:
-        page = parse_token_analysis_api_response(response)
-        assert page.analysis is not None
-        parsed = _first_entry(page.analysis)
-        assert {key: parsed[key] for key in changes} == changes
-    else:
-        with pytest.raises(TokenAnalysisApiParseError):
-            parse_token_analysis_api_response(response)
+    page = parse_token_analysis_api_response(_response(payload, coordinate="620570101", word=2))
+    assert page.analysis is not None
+    parsed = _first_entry(page.analysis)
+    assert {key: parsed[key] for key in changes} == changes
 
 
 def _with_gloss(gloss_html: str) -> CalResponse:
@@ -524,9 +633,13 @@ def test_plain_text_keeps_every_word(gloss_html: str, gloss_text: str) -> None:
         "<span>x</span>",
     ],
 )
-def test_markup_cal_does_not_use_fails_closed(gloss_html: str) -> None:
-    with pytest.raises(TokenAnalysisApiParseError):
-        parse_token_analysis_api_response(_with_gloss(gloss_html))
+def test_markup_cal_does_not_use_gives_no_text_rather_than_a_partial_one(gloss_html: str) -> None:
+    # gloss_text must never silently lose words; gloss_html still has everything.
+    page = parse_token_analysis_api_response(_with_gloss(gloss_html))
+    assert page.analysis is not None
+    top = _first_entry(page.analysis)["senses"][0]["top"]
+    assert top["gloss_html"] == gloss_html
+    assert top["gloss_text"] is None
 
 
 def test_duplicate_json_keys_fail_closed() -> None:
@@ -536,14 +649,14 @@ def test_duplicate_json_keys_fail_closed() -> None:
         parse_token_analysis_api_response(_response(body, coordinate="11200204", word=6))
 
 
-def test_unobserved_morpheme_types_have_only_their_documented_fields() -> None:
+def test_unobserved_morpheme_types_are_passed_on() -> None:
     base = _fixture("getlex_api_simple_noun.json")
     for morpheme, ok in [
         ({"type": "non_aramaic"}, True),
         ({"type": "part_of_previous_word"}, True),
         ({"type": "incomplete", "raw": "xyz"}, True),
-        ({"type": "incomplete"}, False),
-        ({"type": "non_aramaic", "lemma": "x"}, False),
+        ({"type": "incomplete"}, True),
+        ({"type": "non_aramaic", "lemma": "x"}, True),
     ]:
         payload = copy.deepcopy(base)
         payload["variants"][0]["morphemes"] = [morpheme]
@@ -601,6 +714,12 @@ def test_documented_no_data_404_is_not_found() -> None:
     )
     assert page.status.value == "not_found"
     assert page.analysis is None
+    # A 404 with more detail is still CAL's no-data answer.
+    detailed = {"error": "no data", "detail": "y"}
+    page = parse_token_analysis_api_response(
+        _response(detailed, coordinate="620570101", word=99, status_code=404)
+    )
+    assert page.status.value == "not_found"
 
 
 @pytest.mark.parametrize(
@@ -608,7 +727,6 @@ def test_documented_no_data_404_is_not_found() -> None:
     [
         PREFIX + b"<html>404 Not Found</html>",
         PREFIX + b'{"error": 3}',
-        PREFIX + b'{"error": "x", "detail": "y"}',
         PREFIX + b'{"coord": "620570101"}',
     ],
 )
