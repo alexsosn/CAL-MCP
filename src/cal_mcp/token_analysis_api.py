@@ -2,8 +2,9 @@
 
 ``getlex_api.php`` returns "the same data as getlex.php's lexicon display, as JSON" (CAL JSON
 API guide, https://cal.huc.edu/cal-api-guide.html). The parser accepts exactly the shapes the
-guide documents and CAL returned on 2026-12-07 (R-105), keeps CAL's field names and values,
-and adds plain-text versions of the two HTML fields. Anything else fails closed.
+guide documents and CAL returned on 2026-12-07 (R-105), plus the lemma morphemes'
+``pos_description`` that the guide added later that day (R-106). It keeps CAL's field names and
+values and adds plain-text versions of the two HTML fields. Anything else fails closed.
 """
 
 from __future__ import annotations
@@ -328,7 +329,7 @@ def _morpheme(value: object) -> dict[str, Any]:
             "pos_code": _string(value["pos_code"], "pos_code"),
             "binyan_label": _optional_string(value["binyan_label"], "binyan_label"),
         }
-        # Passed on only when CAL sends it: a null would claim CAL stores no decoding.
+        # Passed on only when CAL sends it, so a null in a result always comes from CAL.
         if "pos_description" in value:
             lemma["pos_description"] = _optional_string(value["pos_description"], "pos_description")
         lemma.update(

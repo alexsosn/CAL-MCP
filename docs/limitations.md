@@ -80,6 +80,7 @@ On 2026-12-03 the CAL maintainer confirmed access for CAL-MCP within agreed limi
 - **Daily quota.** CAL counts each request against the key's daily allowance, which resets at 00:00 UTC; `quota` shows what is left. Cached results use none. When the allowance runs out, CAL answers 429; CAL-MCP pauses new requests for at least 60 seconds, does not retry and reports the error as not retryable. A transient server error is retried once, which may use a second unit.
 - **`hasvariant=0`.** Requests send `hasvariant=0`, as the word links on CAL's text pages do, so `has_variant_note` is `false`. CAL's guide says a client passes `hasvariant=1` for a word with an adjacent manuscript variant; CAL-MCP does not.
 - **Prose comments unobserved.** CAL's guide documents a `prose_comment` answer for words it explains in prose. CAL-MCP accepts the documented shape but has not yet seen one from CAL.
+- **`pos_description` unobserved.** CAL's guide adds `pos_description` to lemma morphemes and keeps only the stem tag in `binyan_label`, but on 2026-12-08 CAL still sent the decoded parse in `binyan_label` and no `pos_description`. CAL-MCP accepts both forms; see [Token analysis](tools/token-analysis.md#result).
 - **No automatic fallback.** A rejected key, a used-up quota or a refusal is an error; CAL-MCP does not quietly switch to the HTML page. After a 403 or 429, CAL asks clients to stop: ask the user before trying anything else.
 
 See [Token analysis](tools/token-analysis.md#structured-analysis-with-your-own-cal-api-key).

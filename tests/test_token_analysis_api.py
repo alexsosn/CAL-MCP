@@ -306,6 +306,18 @@ def test_lemma_pos_description_documented_by_the_guide_is_passed_on(
     ]
 
 
+@pytest.mark.parametrize("field", ["pos_description", "binyan_label"])
+def test_stem_and_pos_fields_stay_off_proper_nouns(field: str) -> None:
+    # The guide gives pos_description to lemma morphemes only, and binyan_label to lemma
+    # morphemes and senses: on a proper noun either is an undocumented change.
+    payload = copy.deepcopy(_fixture("getlex_api_redirect_excluded_proper_noun.json"))
+    morphemes = payload["variants"][0]["morphemes"]
+    proper_noun = next(item for item in morphemes if item["type"] == "proper_noun")
+    proper_noun[field] = None
+    with pytest.raises(TokenAnalysisApiParseError, match="proper noun fields changed"):
+        parse_token_analysis_api_response(_response(payload, coordinate="620570101", word=2))
+
+
 def test_lemma_without_pos_description_does_not_gain_one() -> None:
     # The field is passed on only when CAL sends it: null would claim CAL has no decoding.
     page = parse_token_analysis_api_response(_simple())
