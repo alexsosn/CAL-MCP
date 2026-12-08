@@ -275,6 +275,44 @@ def test_verb_stems_and_a_particle_without_senses_are_reported_as_cal_gives_them
     assert [sense["binyan_label"] for sense in verb["senses"]] == ["G", "Gt"]
 
 
+@pytest.mark.parametrize(
+    ("binyan_label", "pos_description"),
+    [("G", "verb G"), (None, "noun sg. emphatic"), (None, None)],
+)
+def test_lemma_pos_description_documented_by_the_guide_is_passed_on(
+    binyan_label: str | None, pos_description: str | None
+) -> None:
+    # CAL's guide (updated 2026-12-07, R-106) adds pos_description to lemma morphemes, with the
+    # decoded parse that binyan_label carried, and makes binyan_label a short stem tag. CAL did
+    # not send it yet on 2026-12-08; both shapes must parse, and values pass through unchanged.
+    payload = copy.deepcopy(_fixture("getlex_api_verb_and_particle.json"))
+    morpheme = payload["variants"][0]["morphemes"][1]
+    morpheme["binyan_label"] = binyan_label
+    morpheme["pos_description"] = pos_description
+    page = parse_token_analysis_api_response(_response(payload, coordinate="56000112010", word=0))
+    assert page.analysis is not None
+    parsed = page.analysis["variants"][0]["morphemes"][1]
+    assert parsed["binyan_label"] == binyan_label
+    assert parsed["pos_description"] == pos_description
+    assert list(parsed) == [
+        "type",
+        "lemma",
+        "pos_code",
+        "binyan_label",
+        "pos_description",
+        "lookup_key",
+        "no_match",
+        "entries",
+    ]
+
+
+def test_lemma_without_pos_description_does_not_gain_one() -> None:
+    # The field is passed on only when CAL sends it: null would claim CAL has no decoding.
+    page = parse_token_analysis_api_response(_simple())
+    assert page.analysis is not None
+    assert "pos_description" not in page.analysis["variants"][0]["morphemes"][0]
+
+
 def test_comma_joined_headwords_are_not_split() -> None:
     page = parse_token_analysis_api_response(
         _response(
@@ -363,6 +401,8 @@ _SENSE = (*_ENTRY, "senses", 0)
         _set((*_MORPHEME, "no_match"), True),
         _set((*_MORPHEME, "entries"), []),
         _set((*_MORPHEME, "binyan_label"), 3),
+        _set((*_MORPHEME, "pos_description"), 3),
+        _set((*_MORPHEME, "pos_description"), ["noun"]),
         _set((*_ENTRY, "header", "is_verb"), "false"),
         _set((*_ENTRY, "header", "new_field"), "x"),
         _delete((*_ENTRY, "header", "primary_gloss")),

@@ -54,6 +54,9 @@ _VARIANT_KEYS = frozenset({"variant_number", "variant_count", "omitted", "morphe
 _LEMMA_KEYS = frozenset(
     {"type", "lemma", "pos_code", "binyan_label", "lookup_key", "no_match", "entries"}
 )
+# The guide (updated 2026-12-07, R-106) documents pos_description on lemma morphemes, with the
+# decoded parse binyan_label carried until then; CAL did not send it yet on 2026-12-08.
+_LEMMA_OPTIONAL_KEYS = frozenset({"pos_description"})
 _PROPER_NOUN_KEYS = frozenset(
     {
         "type",
@@ -314,20 +317,26 @@ def _morpheme(value: object) -> dict[str, Any]:
         raise TokenAnalysisApiParseError("CAL API morpheme is not an object")
     kind = value.get("type")
     if kind == "lemma":
-        _exact(value, _LEMMA_KEYS, "lemma morpheme")
+        _exact(value, _LEMMA_KEYS, "lemma morpheme", optional=_LEMMA_OPTIONAL_KEYS)
         entries = _list(value["entries"], "entries")
         no_match = _bool(value["no_match"], "no_match")
         if no_match != (not entries):
             raise TokenAnalysisApiParseError("CAL API no_match disagrees with its entries")
-        return {
+        lemma: dict[str, Any] = {
             "type": "lemma",
             "lemma": _string(value["lemma"], "lemma"),
             "pos_code": _string(value["pos_code"], "pos_code"),
             "binyan_label": _optional_string(value["binyan_label"], "binyan_label"),
-            "lookup_key": _string(value["lookup_key"], "lookup_key"),
-            "no_match": no_match,
-            "entries": [_entry(item) for item in entries],
         }
+        # Passed on only when CAL sends it: a null would claim CAL stores no decoding.
+        if "pos_description" in value:
+            lemma["pos_description"] = _optional_string(value["pos_description"], "pos_description")
+        lemma.update(
+            lookup_key=_string(value["lookup_key"], "lookup_key"),
+            no_match=no_match,
+            entries=[_entry(item) for item in entries],
+        )
+        return lemma
     if kind == "proper_noun":
         _exact(value, _PROPER_NOUN_KEYS, "proper noun")
         return {
