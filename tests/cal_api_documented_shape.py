@@ -11,7 +11,7 @@ turn every gloss_html and dialect_html into text (a null text means CAL uses new
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, TypeGuard
 
 # Value kinds: "str", "int" (not bool), "bool", "list", "object"; a trailing "?" allows null.
 _Spec = dict[str, str]
@@ -40,7 +40,7 @@ _LEMMA: _Spec = {
     "entries": "list",
 }
 _MORPHEMES: dict[str, tuple[_Spec, _Spec]] = {
-    # type: (required fields, optional fields)
+    # morpheme type -> (required fields, optional fields)
     # pos_description: documented on 2026-12-07 (R-106); not yet sent by CAL on 2026-12-08.
     "lemma": (_LEMMA, {"pos_description": "str?"}),
     "proper_noun": (
@@ -124,7 +124,7 @@ def documented_shape_differences(analysis: object) -> list[str]:
 
 def _morpheme(morpheme: dict[str, Any], where: str, differences: list[str]) -> None:
     kind = morpheme.get("type")
-    if kind not in _MORPHEMES:
+    if not isinstance(kind, str) or kind not in _MORPHEMES:
         differences.append(f"{where}: undocumented morpheme type {kind!r}")
         return
     required, optional = _MORPHEMES[kind]
@@ -153,7 +153,7 @@ def _entry(entry: dict[str, Any], where: str, differences: list[str]) -> None:
     if isinstance(header, dict):
         _fields(header, _HEADER, {}, f"{where}.header", differences)
     senses = _objects(entry.get("senses"), f"{where}.senses", differences)
-    if senses and status in _SENSES_STATUSES and status != "available":
+    if senses and isinstance(status, str) and status in _SENSES_STATUSES and status != "available":
         differences.append(f"{where}: senses although senses_status is {status}")
     for s, sense in enumerate(senses):
         at = f"{where}.senses[{s}]"
@@ -211,5 +211,5 @@ def _matches(value: object, spec: str) -> bool:
     return isinstance(value, expected)
 
 
-def _is_int(value: object) -> bool:
+def _is_int(value: object) -> TypeGuard[int]:
     return isinstance(value, int) and not isinstance(value, bool)

@@ -526,6 +526,19 @@ def test_the_documented_shape_check_reports_what_cal_changed(
     assert difference in differences[0]
 
 
+@pytest.mark.parametrize(
+    ("path", "value"),
+    [((*_MORPHEME, "type"), ["lemma"]), ((*_ENTRY, "senses_status"), {"x": 1})],
+)
+def test_the_documented_shape_check_reports_odd_values_without_crashing(
+    path: tuple[object, ...], value: object
+) -> None:
+    payload = copy.deepcopy(_fixture("getlex_api_simple_noun.json"))
+    _set(path, value)(payload)
+    page = parse_token_analysis_api_response(_response(payload, coordinate="11200204", word=6))
+    assert documented_shape_differences(page.analysis)
+
+
 def test_the_documented_shape_check_accepts_pos_description_on_lemmas_only() -> None:
     payload = copy.deepcopy(_fixture("getlex_api_redirect_excluded_proper_noun.json"))
     morphemes = payload["variants"][0]["morphemes"]
@@ -623,6 +636,7 @@ def _with_gloss(gloss_html: str) -> CalResponse:
         ("<dial>A</dial><dial>B</dial>", "A B"),
         ("<sup><dial>-OA</dial></sup><sup><dial>-BA</dial></sup>", "-OA -BA"),
         ("<dial>Com</dial>, <sup><dial>-OA</dial></sup>", "Com, -OA"),
+        ('<dial dnumber="-1" title="Old Aramaic">OA</dial>', "OA"),
     ],
 )
 def test_plain_text_keeps_every_word(gloss_html: str, gloss_text: str) -> None:
@@ -637,6 +651,10 @@ def test_plain_text_keeps_every_word(gloss_html: str, gloss_text: str) -> None:
     [
         "x <y",  # unterminated: Python versions disagree on what becomes text
         "a <b c < d",  # an unterminated tag before a later bare "<"
+        "x <i and z> w",  # a known tag name, but "and z" would be lost as attributes
+        "a <b c d> e",
+        '<i class="x">a</i>',  # attributes CAL has not used
+        '<dial dnumber="11" lang="x">A</dial>',
         "x <y and z> w",  # would hide "and z" as attributes of an unknown tag
         "a</",
         "<p>one</p><p>two</p>",

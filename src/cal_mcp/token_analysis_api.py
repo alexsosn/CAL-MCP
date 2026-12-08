@@ -50,6 +50,9 @@ _MAX_DEPTH = 64
 # the HTML field is still there.
 _TEXT_TAGS = frozenset({"i", "b", "small", "sup", "dial"})
 _BREAK_TAGS = frozenset({"br"})
+# The only attributes CAL was seen to send (R-105). Any other attribute could hold words that
+# the text would lose (a literal "<i and z>" parses as <i> with two attributes): text null.
+_TAG_ATTRIBUTES = {"dial": frozenset({"dnumber", "title"})}
 # A tag start after the last ">" is unterminated (searched there only, so time stays linear).
 _TAG_START = re.compile(r"<[A-Za-z!/?]")
 # CAL's markup field, and the plain-text field CAL-MCP adds right after it.
@@ -318,17 +321,20 @@ class _TextExtractor(HTMLParser):
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         if tag == "dial" and self._after_dial:
             self.parts.append(" ")
-        self._tag(tag)
+        self._tag(tag, attrs)
 
     def handle_startendtag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
-        self._tag(tag)
+        self._tag(tag, attrs)
 
     def handle_endtag(self, tag: str) -> None:
         self._tag(tag)
         if tag == "dial":
             self._after_dial = True
 
-    def _tag(self, tag: str) -> None:
+    def _tag(self, tag: str, attrs: list[tuple[str, str | None]] | None = None) -> None:
+        allowed = _TAG_ATTRIBUTES.get(tag, frozenset())
+        if attrs and any(name not in allowed or value is None for name, value in attrs):
+            raise _UnknownMarkup
         if tag in _BREAK_TAGS:
             self.parts.append(" ")
         elif tag not in _TEXT_TAGS:
