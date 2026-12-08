@@ -14,7 +14,7 @@ AGORA_DOC = ROOT / "docs" / "integrations" / "agora.md"
 def test_agora_handoff_preserves_published_pin_as_source_version_advances() -> None:
     project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     assert project["project"]["name"] == "cal-mcp"
-    assert project["project"]["version"] == "0.2.2"
+    assert project["project"]["version"] == "0.3.0"
     assert project["project"]["requires-python"] == ">=3.11"
     assert project["project"]["scripts"]["cal-mcp"] == "cal_mcp.server:main"
 

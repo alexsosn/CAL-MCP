@@ -1,4 +1,4 @@
-"""Tag publishing gates all 37 routes; manual drift smoke remains representative."""
+"""Tag publishing gates all 38 tools; manual drift smoke remains representative."""
 
 from __future__ import annotations
 
@@ -60,6 +60,10 @@ def test_tag_uses_three_fixed_wheel_suites_but_manual_smoke_stays_one() -> None:
     )
     assert job.count("-m cal_mcp.stdio_live_smoke") == 1
     assert all(job.count(f"-m {suite}") == 1 for suite in suites)
+    # The keyless API check runs once, before any CAL request, and only at tag time.
+    assert job.count("-m cal_mcp.keyless_api_smoke") == 1
+    assert job.index("-m cal_mcp.keyless_api_smoke") < job.index(f"-m {suites[0]}")
+    assert "keyless_api_smoke" not in weekly
     launch_order = [job.index(f"-m {suite}") for suite in suites]
     assert launch_order == sorted(launch_order)
     assert job.count("sleep 60") >= 2

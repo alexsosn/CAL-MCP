@@ -106,7 +106,7 @@ v0.2.1 enforces the six-per-minute ceiling but not the 10-second spacing, which 
 
 ## Structured analysis with your own CAL API key
 
-**Not in any release yet.** `cal_token_analysis_api` is on the main branch and will ship in the next release; v0.2.2 does not have it.
+`cal_token_analysis_api` was added in v0.3.0; earlier releases do not have it.
 
 ```text
 cal_token_analysis_api(

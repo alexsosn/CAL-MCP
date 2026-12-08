@@ -46,9 +46,12 @@ V01_PUBLIC_TOOLS: frozenset[str] = frozenset(
 # The published v0.2.0, v0.2.1 and v0.2.2 surface; never expand it in place either.
 V02_PUBLIC_TOOLS: frozenset[str] = V01_PUBLIC_TOOLS | {"cal_bibliography_recent"}
 
-# Tools on main that no release has published yet. The tagged release gate still requires
-# 37 tools, each covered by the installed-wheel live smoke, so a tag fails until the next
-# release preparation covers these tools in that gate (wiki/release-checklist.md).
-UNRELEASED_PUBLIC_TOOLS: frozenset[str] = frozenset({"cal_token_analysis_api"})
+# The v0.3.0 surface adds the CAL JSON API word analysis, which needs the user's own key.
+V03_PUBLIC_TOOLS: frozenset[str] = V02_PUBLIC_TOOLS | {"cal_token_analysis_api"}
 
-CURRENT_PUBLIC_TOOLS: frozenset[str] = V02_PUBLIC_TOOLS | UNRELEASED_PUBLIC_TOOLS
+# Tools on main that no release has published yet. The tagged release gate pins the current
+# tool count and requires every tool to be covered by an installed-wheel smoke case, so a tag
+# fails until a release preparation covers new tools there (wiki/release-checklist.md).
+UNRELEASED_PUBLIC_TOOLS: frozenset[str] = frozenset()
+
+CURRENT_PUBLIC_TOOLS: frozenset[str] = V03_PUBLIC_TOOLS | UNRELEASED_PUBLIC_TOOLS

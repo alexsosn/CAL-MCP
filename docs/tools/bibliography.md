@@ -1,6 +1,6 @@
 # CAL bibliography search
 
-The published **v0.2.0**, **v0.2.1** and **v0.2.2** tool sets expose five bounded bibliography operations (four in v0.1.0). v0.2.1 also enforces the maintainer-agreed six-per-minute `getlex.php` ceiling, and 0.2.2 follows CAL's published access policy; see [Installation](../installation.md). Each valid explicit operation submits at most one new logical CAL request to the shared client. Author-prefix discovery and exact-author retrieval are intentionally separate calls; CAL-MCP does not choose an author, follow bibliography tags, traverse the archive, or build a local index.
+The published **v0.2.0** and later tool sets expose five bounded bibliography operations (four in v0.1.0). v0.2.1 also enforces the maintainer-agreed six-per-minute `getlex.php` ceiling, and 0.2.2 and later follow CAL's published access policy; see [Installation](../installation.md). Each valid explicit operation submits at most one new logical CAL request to the shared client. Author-prefix discovery and exact-author retrieval are intentionally separate calls; CAL-MCP does not choose an author, follow bibliography tags, traverse the archive, or build a local index.
 
 ## Which tool to use
 

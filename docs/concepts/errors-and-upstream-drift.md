@@ -20,7 +20,7 @@ Anticipated CAL-MCP failures return an MCP tool result with `isError=true`, one 
 }
 ```
 
-`kind` is one of `invalid_input`, `network`, `upstream_http`, `local_rate_limit`, `response_too_large`, `content`, or `parser_drift`, and for `cal_token_analysis_api` (not yet released) also `api_key_required` or `api_key_invalid`; see [CAL API key errors](#cal-api-key-errors).
+`kind` is one of `invalid_input`, `network`, `upstream_http`, `local_rate_limit`, `response_too_large`, `content`, or `parser_drift`, and for `cal_token_analysis_api` (v0.3.0 and later) also `api_key_required` or `api_key_invalid`; see [CAL API key errors](#cal-api-key-errors).
 
 `upstream_reached` is deliberately three-valued:
 
@@ -61,7 +61,7 @@ Redirect responses are not followed automatically. A 3xx therefore remains an up
 
 ## CAL API key errors
 
-`cal_token_analysis_api` (not yet released) uses CAL's JSON API with the user's own key; see [Configuration](../configuration.md#cal-api-key-optional). Two kinds report a key problem found before any request, both with `upstream_reached: false` and `retryable: false`:
+`cal_token_analysis_api` (v0.3.0 and later) uses CAL's JSON API with the user's own key; see [Configuration](../configuration.md#cal-api-key-optional). Two kinds report a key problem found before any request, both with `upstream_reached: false` and `retryable: false`:
 
 - `api_key_required`: no `CAL_API_KEY` is set. Only this error has a `key_request` object, with CAL's API guide URL, a contact address, a subject and a request email to fill in, and where to put the key once it arrives. The user decides whether to send the email; CAL-MCP never does.
 - `api_key_invalid`: `CAL_API_KEY` is set to something that cannot be sent as a key, such as a value with spaces.

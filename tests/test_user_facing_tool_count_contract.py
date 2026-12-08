@@ -19,8 +19,8 @@ def test_user_facing_versioned_tool_counts_match_both_manifests() -> None:
     assert len(V02_PUBLIC_TOOLS) == 37
     assert {"cal_bibliography_recent"} == V02_PUBLIC_TOOLS - V01_PUBLIC_TOOLS
 
+    # The README states only the current count (test_docs_contract); these keep the history.
     for path in (
-        "README.md",
         "docs/index.md",
         "docs/installation.md",
         "docs/integrations/standalone-mcp.md",

@@ -1,6 +1,6 @@
 # Standalone MCP
 
-**Version guide:** Historical `cal-mcp==0.1.0` exposes 36 tools; published v0.2.0, v0.2.1 and v0.2.2 have 37. **v0.2.2** keeps local stdio transport and follows CAL's published access policy; earlier versions do not fully follow it. See [Installation](../installation.md).
+**Version guide:** Historical `cal-mcp==0.1.0` exposes 36 tools; published v0.2.0, v0.2.1 and v0.2.2 have 37; **v0.3.0** has 38, adding `cal_token_analysis_api`, which needs your own CAL API key. v0.2.2 and later keep local stdio transport and follow CAL's published access policy; earlier versions do not fully follow it. See [Installation](../installation.md).
 
 CAL-MCP is designed to run as a normal local MCP server without Agora. The v0.1 release coordinate is `cal-mcp==0.1.0`, and the required v0.1 transport is stdio.
 
@@ -33,11 +33,13 @@ Exact client configuration syntax differs by MCP client and changes independentl
 Release pin:
 
 ```text
-package: cal-mcp==0.2.2
+package: cal-mcp==0.3.0
 command: cal-mcp
 arguments: none
 transport: stdio
 ```
+
+Optional environment: `CAL_API_KEY`, the user's own CAL API key, read only by `cal_token_analysis_api`. Every other tool works without it. Keep it in the client's environment or secret settings, never in shared metadata; see [Configuration](../configuration.md#cal-api-key-optional).
 
 For a source/development environment where the module entry point is preferred:
 
@@ -51,7 +53,7 @@ The client should launch the command in an environment where CAL-MCP and its dep
 
 ## Checking the tool inventory in a connected client
 
-When a client omits a tool, compare its advertised inventory with `tools/list` from the exact executable configured for that server. v0.2.0 and later, including v0.2.2, expose 37 tools, including `cal_text_search` and `cal_token_analysis`. The example below can list tools without contacting CAL.
+When a client omits a tool, compare its advertised inventory with `tools/list` from the exact executable configured for that server. v0.2.0, v0.2.1 and v0.2.2 expose 37 tools, including `cal_text_search` and `cal_token_analysis`; v0.3.0 exposes 38, adding `cal_token_analysis_api`. The example below can list tools without contacting CAL.
 
 For a local Codex plugin, `codex mcp get cal-mcp --json` shows the effective launch command and any local tool allowlist or denylist. The [Codex plugin documentation](https://developers.openai.com/plugins/build/plugins#configure-installed-server-policy) describes plugin-scoped tool controls. When the executable exposes a tool and the current chat omits it, record both inventories and the active plugin configuration for client-side diagnosis. A permitted standalone stdio client can use the tools the installed server advertises.
 

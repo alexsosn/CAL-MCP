@@ -1,4 +1,4 @@
-"""Release contract for v0.2.2, the CAL Automated Access Policy release.
+"""Release contract for v0.3.0, which adds CAL's JSON API word analysis with the user's key.
 
 Pure local inspection: no CAL requests, no PyPI publication, no git tagging.
 """
@@ -7,24 +7,33 @@ import re
 import tomllib
 from pathlib import Path
 
-from cal_mcp.release_surface import V01_PUBLIC_TOOLS, V02_PUBLIC_TOOLS
+from cal_mcp.release_surface import (
+    CURRENT_PUBLIC_TOOLS,
+    UNRELEASED_PUBLIC_TOOLS,
+    V01_PUBLIC_TOOLS,
+    V02_PUBLIC_TOOLS,
+    V03_PUBLIC_TOOLS,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 RELEASE_WORKFLOW = ROOT / ".github/workflows/release.yml"
 
 
-def test_stable_candidate_version_without_mutating_historical_v01_contract() -> None:
+def test_release_version_adds_one_tool_without_mutating_historical_surfaces() -> None:
     project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]
     assert project["name"] == "cal-mcp"
     assert project["readme"] == "README.md"
-    assert project["version"] == "0.2.2"
+    assert project["version"] == "0.3.0"
     assert len(V01_PUBLIC_TOOLS) == 36
     assert len(V02_PUBLIC_TOOLS) == 37
-    assert V01_PUBLIC_TOOLS <= V02_PUBLIC_TOOLS
-    assert {"cal_bibliography_recent"} == V02_PUBLIC_TOOLS - V01_PUBLIC_TOOLS
+    assert len(V03_PUBLIC_TOOLS) == 38
+    assert V01_PUBLIC_TOOLS <= V02_PUBLIC_TOOLS <= V03_PUBLIC_TOOLS
+    assert {"cal_token_analysis_api"} == V03_PUBLIC_TOOLS - V02_PUBLIC_TOOLS
+    assert CURRENT_PUBLIC_TOOLS == V03_PUBLIC_TOOLS
+    assert not UNRELEASED_PUBLIC_TOOLS
 
 
-def test_documentation_describes_the_current_release_and_historical_ones() -> None:
+def test_documentation_describes_the_current_release() -> None:
     current_documents = (
         "README.md",
         "CHANGELOG.md",
@@ -32,64 +41,66 @@ def test_documentation_describes_the_current_release_and_historical_ones() -> No
         "docs/installation.md",
         "docs/getting-started.md",
         "docs/limitations.md",
-        "docs/tools/bibliography.md",
+        "docs/tools/token-analysis.md",
     )
     for path in current_documents:
         content = (ROOT / path).read_text(encoding="utf-8")
-        assert "0.2.2" in content, path
-        assert "0.2.0" in content, path
+        assert "0.3.0" in content, path
         current = content
         if path == "CHANGELOG.md":
-            # Older sections keep historical candidate notes; the 0.2.2 section must not.
-            # 0.2.2 has its own dated heading above 0.2.1 (a later Unreleased section may
-            # precede it).
-            assert re.search(r"^## 0\.2\.2 — \d{4}-\d{2}-\d{2} ", content, re.MULTILINE)
-            assert content.index("\n## 0.2.2 — ") < content.index("\n## 0.2.1 — ")
-            current = content.split("\n## 0.2.2 — ", 1)[1].split("\n## ", 1)[0]
+            # 0.3.0 has its own dated heading above 0.2.2 and no Unreleased section above it.
+            assert re.search(r"^## 0\.3\.0 — \d{4}-\d{2}-\d{2} ", content, re.MULTILINE)
+            assert content.index("\n## 0.3.0 — ") < content.index("\n## 0.2.2 — ")
+            assert "## Unreleased" not in content
+            current = content.split("\n## 0.3.0 — ", 1)[1].split("\n## ", 1)[0]
+            assert "cal_token_analysis_api" in current
+            assert "38" in current
         assert "release candidate" not in current.lower(), path
-        assert "0.2.0.dev0" not in content, path
-        assert "0.1.0" in content, path
+        assert "not yet released" not in content.lower(), path
+        assert "next release" not in content.lower(), path
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     installation = (ROOT / "docs/installation.md").read_text(encoding="utf-8")
-    assert "v0.2.0 release candidate (not yet published)" not in readme.lower()
-    assert "continue using the published 0.1.0 pin until" not in readme.lower()
     assert "pypi.org/project/cal-mcp/" in readme
-    assert "36" in readme and "37" in readme
-    assert "v0.2.0 release candidate (not yet published)" not in installation.lower()
-    assert "current confirmed pypi package pin remains" not in installation.lower()
+    assert "38 tools" in readme
     for document in (readme, installation):
-        assert 'pip install "cal-mcp==0.2.2"' in document
-        for older in ("0.1.0", "0.2.0", "0.2.1"):
+        assert 'pip install "cal-mcp==0.3.0"' in document
+        for older in ("0.1.0", "0.2.0", "0.2.1", "0.2.2"):
             assert f'pip install "cal-mcp=={older}"' not in document
         # The tag freezes these files into the package: they read as released, with no
         # pre-publication conditions.
-        assert "does not list 0.2.2 yet" not in document
+        assert "does not list 0.3.0 yet" not in document
         assert "once PyPI lists it" not in document.lower()
         assert "PyPI" in document
-        assert "https://github.com/alexsosn/CAL-MCP/releases/tag/v0.2.1" in document
-        assert "https://github.com/alexsosn/CAL-MCP/releases/tag/v0.2.2" in document
+        assert "https://github.com/alexsosn/CAL-MCP/releases/tag/v0.3.0" in document
     assert "checkout" in installation
     assert "git clone https://github.com/alexsosn/CAL-MCP.git" in installation
-    assert "https://github.com/alexsosn/CAL-MCP/releases/tag/v0.2.0" in readme
-    assert "https://github.com/alexsosn/CAL-MCP/releases/tag/v0.2.0" in installation
+    for older in ("v0.2.0", "v0.2.1", "v0.2.2"):
+        assert f"https://github.com/alexsosn/CAL-MCP/releases/tag/{older}" in installation
 
 
-def test_release_tag_pipeline_checks_full_37_47_same_artifact_before_pypi() -> None:
+def test_release_tag_pipeline_checks_full_38_48_same_artifact_before_pypi() -> None:
     workflow = RELEASE_WORKFLOW.read_text(encoding="utf-8")
     assert '    tags:\n      - "v*"' in workflow
     assert "timeout-minutes: 90" in workflow
-    assert "Full 37-tool" in workflow
-    assert "len(CURRENT_PUBLIC_TOOLS) == 37" in workflow
-    assert "len(names) == len(set(names)) == 47" in workflow
-    assert "base | extra | dependent == CURRENT_PUBLIC_TOOLS" in workflow
+    assert "Full 38-tool" in workflow
+    assert "37" not in workflow
+    assert "len(CURRENT_PUBLIC_TOOLS) == 38" in workflow
+    assert "len(names) == len(set(names)) == 48" in workflow
+    assert "base | extra | dependent | keyless == CURRENT_PUBLIC_TOOLS" in workflow
+    assert "cal_mcp.keyless_api_smoke" in workflow
     assert "cal_mcp.pre_release_followup_smoke" in workflow
     assert "cal_mcp.pre_release_smoke" in workflow
     assert "cal_mcp.stdio_live_smoke" in workflow
+    # The keyless check makes no CAL request, so it runs first and fails fast.
     assert (
-        workflow.index("-m cal_mcp.pre_release_followup_smoke")
+        workflow.index("-m cal_mcp.keyless_api_smoke")
+        < workflow.index("-m cal_mcp.pre_release_followup_smoke")
         < workflow.index("-m cal_mcp.pre_release_smoke")
         < workflow.index("-m cal_mcp.stdio_live_smoke")
     )
+    # No CAL API key is ever handed to CI (D-031).
+    assert "CAL_API_KEY" not in workflow
+    assert "secrets." not in workflow
     assert workflow.count("sleep 60") >= 2
     assert "name: publish-pypi" not in workflow
     assert "  publish-pypi:\n    needs:\n      - build-and-test\n      - live-smoke" in workflow
@@ -106,13 +117,14 @@ _VERSION_GUIDES = (
     "docs/installation.md",
     "docs/getting-started.md",
     "docs/limitations.md",
-    "docs/tools/bibliography.md",
+    "docs/tools/token-analysis.md",
+    "docs/configuration.md",
     "docs/integrations/standalone-mcp.md",
     "docs/integrations/agora.md",
 )
-# Pages that mention the release only for its request policy.
+# Pages that mention a release only for its request policy.
 _POLICY_PAGES = (
-    "docs/tools/token-analysis.md",
+    "docs/tools/bibliography.md",
     "docs/tools/concordance.md",
     "docs/tools/targum.md",
 )

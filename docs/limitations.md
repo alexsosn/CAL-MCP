@@ -1,8 +1,8 @@
 # Limitations
 
-**Version guide:** The historical `cal-mcp==0.1.0` distribution has 36 tools; published **v0.2.0** has 37 and passed full live smoke, and **v0.2.1** added the fixed six-request `getlex.php` ceiling. Published **v0.2.2** keeps them and follows CAL's published [Automated Access Policy](https://cal.huc.edu/automated-access.html). Earlier releases do not fully follow it; see [Installation](installation.md).
+**Version guide:** The historical `cal-mcp==0.1.0` distribution has 36 tools; published **v0.2.0** has 37 and passed full live smoke, and **v0.2.1** added the fixed six-request `getlex.php` ceiling. Published **v0.2.2** keeps them and follows CAL's published [Automated Access Policy](https://cal.huc.edu/automated-access.html); earlier releases do not fully follow it. Published **v0.3.0** adds `cal_token_analysis_api` (38 tools), which needs your own CAL API key. See [Installation](installation.md).
 
-CAL-MCP is a thin live adapter, not a local replacement for the Comprehensive Aramaic Lexicon. These boundaries apply to published v0.1.0, v0.2.0, v0.2.1 and v0.2.2 code, except where a version-specific change is explicitly identified.
+CAL-MCP is a thin live adapter, not a local replacement for the Comprehensive Aramaic Lexicon. These boundaries apply to published v0.1.0, v0.2.0, v0.2.1, v0.2.2 and v0.3.0 code, except where a version-specific change is explicitly identified.
 
 ## CAL is a live upstream dependency
 
@@ -69,11 +69,11 @@ The immutable v0.1.0 release implements targeted author/text-subject/lemma bibli
 
 ## Token analysis needs CAL's permission and is paced
 
-On 2026-12-03 the CAL maintainer confirmed access for CAL-MCP within agreed limits, including six `getlex.php` requests per minute. CAL's published Automated Access Policy also asks for at least 10 seconds between word analyses. CAL-MCP sends them one at a time, each more than 10 seconds after the previous one returned, so analysing a passage token by token takes more than 10 seconds plus the request time per token. KWIC and concordance calls share this spacing until CAL says which pages need what, so following a KWIC search with its full context or a word analysis waits more than 10 seconds after the first returned. More than six such requests at once fail locally. Releases before v0.2.2 do not enforce the 10-second spacing for word analyses, KWIC or concordance pages; v0.2.2 does. A refusal still returns a typed error and the CAL page's link, pauses new CAL requests for at least 60 seconds, and is never retried; no bypass is attempted. See [Token analysis](tools/token-analysis.md#cal-access-policy-for-word-analysis).
+On 2026-12-03 the CAL maintainer confirmed access for CAL-MCP within agreed limits, including six `getlex.php` requests per minute. CAL's published Automated Access Policy also asks for at least 10 seconds between word analyses. CAL-MCP sends them one at a time, each more than 10 seconds after the previous one returned, so analysing a passage token by token takes more than 10 seconds plus the request time per token. KWIC and concordance calls share this spacing until CAL says which pages need what, so following a KWIC search with its full context or a word analysis waits more than 10 seconds after the first returned. More than six such requests at once fail locally. Releases before v0.2.2 do not enforce the 10-second spacing for word analyses, KWIC or concordance pages; v0.2.2 and later do. A refusal still returns a typed error and the CAL page's link, pauses new CAL requests for at least 60 seconds, and is never retried; no bypass is attempted. See [Token analysis](tools/token-analysis.md#cal-access-policy-for-word-analysis).
 
-## CAL's JSON API needs your own key (not yet released)
+## CAL's JSON API needs your own key
 
-`cal_token_analysis_api`, on the main branch but in no release yet, reads CAL's [JSON API](https://cal.huc.edu/cal-api-guide.html) only with a personal key that the user asks CAL for and sets as `CAL_API_KEY`; CAL-MCP does not come with one. Its limits:
+`cal_token_analysis_api`, added in v0.3.0, reads CAL's [JSON API](https://cal.huc.edu/cal-api-guide.html) only with a personal key that the user asks CAL for and sets as `CAL_API_KEY`; CAL-MCP does not come with one. Its limits:
 
 - **One word per call.** It reads one token with `getlex_api.php`. CAL's line endpoint (`getlex_line_api.php`) is not used, so analysing a line still takes one call per word.
 - **Same pacing as word-analysis pages.** Until CAL says which limit applies to the API, its requests share the 10-second word-analysis queue.
@@ -92,7 +92,7 @@ This avoids tool proliferation and accidental content redistribution.
 
 ## Published and development installation status
 
-The standalone [v0.1.0 release](https://github.com/alexsosn/CAL-MCP/releases/tag/v0.1.0), [v0.2.0](https://github.com/alexsosn/CAL-MCP/releases/tag/v0.2.0), [v0.2.1](https://github.com/alexsosn/CAL-MCP/releases/tag/v0.2.1) and [v0.2.2](https://github.com/alexsosn/CAL-MCP/releases/tag/v0.2.2) releases are published. Install `cal-mcp==0.2.2`: earlier releases do not fully follow CAL's published access policy, and v0.1.0 and v0.2.0 also lack the agreed `getlex.php` ceiling. Future releases require their own strict bounded validation and publishing gates.
+The standalone [v0.1.0 release](https://github.com/alexsosn/CAL-MCP/releases/tag/v0.1.0), [v0.2.0](https://github.com/alexsosn/CAL-MCP/releases/tag/v0.2.0), [v0.2.1](https://github.com/alexsosn/CAL-MCP/releases/tag/v0.2.1) [v0.2.2](https://github.com/alexsosn/CAL-MCP/releases/tag/v0.2.2) and [v0.3.0](https://github.com/alexsosn/CAL-MCP/releases/tag/v0.3.0) releases are published. Install `cal-mcp==0.3.0`. v0.2.2 follows CAL's published access policy but lacks `cal_token_analysis_api`; earlier releases do not fully follow that policy, and v0.1.0 and v0.2.0 also lack the agreed `getlex.php` ceiling. Future releases require their own strict bounded validation and publishing gates.
 
 See [Installation](installation.md).
 
