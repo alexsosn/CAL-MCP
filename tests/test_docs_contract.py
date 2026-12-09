@@ -233,3 +233,41 @@ def test_readme_uses_absolute_links_that_resolve_in_this_repository() -> None:
     assert targets
     missing = [target for target in targets if not (ROOT / unquote(target)).exists()]
     assert missing == []
+
+
+def test_cal_code_is_never_called_transliteration() -> None:
+    """CAL code writes shin as ``$``; CAL's transliteration is the standard ``š``.
+
+    CAL's own pages keep the two apart: ``cset=R`` renders Roman CAL code and ``cset=T``
+    Unicode transliteration (R-036, R-073). User-facing text must not blur them.
+    """
+    server = ROOT / "src" / "cal_mcp" / "server.py"
+    history = (DOCS / "research", DOCS / "plans")
+    user_docs = [
+        path
+        for path in DOCS.rglob("*.md")
+        if not any(path.is_relative_to(folder) for folder in history)
+    ]
+    user_facing = [README, server, *sorted(user_docs)]
+    blurred = ("CAL transliteration", "transliteration code", "Roman/transliteration")
+    found = [
+        f"{path.relative_to(ROOT)}: {phrase}"
+        for path in user_facing
+        for phrase in blurred
+        if phrase in path.read_text(encoding="utf-8")
+    ]
+    assert found == []
+
+    readme_row = next(
+        line
+        for line in README.read_text(encoding="utf-8").splitlines()
+        if "`cal_convert_to_code`" in line
+    )
+    assert "into CAL code" in readme_row
+
+    concordance = (TOOLS_DIR / "concordance.md").read_text(encoding="utf-8")
+    assert "- `transliteration` — CAL code" in concordance
+    assert "- `roman` — CAL code" in concordance
+    source = server.read_text(encoding="utf-8")
+    assert "``transliteration`` gives CAL code" in source
+    assert "``roman`` gives CAL code" in source

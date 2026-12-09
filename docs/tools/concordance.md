@@ -64,7 +64,7 @@ heading with every `+` of the key written as `T`; a heading that drops the
 `script` accepts:
 
 - `semitic` — CAL's Semitic-script rendering (default);
-- `transliteration` — CAL transliteration.
+- `transliteration` — CAL code in Roman letters (CAL's `R` rendering, `$` for shin). Despite the name, this is not CAL's transliteration (`š`, CAL's `T` rendering).
 
 `text_id` must be an explicit decimal CAL text identifier. Each valid explicit operation submits at most one new logical CAL request to the shared client. To inspect a lemma in context, pass the row's `lemma_key` and explicit text IDs to `cal_kwic_texts` in another call.
 
@@ -84,7 +84,7 @@ Caller-supplied text IDs must be decimal CAL identifiers and must not repeat. Mo
 
 `script` accepts:
 
-- `roman` — CAL Roman/transliteration rendering (default);
+- `roman` — CAL code in Roman letters (CAL's `R` rendering, `$` for shin; default);
 - `hebrew` — Hebrew-script rendering;
 - `syriac` — Syriac-script rendering.
 

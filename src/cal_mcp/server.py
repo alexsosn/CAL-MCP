@@ -616,7 +616,9 @@ async def cal_text_concordance(
 ) -> dict[str, object]:
     """Return CAL's ordered lemma-frequency index for one explicit text.
 
-    ``script`` is ``semitic`` (default) or ``transliteration``. Following a lemma into
+    ``script`` is ``semitic`` (default) or ``transliteration``; despite its name,
+    ``transliteration`` gives CAL code in Roman letters (``$`` for shin), not CAL's
+    transliteration (``š``). Following a lemma into
     KWIC requires another explicit tool call. Rows CAL itself marks "no data found" have
     ``cal_reports_no_data: true`` and may have a null ``lemma_key``. ``status`` is
     ``not_found`` with no lemmas when CAL reports no data for the whole text; CAL does
@@ -650,7 +652,8 @@ async def cal_kwic_texts(
     highlight as rendered, not verified: in some texts CAL highlights a neighbouring word
     or nothing (``null``); the hit's order and coordinate identify it, and
     ``cal_kwic_full_context`` shows the line's own tokens. ``script`` is
-    ``roman``, ``hebrew``, or ``syriac``. Full context is never fetched automatically.
+    ``roman``, ``hebrew``, or ``syriac``; ``roman`` gives CAL code in Roman letters
+    (``$`` for shin). Full context is never fetched automatically.
 
     CAL provides no per-form summaries on this route: ``forms`` is empty and
     ``requested_form_listed`` is null. ``total`` is the returned KWIC total,

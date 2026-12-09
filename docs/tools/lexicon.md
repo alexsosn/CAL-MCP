@@ -26,7 +26,7 @@ cal_lexicon_lookup(query, lemma_key=None)
 
 ### `query`
 
-The lexical form to look up. The shared normalization layer accepts the CAL-supported input representations implemented by CAL-MCP, including CAL/Unicode transliteration, Hebrew square script, and Syriac. See [Input and transliteration](../concepts/input-and-transliteration.md).
+The lexical form to look up. The shared normalization layer accepts the CAL-supported input representations implemented by CAL-MCP, including CAL code (`$` for shin), Unicode transliteration (`š`), Hebrew square script, and Syriac. See [Input and transliteration](../concepts/input-and-transliteration.md).
 
 For CAL-native Hebrew/Syriac lookup, verified base letters may retain documented pointing/vocalization and the CAL-native bound-form `_` separator even when the stricter local converter cannot represent the whole query. The lookup keeps those forms unchanged on the bounded native browser path; unverified base letters, unsupported punctuation, and unattached marks still fail locally before CAL I/O.
 
