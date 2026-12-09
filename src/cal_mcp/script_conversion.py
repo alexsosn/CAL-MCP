@@ -628,6 +628,8 @@ class _ParsedWord:
     # a bare `:` is shewa or Syriac syame.
     readings: tuple[tuple[str, tuple[str, ...]], ...]
     ambiguities: tuple[CalCodeAmbiguity, ...]
+    # Why readings were dropped (a malformed shewa reading), reported if nothing can be written.
+    notes: tuple[str, ...] = ()
 
 
 def convert_script(
@@ -701,7 +703,7 @@ def _parse(
         return source, _parse_mandaic_cal_code(candidate)
     if source is ConversionScript.MANDAIC_TRANSLITERATION:
         return source, _parse_mandaic_transliteration(candidate)
-    if source in {None, ConversionScript.HEBREW} and _has_hebrew_marks(candidate):
+    if source in {None, ConversionScript.HEBREW} and _is_pointed_hebrew(candidate):
         return ConversionScript.HEBREW, _parse_pointed_hebrew(candidate)
 
     representation = _SCRIPT_TO_REPRESENTATION[source] if source is not None else None
@@ -747,18 +749,23 @@ def _parsed_from_conversion(
     parsed: list[_ParsedWord] = []
     for word in conversion.words:
         readings: list[tuple[str, tuple[str, ...]]] = []
+        notes: list[str] = []
         for candidate in word.candidates:
             if mandaic:
                 readings.append((candidate, _tokenize_mandaic_cal_code(candidate)))
             else:
-                readings.extend((candidate, tokens) for tokens in _tokenize_cal_code(candidate))
+                kept, dropped = _tokenize_cal_code(candidate)
+                readings.extend((candidate, tokens) for tokens in kept)
+                notes.extend(note for note in dropped if note not in notes)
         if len(readings) > _MAX_CANDIDATES_PER_WORD:
             raise ConversionExpansionError(
                 f"conversion candidate expansion exceeds {_MAX_CANDIDATES_PER_WORD} "
                 "readings per word"
             )
         parsed.append(
-            _ParsedWord(word.original, word.candidates, tuple(readings), word.ambiguities)
+            _ParsedWord(
+                word.original, word.candidates, tuple(readings), word.ambiguities, tuple(notes)
+            )
         )
     return tuple(parsed)
 
@@ -775,8 +782,9 @@ def _is_mark_token(token: str) -> bool:
     return _is_vowel_token(token) or token == _SYAME
 
 
-def _tokenize_cal_code(code: str) -> tuple[tuple[str, ...], ...]:
-    """Return every reading of ``code`` as pivot tokens; a bare `:` is shewa or syame."""
+def _tokenize_cal_code(code: str) -> tuple[tuple[tuple[str, ...], ...], tuple[str, ...]]:
+    """Return every reading of ``code`` as pivot tokens (a bare `:` is shewa or syame), and
+    why any reading was dropped."""
 
     slots: list[tuple[str, ...]] = []
     index = 0
@@ -823,16 +831,16 @@ def _tokenize_cal_code(code: str) -> tuple[tuple[str, ...], ...]:
             f"CAL's compound joiner `@` in {code} must stand between two parts of a compound"
         )
     readings: list[tuple[str, ...]] = []
-    first_error: str | None = None
+    errors: list[str] = []
     for tokens in _bounded_product(tuple(slots)):
         error = _vowel_placement_error(tokens, code)
         if error is None:
             readings.append(tokens)
-        elif first_error is None:
-            first_error = error
+        elif error not in errors:
+            errors.append(error)
     if not readings:
-        raise UnsupportedQueryError(first_error or f"{code} has no reading")
-    return tuple(readings)
+        raise UnsupportedQueryError(errors[0] if errors else f"{code} has no reading")
+    return tuple(readings), tuple(errors)
 
 
 def _vowel_placement_error(tokens: tuple[str, ...], code: str) -> str | None:
@@ -903,6 +911,15 @@ def _has_hebrew_marks(value: str) -> bool:
     )
 
 
+def _is_pointed_hebrew(value: str) -> bool:
+    """Hebrew marks on Hebrew letters; marks alone on other scripts are left to the reader."""
+
+    return _has_hebrew_marks(value) and any("\u05d0" <= char <= "\u05ea" for char in value)
+
+
+_HEBREW_PUNCTUATION = frozenset("\u05be\u05c0\u05c3\u05c6")
+
+
 def _hebrew_mark_refusal(char: str, word: str) -> str:
     described = f"{_describe_character(char)} in {word} is not converted"
     if char == "\u05bc":
@@ -917,6 +934,11 @@ def _hebrew_mark_refusal(char: str, word: str) -> str:
         )
     if char == "\u05ba":
         return f"{described}: CAL's coding page has no code for it"
+    if char in _HEBREW_PUNCTUATION:
+        return (
+            f"{described}: Hebrew punctuation is not converted; write words joined by maqaf "
+            "as separate words"
+        )
     return f"{described}: only the Hebrew vowel points named on CAL's coding page are converted"
 
 
@@ -1074,7 +1096,10 @@ def _render_word(
                         "candidates per word"
                     )
     if not outputs:
-        reasons = "; ".join(f"{item.cal_code}: {item.reason}" for item in unconvertible)
+        reasons = "; ".join(
+            [f"{item.cal_code}: {item.reason}" for item in unconvertible]
+            + [f"read with shewa, {note}" for note in word.notes]
+        )
         raise UnsupportedQueryError(
             f"{word.original} cannot be written in {_SCRIPT_DISPLAY_NAMES[target]}: {reasons}"
         )

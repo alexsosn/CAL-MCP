@@ -171,7 +171,7 @@ Vowels convert between CAL code and Hebrew only. CAL's coding page ([prova.html]
 These fail with a message naming the character, and are never dropped silently:
 
 - CAL `U` (šureq) and `O` (plene holem): Hebrew writes them with a waw, and CAL's coding page does not say whether CAL code writes that waw too. For the same reason, Hebrew waw with holam (וֹ) is neither read nor written.
-- Hebrew dagesh or mapiq (U+05BC, also šureq), qameṣ qaṭan (U+05C7), holam haser for vav (U+05BA), meteg, rafe, cantillation and Hebrew punctuation: CAL's coding page gives none of them a code.
+- Hebrew dagesh or mapiq (U+05BC, also šureq), qameṣ qaṭan (U+05C7), holam haser for vav (U+05BA), meteg, rafe, cantillation and Hebrew punctuation: CAL's coding page gives none of them a code. Most fully pointed words carry a dagesh, as in מַלְכָּא, so most of them are refused for now. Remove the dagesh to convert the rest of the pointing, and note that the result then lacks it. Words joined by maqaf (־) must be written as separate words.
 - Every vowel written to a target other than CAL code or Hebrew, and every Syriac vowel sign. CAL's coding page gives no Syriac vowel codes. Its Syriac diacritics (`.`, `_`, `~`, `+`, `'`, `F`) and editorial signs are refused too.
 - Transliteration vowels, such as `ʾalāhā`. No source maps them to CAL's codes, so the transliterated vowels with an aleph or ayin mark (`ả`, `a͑` and the like) are refused as well.
 

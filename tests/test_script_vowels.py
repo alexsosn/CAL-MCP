@@ -164,3 +164,41 @@ def test_transliteration_vowels_and_vowel_mark_forms_stay_refused() -> None:
         convert_script("ảlāhā", target=S.HEBREW)
     with pytest.raises(UnsupportedQueryError):
         convert_script("ʾalāhā", target=S.HEBREW)
+
+
+def test_syriac_text_with_a_stray_hebrew_accent_is_not_read_as_hebrew() -> None:
+    with pytest.raises(UnsupportedQueryError) as excinfo:
+        convert_script("ܡܠܟ֑", target=S.CAL_CODE)
+    assert "only the Hebrew vowel points" not in str(excinfo.value)
+
+
+def test_hebrew_punctuation_gets_its_own_message() -> None:
+    with pytest.raises(UnsupportedQueryError, match="punctuation"):
+        convert_script("כָל־בַר", target=S.CAL_CODE)
+
+
+def test_dropped_shewa_reading_explains_itself() -> None:
+    with pytest.raises(UnsupportedQueryError, match="more than one vowel code"):
+        convert_script("ma:", target=S.HEBREW, source=S.CAL_CODE)
+
+
+@pytest.mark.anyio
+async def test_mcp_tool_returns_vowels_and_refusals() -> None:
+    from mcp import Client
+
+    from cal_mcp.server import mcp
+
+    async with Client(mcp, raise_exceptions=True) as client:
+        ok = await client.call_tool("cal_convert_script", {"value": "mlk:", "target": "hebrew"})
+        refused = await client.call_tool(
+            "cal_convert_script", {"value": "כּל", "target": "cal_code"}
+        )
+    assert ok.is_error is False
+    assert ok.structured_content is not None
+    (word,) = ok.structured_content["words"]
+    assert word["candidates"] == ["מלךְ"]
+    assert "syame" in word["unconvertible"][0]["reason"]
+    assert refused.is_error is True
+    assert refused.structured_content is not None
+    assert refused.structured_content["error"]["kind"] == "invalid_input"
+    assert "DAGESH" in refused.structured_content["error"]["message"]
