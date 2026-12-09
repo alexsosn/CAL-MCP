@@ -193,7 +193,7 @@ The adapter validates the CAL response origin, route, selector identity, token/c
 | `original_query` | caller input before normalization |
 | `normalized_query` | deterministic normalized query |
 | `representation` | detected/selected input representation |
-| `normalization_strategy` | normalization strategy used by CAL-MCP |
+| `normalization_strategy` | normalization strategy used by CAL-MCP: `pass_through`, `cal_code_to_unicode` or `unicode_transliteration_canonical` (see [Input and transliteration](../concepts/input-and-transliteration.md)) |
 | `cal_code_word_candidates` | ordered CAL-code candidate list for each input word when lookup uses the converter; empty for the legacy pass-through lookup path |
 | `cal_code_query_candidates` | ordered complete CAL-code query candidates used for conversion-driven matching; empty for the legacy pass-through lookup path |
 | `browse_prefixes` | exact ordered unique CAL browser prefixes actually requested for this lookup |

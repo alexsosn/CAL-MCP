@@ -1865,3 +1865,27 @@ Reduced fixtures: `text_page_mandaic_74401_12_cal_code_current.html`, `text_page
 The plain page `74420` shows the same pattern (569 Roman letters, mostly `D`). `hebrew` is therefore not offered on Mandaic texts (D-032).
 
 **Implication.** D-032: `cal_text_page` gains an optional `script`, offered only where these probes or CAL's own links show CAL renders it (Roman CAL code, transliteration, Hebrew and Syriac on ordinary texts; CAL code, transliteration and Mandaic script on Mandaic texts; nothing but the default on CPA texts); the page must echo the requested `cset`; `T` joins the `script` choices of `cal_text_concordance` and `cal_kwic_texts`. Reduced fixtures: `text_page_tel_dan_13250_hebrew_current.html`, `text_page_tel_dan_13250_transliteration_current.html`, `text_page_philemon_62057_syriac_current.html`, `text_page_bt_ber_p2_hebrew_current.html`, `text_page_mandaic_74401_12_mandaic_current.html`, `text_page_cpa_55000_01001a_cset_r_current.html`, `kwic_texts_mlk_13250_transliteration_current.html`, `text_concordance_13250_transliteration_current.html`.
+
+## R-109 — Aleph and ayin are written six ways, two of them by CAL (2026-12-09, #412)
+
+**Requests.** Two CAL documentation pages on 2026-12-09, through CAL-MCP's own client (User-Agent `CAL-MCP/0.3.0 (+https://github.com/alexsosn/CAL-MCP)`), one at a time and 11 s apart, both HTTP 200: `searching/fullbrowser.html` at 18:51:46 UTC and `prova.html` at 18:51:57 UTC. No other page was requested.
+
+**CAL writes aleph and ayin in two forms.**
+- *Lexicon browser.* Its table (https://cal.huc.edu/searching/fullbrowser.html) pairs CAL code `)` and `(` with `ˀ` U+02C0 and `ˁ` U+02C1. Its jump bar uses the same letters. CAL-MCP's transliteration table has always followed it.
+- *Text pages and KWIC.* With `cset=T`/`charset=T` they write `ʾ` U+02BE and `ʿ` U+02BF, for example `wyškb ʾby … wyʿl mlk` on Tel Dan, and `ʿ` in Mandaic `uʿshiṭabun`. Every transliteration fixture captured for R-108 uses only these two. CAL's concordance labels and lexicon pages use `ˀ ˁ`.
+
+**Unicode (NamesList 18.0.0, https://www.unicode.org/Public/UCD/latest/ucd/NamesList.txt).**
+- U+02BE is annotated "transliteration of Hebrew alef" and U+02BF "transliteration of Hebrew ayin".
+- U+02C0 is a "typographical alternate for 02BC or 02BE", and U+02C1 a "typographical alternate for 02BF".
+- U+0294 LATIN LETTER GLOTTAL STOP is the IPA glottal stop, cross-referenced to U+02C0. U+0295 is the pharyngeal fricative, annotated "ain" and cross-referenced to U+02C1.
+
+All six letters therefore name the same two consonants, CAL `)` and `(`.
+
+**Vowels carrying a mark.** The user asked for vowel letters with an aleph or ayin mark: `ả ỉ ủ` (U+1EA3, U+1EC9, U+1EE7, which decompose to the base letter plus U+0309 COMBINING HOOK ABOVE), `e͗ o͗` (plus U+0357 COMBINING RIGHT HALF RING ABOVE) and `a͑ i͑ u͑ e͑ o͑` (plus U+0351 COMBINING LEFT HALF RING ABOVE).
+- *What Unicode establishes.* The mark itself: NamesList cross-references U+0309 with U+02C0 (`ˀ`), and the combining half rings above repeat the shapes of `ʾ` (right half ring) and `ʿ` (left half ring). NamesList gives U+0351 and U+0357 no annotation.
+- *What no source establishes.* No published transliteration table was found that defines these forms. No source fixes whether the consonant comes before or after the vowel (`ʾa` or `aʾ`). The 2002 Unicode-list thread that preceded the combining half rings ("Combining half rings?", https://unicode.org/mail-arch/unicode-ml/y2002-m05/0141.html) says only that biblical scholars used them over vowels. A reply there notes an `i` with a right half ring in older Egyptology, where it is a different sign. CAL's own pages write aleph and ayin as separate letters (`ʾasiyreh`, R-108) and never as marks on vowels.
+- *Treatment.* These forms are recognized as a vowel with an aleph or ayin mark. Because CAL-code conversion is consonantal, they fail closed with a message naming the form, its code points, the vowel and the mark. Their order and vowel conversion belong to #414.
+
+**CAL's coding page** (https://cal.huc.edu/prova.html) lists, besides the consonants, Jewish Aramaic vowel codes, Syriac diacritics, the Mandaic `D = ḏ`, `H = ẖ`, `S = ṣ`, and editorial syntax. It names no aleph/ayin form beyond `)` and `(`. Its vowel and Syriac rows are evidence for #414.
+
+**Implication.** D-033: transliteration input accepts all six letters and composes decomposed input. The lexicon query rewrites them to CAL's browser letters `ˀ ˁ`, and the vowel-mark forms fail closed with a precise message.
