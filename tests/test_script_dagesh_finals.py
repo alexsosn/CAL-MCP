@@ -1,0 +1,297 @@
+"""Dagesh, šureq, plene holem and CAL's final letters in local script conversion (#418).
+
+CAL's own pages fix these mappings: the CAL code (cset=R) and the Hebrew (cset=H) of BA Ezra
+4:13-15 line up word by word (R-112). Everything not shown there fails closed.
+"""
+
+from __future__ import annotations
+
+import unicodedata
+from datetime import UTC, datetime
+from pathlib import Path
+
+import pytest
+
+from cal_mcp.client import CalResponse
+from cal_mcp.concordance import parse_kwic_full_context_page
+from cal_mcp.normalization import UnsupportedQueryError, convert_to_cal_code
+from cal_mcp.script_conversion import ConversionScript, convert_script
+
+S = ConversionScript
+FIXTURES = Path(__file__).parent / "fixtures" / "cal"
+EZRA_HEBREW = FIXTURES / "kwic_full_context_ba_ezra_31000_4_current.html"
+EZRA_CAL_CODE = FIXTURES / "kwic_full_context_ba_ezra_31000_4_cal_code_current.html"
+
+# Words CAL writes with maqaf (`+`) or sof pasuq (`%`): no conversion for those signs.
+EZRA_REFUSED = {
+    "min:d.Ah+",
+    "k.Al+ q:AbEl",
+    "d.iy+",
+    "(al+",
+    "b.is:par+",
+    "miN+",
+    "t.:han:ziq%",
+    "l:mal:k.A)%",
+    "hAxAr:bat%",
+}
+
+
+def _ezra_words(path: Path, cset: str) -> dict[tuple[str, int], str]:
+    page = parse_kwic_full_context_page(
+        CalResponse(
+            status_code=200,
+            url=(
+                "https://cal.huc.edu/get_a_kwicchapter.php?file=31000&sub=4"
+                f"&cset={cset}&target=31000414"
+            ),
+            body=path.read_bytes(),
+            content_type="text/html; charset=UTF-8",
+            retrieved_at=datetime(2026, 12, 9, tzinfo=UTC),
+        ),
+        requested_file_id="31000",
+        requested_subtext_id="4",
+        requested_target_coordinate="31000414",
+        requested_charset=cset,
+    )
+    return {
+        (token.coordinate, token.word_index): token.text
+        for line in page.lines
+        for token in line.tokens
+    }
+
+
+def _ezra_pairs() -> list[tuple[str, str]]:
+    cal_code = _ezra_words(EZRA_CAL_CODE, "R")
+    hebrew = _ezra_words(EZRA_HEBREW, "H")
+    assert cal_code.keys() == hebrew.keys()
+    return [(cal_code[key], hebrew[key]) for key in sorted(cal_code)]
+
+
+def _word(value: str, target: ConversionScript, **kwargs: object) -> dict[str, object]:
+    result = convert_script(value, target=target, **kwargs).to_dict()  # type: ignore[arg-type]
+    words = result["words"]
+    assert isinstance(words, list) and len(words) == 1
+    word = words[0]
+    assert isinstance(word, dict)
+    return word
+
+
+def _nfc(value: str) -> str:
+    return unicodedata.normalize("NFC", value)
+
+
+# --- CAL's own pages ----------------------------------------------------------------------
+
+
+def test_ezra_fixture_pairs_every_word() -> None:
+    pairs = _ezra_pairs()
+    assert len(pairs) == 65
+    assert {code for code, _hebrew in pairs} >= EZRA_REFUSED
+
+
+def test_cal_code_of_ezra_converts_to_cals_own_hebrew() -> None:
+    converted = 0
+    for code, hebrew in _ezra_pairs():
+        if code in EZRA_REFUSED:
+            continue
+        assert _word(code, S.HEBREW, source="cal_code")["candidates"] == [_nfc(hebrew)], code
+        converted += 1
+    assert converted == 55
+
+
+def test_cals_hebrew_of_ezra_converts_back_to_cals_code() -> None:
+    # Final letters come back in lower case, as from any Hebrew; CAL's text pages write K M N.
+    lowered = str.maketrans("KMN", "kmn")
+    for code, hebrew in _ezra_pairs():
+        if code in EZRA_REFUSED:
+            continue
+        assert _word(hebrew, S.CAL_CODE)["candidates"] == [code.translate(lowered)], hebrew
+
+
+@pytest.mark.parametrize("code", sorted(EZRA_REFUSED))
+def test_maqaf_and_sof_pasuq_words_of_ezra_fail_closed(code: str) -> None:
+    with pytest.raises(UnsupportedQueryError):
+        convert_script(code, target=S.HEBREW, source=S.CAL_CODE)
+
+
+# --- dagesh and mappiq --------------------------------------------------------------------
+
+
+def test_dagesh_follows_its_consonant_before_the_vowel() -> None:
+    assert _word("k.:(aN", S.HEBREW)["candidates"] == [_nfc("כְּעַן")]
+    # Mappiq in final he is the same point, and the same CAL `.`.
+    assert _word("b.:gaw.ah.", S.HEBREW)["candidates"] == [_nfc("בְּגַוַּהּ")]
+    # Read in any point order.
+    dagesh_first = "\u05db\u05bc\u05b0\u05e2\u05b7\u05df"
+    shewa_first = "\u05db\u05b0\u05bc\u05e2\u05b7\u05df"
+    for spelling in (dagesh_first, shewa_first):
+        assert _word(spelling, S.CAL_CODE)["candidates"] == ["k.:(an"]
+
+
+def test_bare_dot_may_also_be_the_syriac_supralinear_point() -> None:
+    # prova.html lists `.` among the Syriac diacritics; that reading has no Hebrew form.
+    word = _word("k.:(aN", S.HEBREW)
+    unconvertible = word["unconvertible"]
+    assert isinstance(unconvertible, list) and len(unconvertible) == 1
+    assert "supralinear point" in unconvertible[0]["reason"]
+    assert _word("k.:(aN", S.CAL_CODE)["candidates"] == ["k.:(aN"]
+
+
+def test_a_word_has_two_readings_not_one_per_sign() -> None:
+    # Eight dots and colons: Jewish Aramaic pointing throughout, or Syriac diacritics.
+    # The last kaph is final under its dagesh and shewa.
+    word = _word("k.:k.:k.:k.:", S.HEBREW, source="cal_code")
+    assert word["candidates"] == [_nfc("כְּכְּכְּךְּ")]
+    assert isinstance(word["unconvertible"], list) and len(word["unconvertible"]) == 1
+
+
+@pytest.mark.parametrize(
+    ("value", "message"),
+    [
+        (".k", "does not directly follow a consonant"),
+        ("k:.", "does not directly follow a consonant"),
+        ("k..", "does not directly follow a consonant"),
+    ],
+)
+def test_misplaced_dagesh_fails_closed_in_hebrew(value: str, message: str) -> None:
+    with pytest.raises(UnsupportedQueryError, match=message):
+        convert_script(value, target=S.HEBREW, source=S.CAL_CODE)
+
+
+@pytest.mark.parametrize("target", [S.SYRIAC, S.UNICODE_TRANSLITERATION, S.MANDAIC])
+def test_dagesh_has_no_form_outside_hebrew(target: ConversionScript) -> None:
+    with pytest.raises(UnsupportedQueryError, match="dagesh"):
+        convert_script("k.l", target=target, source=S.CAL_CODE)
+    with pytest.raises(UnsupportedQueryError, match="dagesh"):
+        convert_script("כּל", target=target)
+
+
+def test_two_dageshes_on_one_letter_fail_closed() -> None:
+    with pytest.raises(UnsupportedQueryError, match="more than one dagesh"):
+        convert_script("כּּל", target=S.CAL_CODE)
+
+
+# --- šureq and plene holem ----------------------------------------------------------------
+
+
+def test_shureq_is_waw_with_dagesh() -> None:
+    assert _word("kUl", S.HEBREW, source="cal_code")["candidates"] == ["כוּל"]
+    assert _word("Um:dinAN", S.HEBREW)["candidates"] == [_nfc("וּמְדִנָן")]
+    assert _word("כוּל", S.CAL_CODE)["candidates"] == ["kUl"]
+    assert _word("וּמְדִנָן", S.CAL_CODE)["candidates"] == ["Um:dinAn"]
+    # A waw with dagesh and a vowel of its own is a consonant: `w.` and the vowel.
+    assert _word("גַוַּה", S.CAL_CODE)["candidates"] == ["gaw.ah"]
+
+
+def test_plene_holem_is_waw_with_holam() -> None:
+    assert _word("yOmAt", S.HEBREW)["candidates"] == [_nfc("יוֹמָת")]
+    assert _word("יוֹמָת", S.CAL_CODE)["candidates"] == ["yOmAt"]
+    # Holam on another letter stays `o`.
+    assert _word("תֹם", S.CAL_CODE)["candidates"] == ["tom"]
+
+
+def test_shureq_and_plene_holem_keep_a_final_letter_before_them_ordinary() -> None:
+    # The waw is a letter in Hebrew, so the kaph before it is not word-final.
+    assert _word("mlkU", S.HEBREW, source="cal_code")["candidates"] == ["מלכוּ"]
+
+
+@pytest.mark.parametrize(
+    ("value", "message"),
+    [
+        ("kaOl", "follows a vowel"),
+        ("kUa", "does not follow a consonant"),
+        ("kwol", "consonantal waw"),
+    ],
+)
+def test_misplaced_shureq_or_plene_holem_fails_closed(value: str, message: str) -> None:
+    with pytest.raises(UnsupportedQueryError, match=message):
+        convert_script(value, target=S.HEBREW, source=S.CAL_CODE)
+
+
+@pytest.mark.parametrize(
+    ("value", "message"),
+    [
+        ("מִצְוֹת", "consonantal waw"),  # holam on a waw after a vowel
+        ("וֺ", "HOLAM HASER"),
+        ("וֹּ", "consonantal waw"),
+    ],
+)
+def test_consonantal_waw_with_holam_fails_closed(value: str, message: str) -> None:
+    with pytest.raises(UnsupportedQueryError, match=message):
+        convert_script(value, target=S.CAL_CODE)
+
+
+@pytest.mark.parametrize("target", [S.SYRIAC, S.UNICODE_TRANSLITERATION, S.PALEO_HEBREW])
+def test_shureq_and_plene_holem_are_written_only_in_cal_code_and_hebrew(
+    target: ConversionScript,
+) -> None:
+    for value in ("kUl", "yOm"):
+        with pytest.raises(UnsupportedQueryError, match="vowel"):
+            convert_script(value, target=target, source=S.CAL_CODE)
+
+
+# --- CAL's final letters K, M, N -----------------------------------------------------------
+
+
+def test_final_capitals_read_as_their_letters() -> None:
+    assert _word("lm)N", S.HEBREW)["candidates"] == ["למאן"]
+    assert _word("lm)N", S.SYRIAC)["candidates"] == ["ܠܡܐܢ"]
+    assert _word("lm)N", S.UNICODE_TRANSLITERATION)["candidates"] == ["lmˀn"]
+    assert _word("dAK:", S.HEBREW)["candidates"] == [_nfc("דָךְ")]
+    assert _word("mal:kiyM", S.HEBREW)["candidates"] == [_nfc("מַלְכִים")]
+
+
+def test_cal_code_output_keeps_the_capital_it_was_given() -> None:
+    assert _word("lm)N", S.CAL_CODE)["candidates"] == ["lm)N"]
+    assert _word("mlK", S.CAL_CODE)["candidates"] == ["mlK"]
+    # From Hebrew the final letter stays lower case, as before.
+    assert _word("למאן", S.CAL_CODE)["candidates"] == ["lm)n"]
+
+
+def test_final_capital_ends_each_part_of_a_compound() -> None:
+    assert _word("qrN@hpwK", S.HEBREW)["candidates"] == ["קרן הפוך"]
+
+
+def test_final_capital_inside_a_word_fails_closed() -> None:
+    # CAL writes such keys for some proper nouns ($lMn) PN, R-045); its Hebrew is not known.
+    with pytest.raises(UnsupportedQueryError, match="inside a word"):
+        convert_script("$lMn)", target=S.HEBREW)
+
+
+def test_final_capitals_name_cal_code_without_a_source() -> None:
+    result = convert_script("mlK", target=S.HEBREW)
+    assert result.source is S.CAL_CODE
+
+
+def test_cal_convert_to_code_still_refuses_final_capitals() -> None:
+    # Lexicon keys of proper nouns keep CAL's capitals, so lookups must not lowercase them.
+    with pytest.raises(UnsupportedQueryError):
+        convert_to_cal_code("lm)N")
+
+
+@pytest.mark.parametrize("value", ["prC", "swP"])
+def test_other_capitals_stay_as_before(value: str) -> None:
+    # No CAL Hebrew pairs C or P with a final letter; P is emphatic p on CAL's coding page.
+    if value == "prC":
+        with pytest.raises(UnsupportedQueryError):
+            convert_script(value, target=S.HEBREW, source=S.CAL_CODE)
+    else:
+        assert _word(value, S.CAL_CODE, source="cal_code")["candidates"] == [value]
+
+
+# --- Hebrew presentation forms --------------------------------------------------------------
+
+
+def test_presentation_form_shin_reads_as_shin_with_its_dot() -> None:
+    # CAL's own Hebrew writes shin with shin dot as U+FB2A (Ezra 4:13).
+    assert _word("שָׁלֹם", S.CAL_CODE)["candidates"] == ["$Alom"]
+    assert _word("שׁלם", S.CAL_CODE)["candidates"] == ["$lm"]
+
+
+def test_presentation_form_letter_with_dagesh_reads_as_letter_and_dagesh() -> None:
+    assert _word("כּל", S.CAL_CODE)["candidates"] == ["k.l"]
+
+
+def test_presentation_ligature_without_canonical_decomposition_fails_closed() -> None:
+    with pytest.raises(UnsupportedQueryError):
+        convert_script("ﭏ", target=S.CAL_CODE)

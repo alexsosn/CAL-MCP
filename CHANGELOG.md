@@ -8,6 +8,7 @@
 
 ### Changed
 
+- `cal_convert_script` converts dagesh (CAL `.`), šureq (`U`) and plene holem (`O`) between CAL code and Hebrew, and reads CAL's word-final capitals `K`, `M`, `N` and Hebrew presentation forms such as U+FB2A, as CAL's own pointed text pages show (#418). A bare `:` or `.` gives two readings per word, Jewish Aramaic or Syriac. Maqaf, sof pasuq, a consonantal waw with holam and `C`/`P` as final letters are still refused.
 - Transliteration input accepts aleph and ayin in all three common forms (#412): `ˀ ˁ` from CAL's lexicon browser, `ʾ ʿ` from CAL's text pages (also Unicode's recommended letters), and IPA `ʔ ʕ`. `cal_convert_to_code` reads each as `)` or `(`. `cal_lexicon_lookup` sends CAL the `ˀ ˁ` its browser documents, so `mrʾ` finds what `mrˀ` finds, and reports the rewrite with the new `normalization_strategy` value `unicode_transliteration_canonical`. Decomposed (NFD) input, such as `s` followed by U+030C, is read like its composed form. A vowel with an aleph or ayin mark (`ả`, `a͑` and the like) is refused with a message naming the character, because no source says whether the consonant comes before or after the vowel.
 
 ## 0.3.0 — 2026-12-08 (CAL JSON API word analysis)

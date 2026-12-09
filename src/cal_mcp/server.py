@@ -173,7 +173,7 @@ mcp = CalMCPServer(
         "no CAL request. Use cal_convert_script to convert a word locally between CAL code, "
         "transliteration and the Hebrew, Syriac, Paleo-Hebrew, Imperial Aramaic, Palmyrene, "
         "Nabataean, Hatran, Samaritan and Mandaic scripts (consonants, plus CAL's Jewish "
-        "Aramaic vowel codes to and from Hebrew points; ordered candidates; no CAL "
+        "Aramaic vowel codes and dagesh to and from Hebrew points; ordered candidates; no CAL "
         "request); its output is CAL-MCP's own conversion, never CAL's "
         "rendering, so say so when you quote it. Use cal_lexicon_lookup for bounded live CAL "
         "lexicon lookup; finite "
@@ -279,8 +279,8 @@ async def cal_convert_script(
     (`mandaic_cal_code`, `mandaic_transliteration`), which must be named. Ambiguity on
     either side is returned as ordered candidates per word; a reading the target cannot
     write is listed under `unconvertible`, and a word with no writable reading fails.
-    CAL's Jewish Aramaic vowel codes convert to and from Hebrew points only; other
-    vowels, marks and editorial signs fail closed. The result is a local conversion,
+    CAL's Jewish Aramaic vowel codes and dagesh convert to and from Hebrew points only;
+    other vowels, marks and editorial signs fail closed. The result is a local conversion,
     not CAL's rendering: it carries `local_conversion: true` and a notice saying so.
     """
 

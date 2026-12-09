@@ -1912,6 +1912,21 @@ All six letters therefore name the same two consonants, CAL `)` and `(`.
 
 **Implication.** D-034: `cal_convert_script` converts consonants between these scripts and transliterations through CAL-code letters. It uses only the correspondences above, gives final forms where they are optional, and refuses letters a script lacks.
 
+## R-112 — CAL's pointed text pages fix dagesh, šureq, plene holem and K M N (2026-12-09, #418)
+
+**Request.** One GET of `get_a_kwicchapter.php?file=31000&sub=4&cset=R&target=31000414` (BA Ezra 4, CAL code) on 2026-12-09, through CAL-MCP's own client with its User-Agent: HTTP 200. Reduced fixture: `kwic_full_context_ba_ezra_31000_4_cal_code_current.html` (Ezra 4:13–15), paired word by word with the existing Hebrew fixture of the same rows.
+
+**Findings.** All 65 words match under one mapping; only the 6 words ending in maqaf `+` differ, because the Hebrew page drops a word-final maqaf.
+- `.` directly after a consonant is U+05BC dagesh or mappiq, written before that consonant's vowel (`k.:(aN` כְּעַן, `b.:gaw.ah.` בְּגַוַּהּ).
+- `U` is waw with U+05BC; `O` is waw with U+05B9. A waw with dagesh and a vowel is `w.` plus the vowel.
+- `K M N` are ך ם ן. On the whole page (277 words) every word-final kaph, mem and nun is a capital, and none stands inside a word.
+- CAL's pointed Hebrew writes shin as U+FB2A (shin with shin dot); its unpointed rendering writes a bare ש (R-108).
+- `:A` gives U+05B3 once, inside the maqaf word `k.Al+ q:AbEl`.
+
+**Not established.** `C`/`P` as final tsade/pe (none on the page; prova gives `P` as emphatic p), the spelling of maqaf, a consonantal waw with holam, qameṣ qaṭan.
+
+**Implication.** D-036.
+
 ## R-111 — Which vowels CAL's sources fix one-to-one (2026-12-09, #414)
 
 **Requests.** None to CAL. The evidence is CAL's coding page as read for R-109, the R-108 fixtures, and Unicode NamesList 18.0.0.
