@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- `cal_convert_script` converts a word between any two of the scripts and transliterations CAL uses (#413): CAL code, Unicode transliteration, Hebrew, Syriac (Estrangela, Serto, East Syriac and CPA share its letters), Paleo-Hebrew (Phoenician block), Imperial Aramaic, Palmyrene, Nabataean, Hatran, Samaritan and Mandaic, plus CAL's Mandaic code and Mandaic transliteration as sources. It runs locally and makes no CAL request. Every result is labelled as CAL-MCP's conversion, not CAL's rendering. It converts consonants only. Every possible spelling is listed: readings the source allows, final forms a script may use, and readings the target cannot write, each with its reason. A letter a script lacks, such as sin in Syriac, is refused, not approximated. The public tool count becomes 39. See [Script conversion](docs/tools/script-conversion.md).
+
 ### Changed
 
 - Transliteration input accepts aleph and ayin in all three common forms (#412): `ˀ ˁ` from CAL's lexicon browser, `ʾ ʿ` from CAL's text pages (also Unicode's recommended letters), and IPA `ʔ ʕ`. `cal_convert_to_code` reads each as `)` or `(`. `cal_lexicon_lookup` sends CAL the `ˀ ˁ` its browser documents, so `mrʾ` finds what `mrˀ` finds, and reports the rewrite with the new `normalization_strategy` value `unicode_transliteration_canonical`. Decomposed (NFD) input, such as `s` followed by U+030C, is read like its composed form. A vowel with an aleph or ayin mark (`ả`, `a͑` and the like) is refused with a message naming the character, because no source says whether the consonant comes before or after the vowel.

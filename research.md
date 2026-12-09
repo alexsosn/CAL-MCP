@@ -1889,3 +1889,25 @@ All six letters therefore name the same two consonants, CAL `)` and `(`.
 **CAL's coding page** (https://cal.huc.edu/prova.html) lists, besides the consonants, Jewish Aramaic vowel codes, Syriac diacritics, the Mandaic `D = ḏ`, `H = ẖ`, `S = ṣ`, and editorial syntax. It names no aleph/ayin form beyond `)` and `(`. Its vowel and Syriac rows are evidence for #414.
 
 **Implication.** D-033: transliteration input accepts all six letters and composes decomposed input. The lexicon query rewrites them to CAL's browser letters `ˀ ˁ`, and the vowel-mark forms fail closed with a precise message.
+
+## R-110 — Letter correspondences across CAL's scripts (2026-12-09, #413)
+
+**Requests.** None to CAL. The evidence is CAL's lexicon browser table as read for R-109, the R-108 text-page fixtures, the Unicode Standard and Wikipedia's alphabet tables.
+
+**CAL's own tables and renderings.**
+- *Lexicon browser table* (https://cal.huc.edu/searching/fullbrowser.html, read 2026-12-09). Its columns are CAL code, Unicode transliteration, Hebrew and Syriac. `$` is a bare ש and `&` is ש with the sin dot (U+05C2). `P` has no Hebrew letter and is ܧ in Syriac; `&` has no Syriac letter. `@` is typed with the space bar, and bound forms are typed as `w_`.
+- *Coding page* (https://cal.huc.edu/prova.html, read for R-109). For Mandaic, `D` = ḏ, `H` = ẖ, `S` = ṣ.
+- *Text pages* (R-108 fixtures). In Hebrew, CAL ends words with final letters (`מלך`). Its Estrangelo, Serto and CPA renderings use the same Unicode letters and differ only in font. CAL's Mandaic page in CAL code writes `D`, `H`, `S` and `kD`. Its transliteration writes `kušṭa`, but keeps `D` and `S` in Roman (`Dhiia`, `bʿuSrai`).
+
+**Unicode.**
+- *Paleo-Hebrew.* The Unicode Standard 18.0, §10.3 (https://www.unicode.org/versions/Unicode18.0.0/core-spec/chapter-10/#G26686), says the Phoenician script "is intended for the representation of text in Paleo-Hebrew". Paleo-Hebrew has no block of its own, and the section mentions no final forms.
+- *NamesList 18.0.0.* It names one final form in Palmyrene, U+1086D FINAL NUN, next to U+1086E NUN. Nabataean has nine final forms: aleph, beth, he, yodh, kaph, lamedh, mem, nun and shin. A single Hatran letter, U+108E3 DALETH-RESH, writes both daleth and resh. Samaritan U+0814 SHAN is the only shin. Syriac has U+0716 DOTLESS DALATH RISH, and U+0727 REVERSED PE is "used in Christian Palestinian Aramaic". Mandaic has U+0856 DUSHENNA and U+0857 KAD.
+
+**Wikipedia** (read 2026-12-09).
+- The [Aramaic alphabet](https://en.wikipedia.org/wiki/Aramaic_alphabet) table aligns the 22 letters across Phoenician, Imperial Aramaic, Palmyrene, Nabataean, Syriac, Mandaic and Hebrew.
+- The [Syriac alphabet](https://en.wikipedia.org/wiki/Syriac_alphabet) page names Estrangela, Serto and East Syriac as variants of one alphabet. East Syriac marks vowels with dots, and Serto with signs taken from Greek letters.
+- The [Mandaic alphabet](https://en.wikipedia.org/wiki/Mandaic_alphabet) table gives each letter's Hebrew and Syriac counterpart: halqa א/ܐ, ushenna ו/ܘ, aksa י/ܝ, it ח/ܚ (transliterated ẖ), asz צ/ܨ, in ע/ܥ. Dushenna (ḏ) has none, and KAD is an old ligature of k and ḏ.
+
+**Not established.** No source gives sin (`&`) a letter in Syriac, Imperial Aramaic, Palmyrene, Nabataean, Hatran or Mandaic, or emphatic p (`P`) a letter outside Syriac. No source says whether Palmyrene and Nabataean inscriptions use their final forms consistently.
+
+**Implication.** D-034: `cal_convert_script` converts consonants between these scripts and transliterations through CAL-code letters. It uses only the correspondences above, gives final forms where they are optional, and refuses letters a script lacks.

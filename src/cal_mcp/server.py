@@ -29,6 +29,7 @@ from cal_mcp.lexicon import LexiconLookupService
 from cal_mcp.lexicon_browse import LexiconBrowseService
 from cal_mcp.lexicon_citation_context import LexiconCitationContextService
 from cal_mcp.normalization import InputRepresentation, convert_to_cal_code
+from cal_mcp.script_conversion import ConversionScript, TransliterationStyle, convert_script
 from cal_mcp.search import EnglishSearchService, GlossField
 from cal_mcp.smoke_budget import SmokeAttemptBudget
 from cal_mcp.syriac import (
@@ -169,7 +170,12 @@ mcp = CalMCPServer(
     instructions=(
         "Use cal_convert_to_code for local-only conversion of supported Aramaic Unicode or "
         "transliteration input into explicit bounded CAL-code candidates; this tool performs "
-        "no CAL request. Use cal_lexicon_lookup for bounded live CAL lexicon lookup; finite "
+        "no CAL request. Use cal_convert_script to convert a word locally between CAL code, "
+        "transliteration and the Hebrew, Syriac, Paleo-Hebrew, Imperial Aramaic, Palmyrene, "
+        "Nabataean, Hatran, Samaritan and Mandaic scripts (consonants only, ordered "
+        "candidates, no CAL request); its output is CAL-MCP's own conversion, never CAL's "
+        "rendering, so say so when you quote it. Use cal_lexicon_lookup for bounded live CAL "
+        "lexicon lookup; finite "
         "orthographic ambiguity is searched across all bounded CAL-code variants rather than "
         "guessed. Use cal_lexicon_browse for one CAL lexicon browse page from a one-letter "
         "jump or a two- or three-character prefix; continue only by passing the returned "
@@ -252,6 +258,36 @@ async def cal_convert_to_code(
     """
 
     return convert_to_cal_code(value, representation=representation).to_dict()
+
+
+@mcp.tool(
+    name="cal_convert_script",
+    title="Convert a word between Aramaic scripts and transliterations locally",
+    structured_output=True,
+)
+async def cal_convert_script(
+    value: str,
+    target: ConversionScript,
+    source: ConversionScript | None = None,
+    transliteration_style: TransliterationStyle | None = None,
+) -> dict[str, object]:
+    """Convert consonantal text between CAL's scripts locally, without any CAL request.
+
+    Every input is read into CAL-code letters and written into `target`. `source` is
+    detected when omitted, except CAL's Mandaic code and Mandaic transliteration
+    (`mandaic_cal_code`, `mandaic_transliteration`), which must be named. Ambiguity on
+    either side is returned as ordered candidates per word; a reading the target cannot
+    write is listed under `unconvertible`, and a word with no writable reading fails.
+    Vowels, marks and editorial signs fail closed. The result is a local conversion,
+    not CAL's rendering: it carries `local_conversion: true` and a notice saying so.
+    """
+
+    return convert_script(
+        value,
+        target=target,
+        source=source,
+        transliteration_style=transliteration_style,
+    ).to_dict()
 
 
 @mcp.tool(

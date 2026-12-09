@@ -1,0 +1,161 @@
+# Script conversion
+
+`cal_convert_script` rewrites a word from one of the scripts or transliterations CAL covers into another: Hebrew into Syriac, Syriac into Mandaic, CAL code into Paleo-Hebrew, a Mandaic word into its transliteration, and so on. It runs locally from CAL-MCP's own character tables and makes no CAL request.
+
+The result is **CAL-MCP's conversion, not CAL's rendering**. Every result says so with `local_conversion: true` and a `notice`. CAL remains the authority for how its texts and lexicon are written; to see CAL's own rendering of a text in another script, use [`cal_text_page`](texts.md) with its `script` argument.
+
+This tool is on main and not yet in a release (it is not in 0.3.0).
+
+## Tool
+
+```text
+cal_convert_script(value, target, source=None, transliteration_style=None)
+```
+
+- `value` — one or more words, separated by spaces.
+- `target` — the script or transliteration to write.
+- `source` — what `value` is written in. Leave it out to detect it, except for CAL's Mandaic code and Mandaic transliteration, which must be named (see [Mandaic](#mandaic)).
+- `transliteration_style` — how the `unicode_transliteration` target writes aleph and ayin (see [Transliteration styles](#transliteration-styles)). Any other target refuses it.
+
+`cal_convert_to_code` is unchanged: it still converts input into CAL code only, with the same arguments and results.
+
+## Scripts and transliterations
+
+| Value | Reads | Writes | Unicode | Notes |
+| --- | --- | --- | --- | --- |
+| `cal_code` | yes | yes | ASCII | CAL's Roman letters for its texts: `)` aleph, `(` ayin, `x` ḥeth, `T` ṭeth, `c` ṣade, `$` shin, `&` sin, `P` emphatic p |
+| `unicode_transliteration` | yes | yes | Latin | the letters in CAL's lexicon browser table: `ˀ ˁ ḥ ṭ ṗ ṣ š ś`; aleph and ayin are read in every form listed in [Input and transliteration](../concepts/input-and-transliteration.md) |
+| `hebrew` | yes | yes | Hebrew U+05D0–U+05EA | square script; final letters at the end of a word (see [Final letters](#final-letters-and-other-positional-forms)) |
+| `syriac` | yes | yes | Syriac U+0710–U+072C | Estrangela, Serto and East Syriac alike (see [Syriac](#syriac-estrangela-serto-east-syriac-and-christian-palestinian-aramaic)) |
+| `paleo_hebrew` | yes | yes | Phoenician U+10900–U+10915 | see [Paleo-Hebrew](#paleo-hebrew) |
+| `imperial_aramaic` | yes | yes | Imperial Aramaic U+10840– | |
+| `palmyrene` | yes | yes | Palmyrene U+10860– | final nun offered as a second spelling |
+| `nabataean` | yes | yes | Nabataean U+10880– | final forms offered as second spellings |
+| `hatran` | yes | yes | Hatran U+108E0– | one letter for daleth and resh |
+| `samaritan` | yes | yes | Samaritan U+0800– | one letter for shin and sin |
+| `mandaic` | yes | yes | Mandaic U+0840– | see [Mandaic](#mandaic) |
+| `mandaic_cal_code` | yes | no | ASCII | CAL's code for Mandaic texts; source only |
+| `mandaic_transliteration` | yes | no | Latin | CAL's Mandaic transliteration; source only |
+
+Hebrew, Syriac, Imperial Aramaic, Palmyrene, Nabataean, Hatran, Samaritan and Mandaic are read with the same tables as [`cal_convert_to_code`](../concepts/input-and-transliteration.md), so the two tools accept the same input in those scripts.
+
+## How a word is converted
+
+Each word is first read into CAL-code letters, and every reading the source allows is kept. Each reading is then written in the target. Nothing is guessed in either direction:
+
+- `cal_code_candidates` lists every CAL-code reading of the word, and `source_ambiguities` says which character allowed more than one. Hebrew ש without a dot, for example, is shin (`$`) or sin (`&`).
+- `candidates` lists every way of writing those readings in the target, in order. When the target has two forms of a letter, `target_ambiguities` says which letter and gives both forms.
+- `unconvertible` lists any reading the target cannot write, with the reason. That reading is not dropped silently, and the other readings are still written.
+- If no reading of a word can be written, the call fails with an `invalid_input` error that names the word and the letter.
+
+```json
+{
+  "original": "שלם",
+  "source": "hebrew",
+  "target": "syriac",
+  "transliteration_style": null,
+  "local_conversion": true,
+  "notice": "Local conversion by CAL-MCP from its own character tables; this is not CAL's rendering and no CAL request was made. CAL remains the authority for its texts and lexicon.",
+  "words": [
+    {
+      "original": "שלם",
+      "candidates": ["ܫܠܡ"],
+      "cal_code_candidates": ["$lm", "&lm"],
+      "source_ambiguities": [{"index": 0, "input": "ש", "cal_codes": ["$", "&"]}],
+      "target_ambiguities": [],
+      "unconvertible": [
+        {
+          "cal_code": "&lm",
+          "reason": "CAL `&` (sin) has no letter in Syriac (CAL's lexicon browser table gives sin no Syriac letter)"
+        }
+      ]
+    }
+  ]
+}
+```
+
+A word has at most 32 candidates. A word whose readings would give more fails rather than being cut short.
+
+## Letters a script does not have
+
+Some CAL letters have no letter in some scripts. The conversion refuses them rather than substituting a near letter:
+
+| CAL letter | No letter in | Evidence |
+| --- | --- | --- |
+| `&` sin | Syriac, Imperial Aramaic, Palmyrene, Nabataean, Hatran, Mandaic | CAL's lexicon browser table leaves sin blank in its Syriac column; the other scripts are read by `cal_convert_to_code` with shin only, and CAL-MCP writes only letters that read back as the same CAL letter |
+| `P` emphatic p | Hebrew, Paleo-Hebrew, Imperial Aramaic, Palmyrene, Nabataean, Hatran, Samaritan, Mandaic | CAL's lexicon browser table leaves `P` blank in its Hebrew column and writes it ܧ in Syriac |
+| Mandaic dushenna (`D`) and KAD (`kD`) | every target but Mandaic, CAL code and transliteration | no standard letter outside Mandaic |
+
+Paleo-Hebrew and Samaritan write shin and sin with one letter, so `&` can be written in them and reads back as either.
+
+## Final letters and other positional forms
+
+- **Hebrew**: ך ם ן ף ץ are written at the end of a word, and before a space in a compound, because Hebrew spelling requires them there. Hebrew input is read whichever form is used.
+- **Palmyrene**: nun has a final form (U+1086D) beside the ordinary one (U+1086E). Both are given as candidates for a word-final nun, ordinary first; CAL-MCP does not choose between them.
+- **Nabataean**: aleph, beth, he, yodh, kaph, lamedh, mem, nun and shin have final forms. Both are given for the last letter of a word, ordinary first; CAL-MCP does not choose between them.
+- **Mandaic KAD**: CAL's `kD` can be written as two letters (ࡊࡖ) or as the ligature ࡗ. Both are given, two letters first.
+- The other scripts have no positional forms encoded as separate letters. Syriac and Mandaic letters change shape by position, but the font does that, not the text.
+
+## Spaces, compounds and bound forms
+
+Words are separated by spaces and converted one by one. CAL code joins the parts of a compound with `@`, which every other script writes as a space (CAL's browser table says to use the space bar for it). CAL's bound-form underscore, as in `w_`, exists only in CAL code and transliteration; a script target refuses a word that has one.
+
+## Syriac: Estrangela, Serto, East Syriac and Christian Palestinian Aramaic
+
+Estrangela, Serto (West Syriac) and East Syriac are three styles of the same letters, and Unicode gives them the same code points. Which one a reader sees is decided by the font, not by the text. Converting between them means only changing the font. `cal_convert_script` reads Syriac input in any of the three styles and writes the shared Unicode letters. Final semkath ܤ (U+0724) is read as semkath, and semkath is always written ܣ (U+0723).
+
+The styles differ in their vowel signs: Serto uses vowels derived from Greek letters, and East Syriac uses dots. This tool converts consonants only, so that difference does not arise here.
+
+Christian Palestinian Aramaic is written with Syriac letters plus ܧ (U+0727 SYRIAC LETTER REVERSED PE) for emphatic p. CAL's browser table writes CAL `P` as ܧ, so `P` converts to and from Syriac.
+
+## Paleo-Hebrew
+
+Paleo-Hebrew has no Unicode block of its own. The Unicode Standard counts it as one of the forms of writing covered by the Phoenician script, so Paleo-Hebrew text is written with the 22 Phoenician letters U+10900–U+10915, and a Paleo-Hebrew font gives them their Paleo-Hebrew shapes. Input in that block is detected as `paleo_hebrew`. Its shin (U+10914) is read as shin or sin, as Hebrew ש is. The Phoenician word separator (U+1091F) is refused; separate words with spaces.
+
+## Mandaic
+
+CAL writes Mandaic with its own letters, which the other scripts lack:
+
+| Mandaic | CAL's Mandaic code | Mandaic transliteration | Other scripts |
+| --- | --- | --- | --- |
+| ࡀ halqa | `a` | `a` | aleph (`)`) |
+| ࡅ ushenna | `u` | `u` | waw (`w`) |
+| ࡉ aksa | `i` | `i` | yodh (`y`) |
+| ࡇ it | `H` | `ẖ` | ḥeth (`x`) |
+| ࡑ asz | `S` | `ṣ` | ṣade (`c`) |
+| ࡖ dushenna | `D` | `ḏ` | none |
+| ࡗ KAD | `kD` | `kḏ` | none |
+
+The correspondences in the last column follow the standard Mandaic tables (halqa = aleph, ushenna = waw, aksa = yodh, it = ḥeth, asz = ṣade). They are used when a Mandaic word is written in another script, and in reverse.
+
+- Mandaic script is detected. Written to `cal_code` or `unicode_transliteration`, it keeps CAL's Mandaic letters: ࡀࡅࡉࡇࡑ gives `auiHS`, or `auiẖṣ` in transliteration.
+- CAL's Mandaic code cannot be told apart from ordinary CAL code, where `a`, `u` and `i` are vowels. Pass `source='mandaic_cal_code'` to read it. Ordinary CAL code with `D`, `H`, `S`, `a`, `u` or `i` fails with a message suggesting this.
+- CAL's Mandaic transliteration, as on CAL's Mandaic text pages (`kušṭa`), likewise needs `source='mandaic_transliteration'`. It accepts `ḏ ẖ ṣ` and also CAL's `D H S`, and `ʿ`, `ˁ` or `ʕ` for in.
+- `mandaic_cal_code` and `mandaic_transliteration` are sources only: a Mandaic word written to `cal_code` or `unicode_transliteration` already uses them.
+
+## Transliteration styles
+
+The `unicode_transliteration` target writes aleph and ayin in one of three styles:
+
+| `transliteration_style` | Aleph, ayin | Used by |
+| --- | --- | --- |
+| `cal_browser` (default) | `ˀ ˁ` | CAL's lexicon browser and lexicon pages |
+| `cal_text` | `ʾ ʿ` | CAL's transliterated text pages; Unicode's recommended letters |
+| `ipa` | `ʔ ʕ` | the International Phonetic Alphabet |
+
+The other letters are those of CAL's browser table: `ḥ ṭ ṗ ṣ š ś`.
+
+## Vowels and other marks
+
+This version converts consonants only. Vowel points, CAL vowel codes (`a A e E i u U o O :` and the like), Syriac diacritics, cantillation and CAL's editorial signs fail with a message naming the character, and are never dropped silently. To convert a pointed word, remove its pointing first; the message says what the word looks like without it. Vowel conversion is tracked in [issue #414](https://github.com/alexsosn/CAL-MCP/issues/414).
+
+## Errors
+
+Every refusal is an `invalid_input` error with a message that names the word and the character or letter. The call fails, and nothing is guessed, when:
+
+- the input mixes scripts, or contains a character no table lists;
+- `source` is given and the input is not in it;
+- `target` is `mandaic_cal_code` or `mandaic_transliteration`;
+- `transliteration_style` is given for a target other than `unicode_transliteration`;
+- no reading of a word can be written in the target;
+- a word would have more than 32 candidates.
