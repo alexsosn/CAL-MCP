@@ -589,14 +589,20 @@ def convert_script(
 ) -> ScriptConversion:
     """Convert ``value`` into ``target`` through CAL-code letters, locally and without guessing."""
 
-    target = ConversionScript(target)
+    target = _as_script(target, "target")
     if target in SOURCE_ONLY_SCRIPTS:
         raise UnsupportedQueryError(
             f"{target.value} is a source only: a Mandaic word written to cal_code or "
             "unicode_transliteration already uses CAL's Mandaic letters"
         )
     if transliteration_style is not None:
-        transliteration_style = TransliterationStyle(transliteration_style)
+        try:
+            transliteration_style = TransliterationStyle(transliteration_style)
+        except ValueError:
+            raise UnsupportedQueryError(
+                f"unknown transliteration_style {transliteration_style!r}; use one of "
+                + ", ".join(style.value for style in TransliterationStyle)
+            ) from None
         if target is not ConversionScript.UNICODE_TRANSLITERATION:
             raise UnsupportedQueryError(
                 "transliteration_style applies only to the unicode_transliteration target"
@@ -618,11 +624,21 @@ def convert_script(
     )
 
 
+def _as_script(value: str, name: str) -> ConversionScript:
+    try:
+        return ConversionScript(value)
+    except ValueError:
+        raise UnsupportedQueryError(
+            f"unknown {name} {value!r}; use one of "
+            + ", ".join(script.value for script in ConversionScript)
+        ) from None
+
+
 def _parse(
     value: str, source: ConversionScript | None
 ) -> tuple[ConversionScript, tuple[_ParsedWord, ...]]:
     if source is not None:
-        source = ConversionScript(source)
+        source = _as_script(source, "source")
     candidate = value.strip(" ")
     if not candidate:
         raise UnsupportedQueryError("conversion input is empty after trimming surrounding spaces")
@@ -689,8 +705,17 @@ def _tokenize_cal_code(code: str) -> tuple[str, ...]:
             )
         else:
             raise UnsupportedQueryError(
-                f"CAL editorial or manuscript sign `{char}` in {code} is not converted"
+                f"CAL diacritic, punctuation or editorial sign `{char}` in {code} is not "
+                "converted: script conversion covers consonants only"
             )
+    if _COMPOUND_JOINER in letters and (
+        letters[0] == _COMPOUND_JOINER
+        or letters[-1] == _COMPOUND_JOINER
+        or f"{_COMPOUND_JOINER}{_COMPOUND_JOINER}" in code
+    ):
+        raise UnsupportedQueryError(
+            f"CAL's compound joiner `@` in {code} must stand between two parts of a compound"
+        )
     return tuple(letters)
 
 

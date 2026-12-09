@@ -98,7 +98,7 @@ Paleo-Hebrew and Samaritan write shin and sin with one letter, so `&` can be wri
 
 ## Spaces, compounds and bound forms
 
-Words are separated by spaces and converted one by one. CAL code joins the parts of a compound with `@`, which every other script writes as a space (CAL's browser table says to use the space bar for it). CAL's bound-form underscore, as in `w_`, exists only in CAL code and transliteration; a script target refuses a word that has one.
+Words are separated by spaces and converted one by one. CAL code joins the parts of a compound with `@`, which every other script writes as a space (CAL's browser table says to use the space bar for it). `@` must stand between two parts: a word that starts or ends with `@`, or has two in a row, is refused. CAL's bound-form underscore, as in `w_`, exists only in CAL code and transliteration; a script target refuses a word that has one.
 
 ## Syriac: Estrangela, Serto, East Syriac and Christian Palestinian Aramaic
 
@@ -128,7 +128,7 @@ CAL writes Mandaic with its own letters, which the other scripts lack:
 
 The correspondences in the last column follow the standard Mandaic tables (halqa = aleph, ushenna = waw, aksa = yodh, it = ḥeth, asz = ṣade). They are used when a Mandaic word is written in another script, and in reverse.
 
-- Mandaic script is detected. Written to `cal_code` or `unicode_transliteration`, it keeps CAL's Mandaic letters: ࡀࡅࡉࡇࡑ gives `auiHS`, or `auiẖṣ` in transliteration.
+- Mandaic script is detected. Written to `cal_code` or `unicode_transliteration`, it keeps CAL's Mandaic letters: ࡀࡅࡉࡇࡑ gives `auiHS`, or `auiẖṣ` in transliteration. The result's `source` is then `mandaic`. To read that output back, pass `source='mandaic_cal_code'` or `source='mandaic_transliteration'`: read as ordinary CAL code, its `a`, `u` and `i` would be vowel codes.
 - CAL's Mandaic code cannot be told apart from ordinary CAL code, where `a`, `u` and `i` are vowels. Pass `source='mandaic_cal_code'` to read it. Ordinary CAL code with `D`, `H`, `S`, `a`, `u` or `i` fails with a message suggesting this.
 - CAL's Mandaic transliteration, as on CAL's Mandaic text pages (`kušṭa`), likewise needs `source='mandaic_transliteration'`. It accepts `ḏ ẖ ṣ` and also CAL's `D H S`, and `ʿ`, `ˁ` or `ʕ` for in.
 - `mandaic_cal_code` and `mandaic_transliteration` are sources only: a Mandaic word written to `cal_code` or `unicode_transliteration` already uses them.

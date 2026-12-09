@@ -419,3 +419,27 @@ async def test_mcp_tool_reports_invalid_input() -> None:
     error = response.structured_content["error"]
     assert error["kind"] == "invalid_input"
     assert error["operation"] == "cal_convert_script"
+
+
+@pytest.mark.parametrize("value", ["mlk@", "@mlk", "m@@lk"])
+def test_compound_joiner_must_join_two_parts(value: str) -> None:
+    with pytest.raises(UnsupportedQueryError, match="compound joiner"):
+        convert_script(value, target=S.HEBREW)
+
+
+def test_syriac_diacritics_are_not_called_editorial_signs() -> None:
+    with pytest.raises(UnsupportedQueryError, match="diacritic, punctuation or editorial sign"):
+        convert_script("ml.k", target=S.SYRIAC)
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"target": "bogus"},
+        {"target": "hebrew", "source": "bogus"},
+        {"target": "unicode_transliteration", "transliteration_style": "bogus"},
+    ],
+)
+def test_unknown_script_or_style_is_an_unsupported_query(kwargs: dict[str, str]) -> None:
+    with pytest.raises(UnsupportedQueryError, match="bogus"):
+        convert_script("mlk", **kwargs)  # type: ignore[arg-type]
