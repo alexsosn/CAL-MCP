@@ -52,6 +52,31 @@ _SCRIPT_CSETS = frozenset({"R", "H", "S", "U", "T"})
 _MANDAIC_SEARCH_CSETS = frozenset({"M", "R"})
 # CPA catalogue nodes use CAL's own CPA script selector (R-083).
 _CPA_SEARCH_CSETS = frozenset({"C"})
+# The script a caller may choose for a text page, sent as CAL's cset (R-108, D-032). The
+# names are those of CAL-MCP's input representations (normalization.InputRepresentation).
+_TEXT_PAGE_SCRIPT_CSETS = {
+    "cal_code": "R",
+    "unicode_transliteration": "T",
+    "hebrew": "H",
+    "syriac": "S",
+    "mandaic": "J",
+}
+# Only the renderings R-108 or CAL's own links show for each kind of text. CAL answers any
+# letter and renders an unknown one as CAL code, and it replaces every script of a CPA
+# text with its CPA script, so nothing else is sent.
+_ORDINARY_TEXT_SCRIPTS: tuple[str, ...] = (
+    "cal_code",
+    "unicode_transliteration",
+    "hebrew",
+    "syriac",
+)
+_MANDAIC_TEXT_SCRIPTS: tuple[str, ...] = ("cal_code", "unicode_transliteration", "mandaic")
+_DEFAULT_MANDAIC_CSET = "M"
+# Exact selectors of an empty lexical slot in a text row, by endpoint.
+_EMPTY_SLOT_SELECTORS = {
+    "getlex.php": frozenset({"coord", "word", "hasvariant"}),
+    "bablex.php": frozenset({"coord", "word"}),
+}
 _SEARCH_LABEL_SEPARATOR_RE = re.compile(r":(?=\s|$)")
 _TEXT_SEARCH_EMPTY_MARKER = "there are no files associated with the search term"
 # CAL echoes the term it actually searched; it may differ from the submitted query (R-077).
@@ -313,10 +338,13 @@ class TextPageResult:
     status: TextPageStatus
     page: TextPage | None
     provenance: TextProvenance
+    # The script the caller chose, or None for CAL's default rendering of the text.
+    script: str | None = None
 
     def to_dict(self) -> dict[str, object]:
         return {
             "status": self.status.value,
+            "script": self.script,
             "page": _text_page_to_dict(self.page) if self.page is not None else None,
             "provenance": _provenance_to_dict(self.provenance),
         }
@@ -963,6 +991,7 @@ def parse_text_page(
     requested_file_id: str,
     requested_subtext_id: str | None,
     requested_page: int | None = None,
+    requested_cset: str | None = None,
 ) -> TextPage | None:
     return _parse_text_page(
         response,
@@ -971,7 +1000,52 @@ def parse_text_page(
         requested_page=requested_page,
         mandaic_page_route=False,
         submitted_sub=requested_subtext_id,
+        requested_cset=requested_cset,
     )
+
+
+class _HrefCollector(HTMLParser):
+    """Collect every link target as the page's HTML parser sees it."""
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.hrefs: list[str] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag == "a":
+            self.hrefs.append(dict(attrs).get("href") or "")
+
+
+def _require_cset_echo(response: CalResponse, requested_cset: str) -> None:
+    """Fail unless the page's own links repeat the requested script (R-108, D-032).
+
+    CAL repeats the submitted ``cset`` in its Ask-AI links, its manuscript-variants link and
+    its previous/next/show-all links, except where it renders another script instead (CPA
+    texts answer ``R`` with ``C``). Its "View in …" toggles name the other scripts and are
+    not echoes.
+    """
+
+    collector = _HrefCollector()
+    collector.feed(response.body.decode("utf-8", errors="replace"))
+    collector.close()
+    echoed: list[str | None] = []
+    for href in collector.hrefs:
+        query = parse_qs(urlsplit(href).query, keep_blank_values=True)
+        if _is_path(href, "ask_ai_prompt.php") or (
+            _is_path(href, "get_a_chapter.php") and ("variants" in query or "page" in query)
+        ):
+            values = query.get("cset")
+            echoed.append(values[0] if values is not None and len(values) == 1 else None)
+    if not echoed:
+        raise TextParseError(
+            "CAL text page repeats no cset in its links, so the requested script is unconfirmed"
+        )
+    others = sorted({value or "(none)" for value in echoed if value != requested_cset})
+    if others:
+        raise TextParseError(
+            f"CAL rendered this text page with cset={', '.join(others)}, "
+            f"not the requested cset={requested_cset}"
+        )
 
 
 def _parse_text_page(
@@ -982,7 +1056,10 @@ def _parse_text_page(
     requested_page: int | None,
     mandaic_page_route: bool,
     submitted_sub: str | None = None,
+    requested_cset: str | None = None,
 ) -> TextPage | None:
+    if requested_cset is not None:
+        _require_cset_echo(response, requested_cset)
     lines = _parse_lines(response)
     if _has_explicit_no_lines_marker(
         lines,
@@ -1010,6 +1087,7 @@ def _parse_text_page(
         requested_file_id=navigation_file_id,
         requested_subtext_id=navigation_subtext_id,
         mandaic_page_route=mandaic_page_route,
+        requested_cset=requested_cset,
     )
     if (previous_subtext is not None or next_subtext is not None) and (
         requested_page != 1 or page_count is not None
@@ -1268,6 +1346,7 @@ class TextService:
         *,
         subtext_id: str | None = None,
         page: int = 1,
+        script: str | None = None,
     ) -> TextPageResult:
         normalized_file = _validate_id(file_id, "file_id")
         if subtext_id is None:
@@ -1286,12 +1365,14 @@ class TextService:
             raise CalInputError("subdivided Mandaic texts require subtext_id")
         if normalized_file in _MANDAIC_PAGINATED_DIRECT_FILE_IDS and normalized_subtext is not None:
             raise CalInputError("direct Mandaic texts do not accept subtext_id")
+        requested_cset = _text_page_script_cset(normalized_file, script)
+        mandaic_cset = requested_cset or _DEFAULT_MANDAIC_CSET
 
         mandaic_page_route = False
         if normalized_file in _MANDAIC_SUBDIVIDED_FILE_IDS:
             mandaic_page_route = True
             params = [
-                ("cset", "M"),
+                ("cset", mandaic_cset),
                 ("file", normalized_file),
                 ("sub", normalized_subtext or ""),
             ]
@@ -1299,19 +1380,21 @@ class TextService:
                 params.append(("page", str(page - 1)))
         elif normalized_file in _MANDAIC_PAGINATED_DIRECT_FILE_IDS:
             mandaic_page_route = True
-            params = [("cset", "M"), ("file", normalized_file)]
+            params = [("cset", mandaic_cset), ("file", normalized_file)]
             if page > 1:
                 params.append(("page", str(page - 1)))
         elif normalized_subtext is None and normalized_file.startswith(_MANDAIC_COLLECTION_PREFIX):
             if page != 1:
                 raise CalInputError("direct Mandaic texts currently support only page 1")
-            params = [("cset", "M"), ("file", normalized_file)]
+            params = [("cset", mandaic_cset), ("file", normalized_file)]
         else:
             params = [("file", normalized_file)]
             if normalized_subtext is not None:
                 params.append(("sub", normalized_subtext))
             if normalized_file in _CPA_TEXT_FILE_IDS:
                 params.append(("cset", "C"))
+            elif requested_cset is not None:
+                params.append(("cset", requested_cset))
             params.append(("page", str(page - 1)))
         submitted_sub = next((value for name, value in params if name == "sub"), None)
 
@@ -1323,6 +1406,7 @@ class TextService:
                 requested_page=page,
                 mandaic_page_route=mandaic_page_route,
                 submitted_sub=submitted_sub,
+                requested_cset=requested_cset,
             )
 
         result = await self._client.fetch(
@@ -1343,7 +1427,31 @@ class TextService:
                 subtext_id=normalized_subtext,
                 page=page,
             ),
+            script=script,
         )
+
+
+def _text_page_script_cset(file_id: str, script: object) -> str | None:
+    """Return CAL's cset for a chosen script, or fail before any CAL request (D-032)."""
+
+    if script is None:
+        return None
+    if not isinstance(script, str) or script not in _TEXT_PAGE_SCRIPT_CSETS:
+        choices = ", ".join(sorted(_TEXT_PAGE_SCRIPT_CSETS))
+        raise CalInputError(f"script must be one of: {choices}")
+    if file_id in _CPA_TEXT_FILE_IDS:
+        raise CalInputError(
+            "CAL shows Christian Palestinian Aramaic texts only in its CPA script; omit script"
+        )
+    if file_id.startswith(_MANDAIC_COLLECTION_PREFIX):
+        allowed, kind = _MANDAIC_TEXT_SCRIPTS, "Mandaic texts"
+    else:
+        allowed, kind = _ORDINARY_TEXT_SCRIPTS, "this text"
+    if script not in allowed:
+        raise CalInputError(
+            f"script {script} is not available for {kind}; use one of: {', '.join(allowed)}"
+        )
+    return _TEXT_PAGE_SCRIPT_CSETS[script]
 
 
 def _validate_id(value: str, name: str) -> str:
@@ -1982,7 +2090,10 @@ def _page_navigation_with_subtexts(
     requested_file_id: str,
     requested_subtext_id: str | None,
     mandaic_page_route: bool = False,
+    requested_cset: str | None = None,
 ) -> tuple[int | None, int | None, str | None, str | None]:
+    """Read previous/next links; ``requested_cset`` is the script the caller chose, if any."""
+    mandaic_cset = requested_cset or _DEFAULT_MANDAIC_CSET
     previous: int | None = None
     next_page: int | None = None
     previous_subtext: str | None = None
@@ -2005,7 +2116,7 @@ def _page_navigation_with_subtexts(
                 with_clen_keys = core_keys | {"clen"}
                 if frozenset(query) not in {core_keys, with_clen_keys}:
                     raise TextParseError("CAL Mandaic text navigation has unexpected selectors")
-                if query.get("cset") != ["M"]:
+                if query.get("cset") != [mandaic_cset]:
                     raise TextParseError("CAL text page navigation cset differs from Mandaic route")
                 expected_sub = requested_subtext_id or ""
                 actual_sub = query.get("sub")
@@ -2084,6 +2195,10 @@ def _page_navigation_with_subtexts(
                         raise TextParseError(
                             "CAL CPA text navigation lacks the exact current cset=C route"
                         )
+                elif requested_cset is not None and query.get("cset") != [requested_cset]:
+                    raise TextParseError(
+                        "CAL text page navigation cset differs from the requested script"
+                    )
 
                 subtext_id: str | None = None
                 sub_values = query.get("sub")
@@ -2370,18 +2485,22 @@ def _empty_word_slot(
     *,
     expected_coordinate_prefix: str | None = None,
 ) -> tuple[str, int]:
-    """Validate one current CAL empty lexical slot and return coordinate/index."""
+    """Validate one current CAL empty lexical slot and return coordinate/index.
+
+    Slots are ``getlex.php`` links with ``hasvariant=0`` or, on Babylonian Talmud rows in
+    Hebrew script, ``bablex.php`` links with exactly ``coord`` and ``word`` (R-108).
+    """
 
     parsed_href = urlsplit(link.href)
     if (
         parsed_href.scheme
         or parsed_href.netloc
         or parsed_href.fragment
-        or parsed_href.path != "getlex.php"
+        or parsed_href.path not in _EMPTY_SLOT_SELECTORS
     ):
         raise TextParseError("CAL text row has an unexpected empty lexical-link route")
     query = parse_qs(parsed_href.query, keep_blank_values=True)
-    if set(query) != {"coord", "word", "hasvariant"}:
+    if set(query) != _EMPTY_SLOT_SELECTORS[parsed_href.path]:
         raise TextParseError("CAL text row empty lexical link has unexpected selectors")
 
     coordinate = _single_query_value(query, "coord", "empty-word-slot")
@@ -2396,7 +2515,7 @@ def _empty_word_slot(
         raise TextParseError("CAL text row empty lexical link has a nonnumeric word index")
     word_index = int(word)
 
-    if query.get("hasvariant") != ["0"]:
+    if "hasvariant" in query and query.get("hasvariant") != ["0"]:
         raise TextParseError("CAL text row empty lexical link must use hasvariant=0")
     return coordinate, word_index
 
@@ -2435,6 +2554,11 @@ def _text_line_from_row(
                     expected_coordinate_prefix=expected_coordinate_prefix,
                 )
             )
+
+    if empty_slots:
+        families = {_lexical_family(link.href) for link in token_cell.links}
+        if len(families) != 1:
+            raise TextParseError("CAL text row mixes bablex.php and getlex.php lexical links")
 
     coordinates = [token.coordinate for token in tokens]
     coordinates.extend(coordinate for coordinate, _index in empty_slots)
@@ -2546,6 +2670,10 @@ def _parse_text_line(
 
 def _is_lexical_href(href: str) -> bool:
     return _is_path(href, "bablex.php") or _is_path(href, "getlex.php")
+
+
+def _lexical_family(href: str) -> str:
+    return "bablex.php" if _is_path(href, "bablex.php") else "getlex.php"
 
 
 def _is_lexical_link(link: _Link) -> bool:

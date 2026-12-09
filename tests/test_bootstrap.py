@@ -44,7 +44,7 @@ async def _assert_public_tools(client: Client) -> None:
     assert text_search_schema["required"] == ["query"]
 
     text_page_schema = tools["cal_text_page"].input_schema
-    assert set(text_page_schema["properties"]) == {"file_id", "subtext_id", "page"}
+    assert set(text_page_schema["properties"]) == {"file_id", "subtext_id", "page", "script"}
     assert text_page_schema["required"] == ["file_id"]
 
     text_information_schema = tools["cal_text_information"].input_schema

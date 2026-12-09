@@ -11,7 +11,7 @@ CAL-MCP exposes five bounded tools for discovering CAL texts, retrieving CAL's e
 | Find CAL texts by name, abbreviation, or description | `cal_text_search(query)` |
 | Retrieve CAL's detailed source/edition/editorial notes for one text or subtext | `cal_text_information(file_id, subtext_id=None)` |
 | Retrieve CAL citations/comments/translations for one returned line coordinate | `cal_text_line_comments(coordinate)` |
-| Retrieve one CAL text page | `cal_text_page(file_id, subtext_id=None, page=1)` |
+| Retrieve one CAL text page, optionally in a chosen script | `cal_text_page(file_id, subtext_id=None, page=1, script=None)` |
 
 The identifiers returned by these tools are CAL identifiers, not CAL-MCP identifiers. See [`../concepts/cal-identifiers.md`](../concepts/cal-identifiers.md).
 
@@ -141,6 +141,7 @@ cal_text_page(
     file_id: string,
     subtext_id: string | null = null,
     page: integer = 1,
+    script: string | null = null,
 )
 ```
 
@@ -156,6 +157,29 @@ CAL identifies the text on a subdivided page by a file-information link whose co
 
 CAL also lists some Syriac texts under a six-digit id that is itself a file plus a trailing decimal subtext (one digit in both known cases): `634081` (Tamar and Judah) is CAL file `63408`, sub `1`, and `634082` (The Sleepers of Ephesus) is sub `2` (CAL evidence 2026-09-25 and 2026-09-29). `cal_syriac_texts` returns them as `text` items, and `cal_text_page("634081")` reads them under that id: `text.file_id` stays `634081`, and line coordinates start with `634081`. On those pages CAL's file-information label shows only the file (`63408: Tamar and Judah`) and CAL's own links use `file=63408&sub=1`. CAL-MCP accepts that label only when the page's own text links name exactly that file and sub, and every line coordinate must then start with the requested id; any other label prefix fails closed. Previous/next navigation is checked against CAL's file and sub.
 
+### Script
+
+`script` chooses the script CAL renders the page in. CAL calls this choice `cset`. CAL-MCP passes it to CAL and does not convert any text itself (R-108, D-032). Leave `script` out to get CAL's usual rendering for the text: CAL code (`$` for shin) for ordinary texts, the Peshitta included; Mandaic transliteration for Mandaic texts; and CAL's CPA script for Christian Palestinian Aramaic texts.
+
+| `script` | CAL renders | CAL `cset` | Ordinary texts | Mandaic texts |
+| --- | --- | --- | --- | --- |
+| `cal_code` | CAL code in Roman letters, `$` for shin | `R` | yes | yes |
+| `unicode_transliteration` | CAL's transliteration, `š` for shin | `T` | yes | yes |
+| `hebrew` | Hebrew script | `H` | yes | no |
+| `syriac` | Syriac script (Estrangelo) | `S` | yes | no |
+| `mandaic` | Mandaic script | `J` | no | yes |
+
+The names are those `cal_convert_to_code` uses for the same scripts. Christian Palestinian Aramaic texts take no `script`: CAL shows them in its CPA script whichever script is asked for. Any other value, or a script the text does not offer, is `invalid_input`, and no request is sent. CAL's Serto (`U`) and CPA-font (`C`) renderings of a Syriac text are not offered: they use the same Unicode letters as `syriac`, and only the font CAL asks the browser for differs. CAL's Mandaic transliteration (`M`) is what a Mandaic text gets without `script`.
+
+The script changes only how the words are written. Line coordinates, word indexes and lexical URLs are CAL's own in every script, so a token's `coordinate` and `word_index` can be passed to `cal_token_analysis` whichever script showed them. CAL's Hebrew rendering adds two things that the other renderings leave out:
+
+- where the text has word dividers (`*`), CAL writes each one as its own linked word, under its own word index; the other renderings skip that index;
+- CAL ends each row with an empty lexical slot, reported in `empty_word_indexes`. On Babylonian Talmud pages that slot is a `bablex.php` link with only `coord` and `word`.
+
+CAL repeats the requested `cset` in the page's own links: its Ask-AI, manuscript-variants, `show all` and previous/next links. When `script` is given, CAL-MCP requires every one of those links to name that `cset`, and fails closed as `parser_drift` on a page that names another one or none. CAL does not always render what it was asked for (it shows Christian Palestinian Aramaic texts in CPA script even when asked for CAL code), and this check keeps such a page from being returned under the wrong script. It confirms that CAL took the requested script; it cannot check the letters themselves.
+
+The result's `script` is the requested name, or `null` when `script` was left out, and `provenance.source_url` shows the `cset` CAL-MCP sent. A chosen script does not add requests: each call is still one CAL request, and each script of a page is cached separately.
+
 ### Page numbering
 
 The MCP parameter is deliberately **one-based**: `page=1` means the first displayed CAL page. For ordinary text pages, CAL's current internal `page` parameter is zero-based. Current Mandaic uses the same distinction between **subtext identity** and **pagination**. Known subdivided files require the exact `subtext_id` returned by their child catalogue; public `page` then selects a rendered page within that same subtext and maps to CAL's private zero-based `page` selector. Among current direct Mandaic files, only `74501` has independently observed pagination and therefore accepts public `page>1` without a public subtext. The other current direct files (`74420`, `74424`, `74425`, `74426`, `74427`, `74429`, `74431`) and legacy direct `74717` remain page-1-only until CAL supplies researched pagination semantics for those exact files. These private route differences do not add discovery requests: each explicit page call submits at most one new logical CAL request; a completed cache hit performs zero new upstream I/O.
@@ -169,7 +193,7 @@ For a paginated text, the result may contain:
 
 Some short CAL texts are not rendered with a page-count marker. Ordinary unpaginated pages are returned as page 1 with `page_count`, `total_lines`, `previous_page`, and `next_page` set to `null`.
 
-Ordinary paginated Mandaic navigation must preserve `cset=M`, the same file, and the same selected subtext (or CAL's empty private `sub` value for a direct text); only CAL's private zero-based `page` changes to the adjacent page. Returned `clen=5` is accepted only on an observed navigation shape.
+Ordinary paginated Mandaic navigation must preserve the page's `cset` (`M`, or the chosen script's), the same file, and the same selected subtext (or CAL's empty private `sub` value for a direct text); only CAL's private zero-based `page` changes to the adjacent page. Returned `clen=5` is accepted only on an observed navigation shape.
 
 **Ginza Rabba file `74410` is a narrowly evidenced exception.** CAL's Petermann **page** is represented as one subtext, so the captured `74410/001` page presents a `next page` link to **subtext `002`** with private `page=0`. CAL-MCP returns `next_subtext_id: "002"` and `next_page: null`: this is **cross-subtext navigation**, not page 2 of `001`. The additive `previous_subtext_id` and `next_subtext_id` fields are null unless CAL explicitly provides an adjacent, same-file, Mandaic `page=0` link. A caller may choose to fetch the new subtext by a **separate** explicit `cal_text_page(file_id="74410", subtext_id="002")` request. The adapter never follows it automatically or infers the next ID from arithmetic alone. Other Mandaic files' cross-subtext links still fail closed. Short or legacy direct pages may still have no page-count marker; CAL-MCP does not invent `page_count` or `total_lines` when CAL does not provide them.
 
@@ -179,7 +203,7 @@ A `page` beyond the last page is an `invalid_input` error whose message names th
 
 For a successful requested-page operation, the page CAL renders or explicitly selects must remain consistent with the caller's one-based `page`. If CAL supplies contradictory page metadata or non-adjacent navigation, CAL-MCP fails closed as parser drift rather than returning contradictory page/provenance metadata.
 
-For ordinary pagination, previous/next links must address the same `file_id` and `subtext_id` as the requested page and point to the adjacent in-range page implied by CAL's pagination marker. Mandaic previous/next links are held to the same scholarly identity rule while also retaining the exact current private `cset=M` route. Foreign files/subtexts, changed script selectors, malformed selectors, and non-adjacent page targets are parser drift. Missing previous/next links are not invented.
+For ordinary pagination, previous/next links must address the same `file_id` and `subtext_id` as the requested page and point to the adjacent in-range page implied by CAL's pagination marker. Mandaic previous/next links are held to the same scholarly identity rule while also retaining the page's exact `cset` (`M` unless `script` chose another). With `script`, ordinary previous/next links must keep the chosen `cset` too. Foreign files/subtexts, changed script selectors, malformed selectors, and non-adjacent page targets are parser drift. Missing previous/next links are not invented.
 
 CAL's current browser also exposes a `show all` navigation path. CAL-MCP **does not expose it** because it defeats the bounded-request contract. Moving to another page requires another explicit `cal_text_page` call.
 
@@ -198,7 +222,7 @@ Current lemmatized pages render each line as a two-cell table row with a display
 
 Current CAL also has **plain/unlemmatized two-cell rows** (rechecked on Mandaic `74420` and direct CPA `55430`). The first cell is the rendered display coordinate and the second is rendered scholarly text, but there are no lexical token links. CAL-MCP returns these with `tokens: []` and `empty_word_indexes: []`. If CAL supplies no line link, `coordinate` is `null`; if the first cell is exactly a validated `comment.php?coord=...` link, its line/comment coordinate and `comment_url` are preserved. That coordinate does not create a token-analysis handle: use `cal_token_analysis` only with a returned token's own `coordinate` + `word_index`. A plain row with `coordinate: null` cannot be followed with `cal_text_line_comments`. Sampled current text tables are homogeneous; CAL-MCP fails closed if one table mixes linked and plain rows. An empty `text-display` shell is never treated as a successful plain line. Current direct CPA `55002` accompanies that shell with CAL's explicit no-lines marker and therefore maps to the documented `not_found` state below.
 
-CAL also renders explicit empty lexical slots on some fragmentary Syriac rows. Current CAL uses empty relative `getlex.php` anchors with the same machine coordinate as the rendered tokens, a non-negative `word` index, and `hasvariant=0`. CAL-MCP keeps rendered links in `tokens` and preserves the empty slots separately in `empty_word_indexes`. Thus an all-empty row can have `text: ""`, `tokens: []`, and `empty_word_indexes: [0]`; a mixed row keeps its rendered text/tokens and records the empty indexes alongside them. The adapter does not invent token text. Altered routes/selectors, coordinate disagreement, duplicate empty indexes, or an empty index colliding with a rendered token fail closed.
+CAL also renders explicit empty lexical slots on some fragmentary Syriac rows. Current CAL uses empty relative `getlex.php` anchors with the same machine coordinate as the rendered tokens, a non-negative `word` index, and `hasvariant=0`. CAL-MCP keeps rendered links in `tokens` and preserves the empty slots separately in `empty_word_indexes`. Thus an all-empty row can have `text: ""`, `tokens: []`, and `empty_word_indexes: [0]`; a mixed row keeps its rendered text/tokens and records the empty indexes alongside them. The adapter does not invent token text. A page in the `hebrew` script has such a slot at the end of every row (see [Script](#script)); on Babylonian Talmud pages CAL writes it as an empty `bablex.php` anchor with only `coord` and `word`, and a row whose tokens and empty slots use different endpoints fails closed. Altered routes/selectors, coordinate disagreement, duplicate empty indexes, or an empty index colliding with a rendered token fail closed.
 
 CAL currently exposes lexical token links through more than one endpoint family, including `bablex.php` and `getlex.php`. CAL-MCP preserves whichever lexical URL the page supplies and applies coordinate/word-index validation to both. On suffix-bearing CPA pages, each returned machine coordinate must begin with the exact requested `file_id + subtext_id` and continue with a decimal tail; a coordinate for another subtext fails closed. Current Mandaic uses a few additional opaque, narrowly scoped token-coordinate forms: direct `74425` accepts forms including `7442500a` and `74425231aa`, direct `74429` accepts forms including `74429A01`, and the exact subdivided text `74421/col` returns coordinates such as `74421col13614`. Those researched families are accepted only under their matching file or file/subtext identity; numeric `74421` subtexts stay on the ordinary decimal path. CAL-MCP does not infer a missing coordinate, normalize the returned handle, reconstruct a display locator, or call a token link automatically. The `lexical_url` is provenance/navigation information; use the returned token's exact `coordinate` + `word_index` with `cal_token_analysis` in a separate explicit caller-controlled step.
 
@@ -253,5 +277,7 @@ Offline tests use deliberately reduced semantic excerpts captured/rechecked on 2
 - a current subdivided Mandaic `74401/12` page using `cset=M`, preserving exact `sub=12`, and paginating independently through CAL's private zero-based `page` selector;
 - a direct Mandaic page such as `74717`, which uses page 1 without an invented `sub=NNN` selector;
 - CAL's explicit no-lines page for a nonexistent subtext.
+- Tel Dan in the `hebrew` and `unicode_transliteration` scripts, Philemon (`62057`) in `syriac`, Babylonian Talmud Berakhot (`71001`) page 2 in `hebrew` with its empty `bablex.php` slots, and Mandaic `74401/12` in `mandaic`, all captured on 2026-12-09;
+- a CPA page that CAL rendered in its CPA script although CAL code was requested, which fails closed as parser drift.
 
 The fixtures are parser contracts, not archived CAL pages. Normal CI performs zero CAL requests.
