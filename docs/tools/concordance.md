@@ -61,10 +61,16 @@ heading with every `+` of the key written as `T`; a heading that drops the
 `+` signs, converts only some of them, or names another key still fails as
 `parser_drift`.
 
-`script` accepts:
+`script` picks the script of the KWIC page each row's `kwic_url` opens. CAL's index itself looks the same in every script: the labels, glosses and keys do not change, only the `charset` of each row's link (2026-12-09). `script` accepts:
 
-- `semitic` — CAL's Semitic-script rendering (default);
-- `transliteration` — CAL code in Roman letters (CAL's `R` rendering, `$` for shin). Despite the name, this is not CAL's transliteration (`š`, CAL's `T` rendering).
+- `semitic` — Syriac letters (CAL's `S` rendering, which CAL's own concordance links use; default);
+- `syriac` — the same as `semitic`;
+- `hebrew` — Hebrew script (CAL's `H` rendering);
+- `cal_code` — CAL code in Roman letters (CAL's `R` rendering, `$` for shin);
+- `unicode_transliteration` — CAL's transliteration (CAL's `T` rendering, `š` for shin);
+- `transliteration` — CAL code in Roman letters, the same as `cal_code`. Despite the name, this is not CAL's transliteration (`š`); use `unicode_transliteration` for that. This older name is deprecated and kept so that existing callers get the same links: it will never be changed to mean `T`.
+
+These are the script names `cal_text_page` uses, apart from the older `semitic` and `transliteration`.
 
 `text_id` must be an explicit decimal CAL text identifier. Each valid explicit operation submits at most one new logical CAL request to the shared client. To inspect a lemma in context, pass the row's `lemma_key` and explicit text IDs to `cal_kwic_texts` in another call.
 
@@ -85,10 +91,14 @@ Caller-supplied text IDs must be decimal CAL identifiers and must not repeat. Mo
 `script` accepts:
 
 - `roman` — CAL code in Roman letters (CAL's `R` rendering, `$` for shin; default);
+- `cal_code` — the same as `roman`, under the name `cal_text_page` uses;
+- `unicode_transliteration` — CAL's transliteration (CAL's `T` rendering, `š` for shin);
 - `hebrew` — Hebrew-script rendering;
 - `syriac` — Syriac-script rendering.
 
-For `hebrew` and `syriac`, CAL writes each target coordinate reversed inside a right-to-left `<BDO>` element so that it displays correctly. CAL-MCP accepts exactly that reversed form, checked against the markup, and always returns the link's own `target` coordinate.
+Each hit's `charset` and `full_context_url` follow the chosen script, so `cal_kwic_full_context` shows the hit's context in the same script.
+
+For `hebrew`, `syriac` and `unicode_transliteration`, CAL writes each target coordinate reversed inside a right-to-left `<BDO>` element. CAL-MCP accepts exactly that reversed form, checked against the markup, and always returns the link's own `target` coordinate.
 
 The result preserves:
 

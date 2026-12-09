@@ -52,8 +52,26 @@ _DIALECT_SUMMARY_HINT_RE = re.compile(r"\bfound for\b|^grand total\b", re.IGNORE
 _DIALECT_UNRENDERED_RE = re.compile(r"^error: line not found for ([0-9]+[0-9A-Za-z]*)$")
 _FULL_CONTEXT_NOT_FOUND_RE = re.compile(r"^Target coordinate ([0-9]+[0-9A-Za-z]*) not found\.$")
 
-_TEXT_SCRIPTS = {"transliteration": "R", "semitic": "S"}
-_KWIC_SCRIPTS = {"roman": "R", "hebrew": "H", "syriac": "S"}
+# Script names map to CAL's cset/charset letters (R-108, D-032). ``cal_code``,
+# ``unicode_transliteration``, ``hebrew`` and ``syriac`` are the shared names of
+# cal_text_page. ``semitic`` and ``roman`` are the original names; ``transliteration`` is
+# a deprecated older name for ``cal_code`` that keeps requesting R and is never
+# repurposed to T. On newconcord.php the script only sets the KWIC links' charset.
+_TEXT_SCRIPTS = {
+    "semitic": "S",
+    "transliteration": "R",
+    "cal_code": "R",
+    "unicode_transliteration": "T",
+    "hebrew": "H",
+    "syriac": "S",
+}
+_KWIC_SCRIPTS = {
+    "roman": "R",
+    "cal_code": "R",
+    "unicode_transliteration": "T",
+    "hebrew": "H",
+    "syriac": "S",
+}
 _KWIC_CHARSETS = frozenset({"R", "H", "S", "U", "T", "M"})
 _MAX_TEXT_IDS = 8
 

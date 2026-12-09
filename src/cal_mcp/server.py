@@ -179,7 +179,8 @@ mcp = CalMCPServer(
         "search, cal_gloss_field for CAL indexed specialized gloss fields, and "
         "cal_citation_text_search for English words inside CAL citations. Use "
         "cal_text_catalogue to discover CAL text/category identifiers, cal_text_search to find "
-        "texts by topic, cal_text_page to retrieve one bounded CAL text page, and "
+        "texts by topic, cal_text_page to retrieve one bounded CAL text page (optionally in a "
+        "chosen script such as Hebrew, Syriac or transliteration), and "
         "cal_text_information to retrieve CAL's explicit source, edition, editorial, and "
         "other free-form Text Information metadata for one returned file/subtext identifier. "
         "Use cal_text_line_comments with one returned TextLine.coordinate for CAL line "
@@ -462,6 +463,7 @@ async def cal_text_page(
     ctx: Context[AppContext],
     subtext_id: str | None = None,
     page: int = 1,
+    script: str | None = None,
 ) -> dict[str, object]:
     """Retrieve one normal CAL text page with line/token coordinate metadata.
 
@@ -474,10 +476,21 @@ async def cal_text_page(
     one's label. Linked rows keep their token coordinate. Current plain/unlemmatized rows have
     no tokens; their line-level ``coordinate`` is null unless CAL exposes a validated comment
     coordinate. Token analysis should use only the coordinate + word index returned on a token.
+
+    ``script`` picks the script CAL renders the text in. Omitted (``null`` in the result),
+    CAL shows its default: CAL code for ordinary texts, CAL's Mandaic transliteration for
+    Mandaic texts and CPA script for Christian Palestinian Aramaic texts. Ordinary texts accept
+    ``cal_code`` (Roman letters, ``$`` for shin), ``unicode_transliteration`` (``š``),
+    ``hebrew`` and ``syriac``; Mandaic texts accept ``cal_code``, ``unicode_transliteration``
+    and ``mandaic``; CPA texts accept none. The text is always CAL's own rendering, and
+    coordinates and word indexes are the same in every script. Hebrew script also shows word
+    dividers (``*``) as tokens, and some scripts add empty word slots (``empty_word_indexes``).
     """
 
     client = ctx.request_context.lifespan_context.client
-    result = await TextService(client).page(file_id, subtext_id=subtext_id, page=page)
+    result = await TextService(client).page(
+        file_id, subtext_id=subtext_id, page=page, script=script
+    )
     return result.to_dict()
 
 
@@ -616,14 +629,15 @@ async def cal_text_concordance(
 ) -> dict[str, object]:
     """Return CAL's ordered lemma-frequency index for one explicit text.
 
-    ``script`` is ``semitic`` (default) or ``transliteration``; despite its name,
-    ``transliteration`` gives CAL code in Roman letters (``$`` for shin), not CAL's
-    transliteration (``š``). Following a lemma into
-    KWIC requires another explicit tool call. Rows CAL itself marks "no data found" have
-    ``cal_reports_no_data: true`` and may have a null ``lemma_key``. ``status`` is
-    ``not_found`` with no lemmas when CAL reports no data for the whole text; CAL does
-    this for texts it has not lemmatized and also for arbitrary IDs, so it does not show
-    whether the text exists.
+    ``script`` only sets the script of each row's ``kwic_url``: ``semitic`` (default) and
+    ``syriac`` request Syriac letters, ``hebrew`` Hebrew script, ``cal_code`` CAL code in Roman
+    letters (``$`` for shin) and ``unicode_transliteration`` CAL's transliteration (``š``).
+    The deprecated ``transliteration`` gives CAL code, as ``cal_code`` does, not CAL's
+    transliteration. Following a lemma into KWIC requires another explicit tool call. Rows
+    CAL itself marks "no data found" have ``cal_reports_no_data: true`` and may have a null
+    ``lemma_key``. ``status`` is ``not_found`` with no lemmas when CAL reports no data for
+    the whole text; CAL does this for texts it has not lemmatized and also for arbitrary
+    IDs, so it does not show whether the text exists.
 
     One explicit call submits at most one new logical CAL request. A completed cache hit
     performs no new upstream I/O.
@@ -651,9 +665,11 @@ async def cal_kwic_texts(
     token CAL highlights, which distinguishes two occurrences on one line. It is CAL's
     highlight as rendered, not verified: in some texts CAL highlights a neighbouring word
     or nothing (``null``); the hit's order and coordinate identify it, and
-    ``cal_kwic_full_context`` shows the line's own tokens. ``script`` is
-    ``roman``, ``hebrew``, or ``syriac``; ``roman`` gives CAL code in Roman letters
-    (``$`` for shin). Full context is never fetched automatically.
+    ``cal_kwic_full_context`` shows the line's own tokens. ``script`` is ``roman``
+    (default), ``cal_code``, ``unicode_transliteration``, ``hebrew`` or ``syriac``;
+    ``roman`` gives CAL code in Roman letters (``$`` for shin), as ``cal_code`` does, and
+    ``unicode_transliteration`` gives CAL's transliteration (``š``). Full context is never
+    fetched automatically.
 
     CAL provides no per-form summaries on this route: ``forms`` is empty and
     ``requested_form_listed`` is null. ``total`` is the returned KWIC total,
