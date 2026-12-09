@@ -92,7 +92,7 @@ Normalization is deterministic and must have high-coverage table-driven tests.
 
 Test categories:
 
-- CAL transliteration accepted unchanged when appropriate;
+- CAL code accepted unchanged when appropriate;
 - Hebrew square script;
 - Syriac script;
 - Unicode scholarly transliteration supported by the project;
