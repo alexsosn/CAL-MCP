@@ -47,17 +47,28 @@ def test_documentation_describes_the_current_release() -> None:
         content = (ROOT / path).read_text(encoding="utf-8")
         assert "0.3.0" in content, path
         current = content
+        released = content
         if path == "CHANGELOG.md":
-            # 0.3.0 has its own dated heading above 0.2.2 and no Unreleased section above it.
+            # 0.3.0 has its own dated heading above 0.2.2. Changes made on main since then
+            # go in an Unreleased section above it, which the checks below leave out.
             assert re.search(r"^## 0\.3\.0 — \d{4}-\d{2}-\d{2} ", content, re.MULTILINE)
             assert content.index("\n## 0.3.0 — ") < content.index("\n## 0.2.2 — ")
-            assert "## Unreleased" not in content
-            current = content.split("\n## 0.3.0 — ", 1)[1].split("\n## ", 1)[0]
+            if "## Unreleased" in content:
+                assert content.index("\n## Unreleased") < content.index("\n## 0.3.0 — ")
+            released = content[content.index("\n## 0.3.0 — ") :]
+            current = released.split("\n## 0.3.0 — ", 1)[1].split("\n## ", 1)[0]
             assert "cal_token_analysis_api" in current
             assert "38" in current
+        # A row naming a tool that is on main but in no release must say so; nothing else
+        # may read as unreleased.
+        released = "\n".join(
+            line
+            for line in released.splitlines()
+            if not any(f"`{tool}`" in line for tool in UNRELEASED_PUBLIC_TOOLS)
+        )
         assert "release candidate" not in current.lower(), path
-        assert "not yet released" not in content.lower(), path
-        assert "next release" not in content.lower(), path
+        assert "not yet released" not in released.lower(), path
+        assert "next release" not in released.lower(), path
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     installation = (ROOT / "docs/installation.md").read_text(encoding="utf-8")
     assert "pypi.org/project/cal-mcp/" in readme

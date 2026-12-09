@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- Transliteration input accepts aleph and ayin in all three common forms (#412): `ˀ ˁ` from CAL's lexicon browser, `ʾ ʿ` from CAL's text pages (also Unicode's recommended letters), and IPA `ʔ ʕ`. `cal_convert_to_code` reads each as `)` or `(`. `cal_lexicon_lookup` sends CAL the `ˀ ˁ` its browser documents, so `mrʾ` finds what `mrˀ` finds, and reports the rewrite with the new `normalization_strategy` value `unicode_transliteration_canonical`. Decomposed (NFD) input, such as `s` followed by U+030C, is read like its composed form. A vowel with an aleph or ayin mark (`ả`, `a͑` and the like) is refused with a message naming the character, because no source says whether the consonant comes before or after the vowel.
+
 ## 0.3.0 — 2026-12-08 (CAL JSON API word analysis)
 
 Adds `cal_token_analysis_api`, CAL's structured word analysis through CAL's [JSON API](https://cal.huc.edu/cal-api-guide.html) with the user's own CAL API key, so the public tool count becomes 38. The other 37 tools still need no key, and the Python requirement (`>=3.11`), runtime dependencies and the `cal-mcp` stdio entry point are unchanged. Published on [PyPI](https://pypi.org/project/cal-mcp/0.3.0/) and as a [GitHub Release](https://github.com/alexsosn/CAL-MCP/releases/tag/v0.3.0) after the release pipeline's live gate passed.
