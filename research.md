@@ -1825,7 +1825,7 @@ The annotated `v0.3.0` tag points to `e4301fa3afb2381446dd67c4ae96dd74dfdae549`,
 
 | `cset` | Tel Dan `13250` (Old Aramaic) | Peshitta Philemon `62057` | BT Berakhot `71001`, page 2 | CPA `55000`/`01001a` | Mandaic `74401`/`12` |
 | --- | --- | --- | --- | --- | --- |
-| `R` | CAL code (`wy$kb`) | (default) | – | **ignored**: CPA script, links say `cset=C` | (CAL's Mandaic catalogue links `cset=R`, R-036) |
+| `R` | CAL code (`wy$kb`) | (default) | – | **ignored**: CPA script, links say `cset=C` | CAL code (`m$abamarai`; follow-up below) |
 | `T` | transliteration (`wyškb`, `ʿ`) | vocalized transliteration (`ʾasiyreh`; CAL's vowel letters such as `A` remain) | – | **ignored**, as `R` | transliteration (`mšabamarai`) |
 | `H` | Hebrew square script | pointed Hebrew | Hebrew; navigation keeps `cset=H` | – | – |
 | `S` | Syriac letters, `span.syr` | vocalized Syriac, `span.syr` | – | – | – |
@@ -1846,5 +1846,15 @@ Observations:
 **`newconcord.php` (`cal_text_concordance`).** `cset=T` and `cset=H` for text `13250` return pages of the same length (6145 bytes, 41 rows) whose labels and glosses match the existing `cset=S` fixture; only the `charset` of each row's `showKWIC.php` link follows `cset`.
 
 **`showdialectKWIC.php` (`cal_kwic_texts`).** `charset=T` renders the 6 `mlk N` hits of `13250` in transliteration, with `cset=T` full-context links; even here CAL writes each coordinate reversed inside `<BDO dir="rtl">` (R-051). `charset=U` gives the same Syriac letters as `S`.
+
+**Requests.** `get_a_chapter.php?file=13250&cset={R,T,H,S,U,C,M,J,Z}&page=0` (9), `get_a_chapter.php?file=62057&cset={U,S,T,H}&page=0` (4), `get_a_chapter.php?file=71001&cset=H&page=1`, `get_a_chapter.php?file=55000&sub=01001a&cset={R,T}&page=0` (2), `get_a_chapter.php?cset={J,T}&file=74401&sub=12` (2), `newconcord.php?text=13250&cset={T,H}` (2), and `POST showdialectKWIC.php` with `lemma=mlk`, `pos=N`, `texts=13250`, `charset={T,U}` (2).
+
+**Mandaic follow-up (same day, after review).** Four more text pages on 2026-12-09, 17:14:49–17:15:16 UTC, under the same conditions and about 9 s apart, all HTTP 200: `get_a_chapter.php?cset=R&file=74401&sub=12`, `?cset=J&file=74420`, `?cset=T&file=74420` and `?cset=J&file=74501`. Each page's Ask-AI and variants links (and the navigation links of `74401` and `74501`) repeat the requested `cset`.
+- `R` on `74401/12` renders CAL code (`m$abamarai`, page 1 of 20, 26 rows) in a left-to-right table.
+- `J` on lemmatized direct `74501` renders Mandaic script throughout, in a `dir="rtl"` table.
+- Plain, unlemmatized `74420` is converted as well: `J` gives Mandaic script with no Roman letters left, and `T` gives transliteration (`kušṭa`), in 46 plain rows each.
+- The handles of the `74401/12` `R` page are a subset of those of its `J` and `T` pages (432 against 433). The `J` and `T` pages end row `0760` with an empty `getlex.php` slot (word 18) that the `R` page leaves out; there the `R` token reads `ptha[ua]` and the `J` and `T` tokens leave out the closing bracket.
+
+Reduced fixtures: `text_page_mandaic_74401_12_cal_code_current.html`, `text_page_plain_mandaic_74420_transliteration_current.html`.
 
 **Implication.** D-032: `cal_text_page` gains an optional `script`, offered only where these probes or CAL's own links show CAL renders it (Roman CAL code, transliteration, Hebrew and Syriac on ordinary texts; CAL code, transliteration and Mandaic script on Mandaic texts; nothing but the default on CPA texts); the page must echo the requested `cset`; `T` joins the `script` choices of `cal_text_concordance` and `cal_kwic_texts`. Reduced fixtures: `text_page_tel_dan_13250_hebrew_current.html`, `text_page_tel_dan_13250_transliteration_current.html`, `text_page_philemon_62057_syriac_current.html`, `text_page_bt_ber_p2_hebrew_current.html`, `text_page_mandaic_74401_12_mandaic_current.html`, `text_page_cpa_55000_01001a_cset_r_current.html`, `kwic_texts_mlk_13250_transliteration_current.html`, `text_concordance_13250_transliteration_current.html`.

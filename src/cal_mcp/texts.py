@@ -72,6 +72,7 @@ _ORDINARY_TEXT_SCRIPTS: tuple[str, ...] = (
 )
 _MANDAIC_TEXT_SCRIPTS: tuple[str, ...] = ("cal_code", "unicode_transliteration", "mandaic")
 _DEFAULT_MANDAIC_CSET = "M"
+_HEBREW_CSET = _TEXT_PAGE_SCRIPT_CSETS["hebrew"]
 # Exact selectors of an empty lexical slot in a text row, by endpoint.
 _EMPTY_SLOT_SELECTORS = {
     "getlex.php": frozenset({"coord", "word", "hasvariant"}),
@@ -1058,15 +1059,17 @@ def _parse_text_page(
     submitted_sub: str | None = None,
     requested_cset: str | None = None,
 ) -> TextPage | None:
-    if requested_cset is not None:
-        _require_cset_echo(response, requested_cset)
     lines = _parse_lines(response)
     if _has_explicit_no_lines_marker(
         lines,
         requested_file_id=requested_file_id,
         requested_subtext_id=requested_subtext_id,
     ):
+        # CAL's no-lines page has no Ask-AI or navigation links to echo a script, and it
+        # returns no text that a script could label.
         return None
+    if requested_cset is not None:
+        _require_cset_echo(response, requested_cset)
 
     text_ref, cal_file_sub = _page_text_ref(
         lines,
@@ -1144,6 +1147,7 @@ def _parse_text_page(
                     row,
                     response.url,
                     expected_coordinate_prefix=expected_coordinate_prefix,
+                    allow_bablex_empty_slot=requested_cset == _HEBREW_CSET,
                 )
                 for row in table.rows
             )
@@ -2484,11 +2488,13 @@ def _empty_word_slot(
     link: _Link,
     *,
     expected_coordinate_prefix: str | None = None,
+    allow_bablex_empty_slot: bool = False,
 ) -> tuple[str, int]:
     """Validate one current CAL empty lexical slot and return coordinate/index.
 
     Slots are ``getlex.php`` links with ``hasvariant=0`` or, on Babylonian Talmud rows in
-    Hebrew script, ``bablex.php`` links with exactly ``coord`` and ``word`` (R-108).
+    Hebrew script, ``bablex.php`` links with exactly ``coord`` and ``word`` (R-108). The
+    ``bablex.php`` form is accepted only on a page requested in Hebrew script.
     """
 
     parsed_href = urlsplit(link.href)
@@ -2497,6 +2503,7 @@ def _empty_word_slot(
         or parsed_href.netloc
         or parsed_href.fragment
         or parsed_href.path not in _EMPTY_SLOT_SELECTORS
+        or (parsed_href.path == "bablex.php" and not allow_bablex_empty_slot)
     ):
         raise TextParseError("CAL text row has an unexpected empty lexical-link route")
     query = parse_qs(parsed_href.query, keep_blank_values=True)
@@ -2525,6 +2532,7 @@ def _text_line_from_row(
     source_url: str,
     *,
     expected_coordinate_prefix: str | None = None,
+    allow_bablex_empty_slot: bool = False,
 ) -> TextLine:
     if len(row) != 2:
         raise TextParseError("CAL text row does not have exactly two cells")
@@ -2552,6 +2560,7 @@ def _text_line_from_row(
                 _empty_word_slot(
                     link,
                     expected_coordinate_prefix=expected_coordinate_prefix,
+                    allow_bablex_empty_slot=allow_bablex_empty_slot,
                 )
             )
 

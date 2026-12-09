@@ -484,7 +484,7 @@ async def cal_text_page(
     ``hebrew`` and ``syriac``; Mandaic texts accept ``cal_code``, ``unicode_transliteration``
     and ``mandaic``; CPA texts accept none. The text is always CAL's own rendering, and
     coordinates and word indexes are the same in every script. Hebrew script also shows word
-    dividers (``*``) as tokens.
+    dividers (``*``) as tokens, and some scripts add empty word slots (``empty_word_indexes``).
     """
 
     client = ctx.request_context.lifespan_context.client

@@ -9,7 +9,13 @@ import pytest
 
 from cal_mcp.client import CalClientConfig, CalHttpClient, CalRequest, CalResponse
 from cal_mcp.errors import CalInputError
-from cal_mcp.texts import TextPageResult, TextParseError, TextService, parse_text_page
+from cal_mcp.texts import (
+    TextPageResult,
+    TextPageStatus,
+    TextParseError,
+    TextService,
+    parse_text_page,
+)
 
 FIXTURES = Path(__file__).parent / "fixtures" / "cal"
 TEL_DAN_HEBREW = FIXTURES / "text_page_tel_dan_13250_hebrew_current.html"
@@ -19,6 +25,12 @@ PHILEMON_SYRIAC = FIXTURES / "text_page_philemon_62057_syriac_current.html"
 BT_BER_HEBREW = FIXTURES / "text_page_bt_ber_p2_hebrew_current.html"
 MANDAIC_SCRIPT = FIXTURES / "text_page_mandaic_74401_12_mandaic_current.html"
 CPA_CSET_R = FIXTURES / "text_page_cpa_55000_01001a_cset_r_current.html"
+MISSING = FIXTURES / "text_page_missing.html"
+GINZA_001 = FIXTURES / "text_page_ginza_right_001_current.html"
+MANDAIC_CAL_CODE = FIXTURES / "text_page_mandaic_74401_12_cal_code_current.html"
+PLAIN_MANDAIC_TRANSLITERATION = (
+    FIXTURES / "text_page_plain_mandaic_74420_transliteration_current.html"
+)
 
 
 class RecordingTransport:
@@ -295,6 +307,38 @@ async def test_mandaic_texts_accept_cal_code_and_transliteration(script: str) ->
     ]
 
 
+@pytest.mark.anyio
+async def test_mandaic_page_in_cal_code_keeps_its_handles_and_navigation() -> None:
+    result, transport = await _page(
+        MANDAIC_CAL_CODE.read_bytes(), "74401", subtext_id="12", script="cal_code"
+    )
+
+    assert transport.requests[0].params == (("cset", "R"), ("file", "74401"), ("sub", "12"))
+    assert result.page is not None
+    assert (result.page.page, result.page.page_count, result.page.next_page) == (1, 20, 2)
+    (line,) = result.page.lines
+    assert line.coordinate == "74401120758"
+    assert [(token.word_index, token.text) for token in line.tokens] == [
+        (0, "m$abamarai"),
+        (1, "blibadakia"),
+    ]
+
+
+@pytest.mark.anyio
+async def test_plain_mandaic_text_in_transliteration_keeps_its_plain_row() -> None:
+    result, transport = await _page(
+        PLAIN_MANDAIC_TRANSLITERATION.read_bytes(), "74420", script="unicode_transliteration"
+    )
+
+    assert transport.requests[0].params == (("cset", "T"), ("file", "74420"))
+    assert result.page is not None
+    (line,) = result.page.lines
+    assert line.coordinate is None
+    assert line.display_coordinate == "par. 104"
+    assert line.tokens == ()
+    assert line.text.startswith(", ku\u0161\u1e6da asinkun b\u0161umaihun")
+
+
 def test_page_rendered_in_another_cset_is_parser_drift() -> None:
     # CAL answered cset=R on this CPA text with its CPA script, and its links say cset=C.
     response = _response(
@@ -356,6 +400,51 @@ async def test_empty_bablex_slot_needs_exactly_coord_and_word() -> None:
 
     with pytest.raises(TextParseError, match="empty lexical link"):
         await _page(body, "71001", page=2, script="hebrew")
+
+
+@pytest.mark.anyio
+async def test_missing_page_with_a_script_is_not_found() -> None:
+    # CAL's no-lines page has no links that could repeat a script; it is still not_found.
+    result, transport = await _page(
+        MISSING.read_bytes(), "13250", subtext_id="999", script="hebrew"
+    )
+
+    assert result.status is TextPageStatus.NOT_FOUND
+    assert result.page is None
+    assert result.to_dict()["script"] == "hebrew"
+    assert ("cset", "H") in transport.requests[0].params
+
+
+def test_default_request_still_rejects_an_empty_bablex_slot() -> None:
+    # Only a page requested in Hebrew script may end its BT rows with an empty bablex.php
+    # slot; without a script the pre-#409 check is unchanged.
+    response = _response(
+        BT_BER_HEBREW.read_bytes(), "https://cal.huc.edu/get_a_chapter.php?file=71001&page=1"
+    )
+
+    with pytest.raises(TextParseError, match="empty lexical-link route"):
+        parse_text_page(
+            response, requested_file_id="71001", requested_subtext_id=None, requested_page=2
+        )
+
+
+@pytest.mark.anyio
+async def test_ginza_next_subtext_keeps_the_chosen_script() -> None:
+    # Relabelled from the cset=M capture: the cross-subtext link must keep the chosen cset.
+    body = GINZA_001.read_bytes().replace(b"cset=M", b"cset=J")
+
+    result, transport = await _page(body, "74410", subtext_id="001", script="mandaic")
+
+    assert result.page is not None
+    assert result.page.next_subtext_id == "002"
+    assert transport.requests[0].params == (("cset", "J"), ("file", "74410"), ("sub", "001"))
+    mixed = (
+        GINZA_001.read_bytes()
+        .replace(b"cset=M", b"cset=J")
+        .replace(b"sub=002&cset=J", b"sub=002&cset=M")
+    )
+    with pytest.raises(TextParseError):
+        await _page(mixed, "74410", subtext_id="001", script="mandaic")
 
 
 @pytest.mark.anyio
