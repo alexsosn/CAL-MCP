@@ -1911,3 +1911,29 @@ All six letters therefore name the same two consonants, CAL `)` and `(`.
 **Not established.** No source gives sin (`&`) a letter in Syriac, Imperial Aramaic, Palmyrene, Nabataean, Hatran or Mandaic, or emphatic p (`P`) a letter outside Syriac. No source says whether Palmyrene and Nabataean inscriptions use their final forms consistently.
 
 **Implication.** D-034: `cal_convert_script` converts consonants between these scripts and transliterations through CAL-code letters. It uses only the correspondences above, gives final forms where they are optional, and refuses letters a script lacks.
+
+## R-111 — Which vowels CAL's sources fix one-to-one (2026-12-09, #414)
+
+**Requests.** None to CAL. The evidence is CAL's coding page as read for R-109, the R-108 fixtures, and Unicode NamesList 18.0.0.
+
+**CAL's coding page** (https://cal.huc.edu/prova.html, read 2026-12-09) names CAL's vowel and diacritic codes:
+- *Jewish Aramaic*: `a` pataḥ, `A` qameṣ, `e` seghol, `E` ṣere, `i` ḥireq, `u` qibbuṣ, `U` šureq, `o` holem, `O` plene holem, `:` shewa, `:a` ḥataf pataḥ, `:e` ḥataf seghol, `:o` ḥataf qameṣ, `%` sof pasuq.
+- *Syriac diacritics*: `.` supralinear point, `_` sublinear point, `:` syame, `~` supralinear line, `+` sublinear line, `'` abbreviation and `F` sublinear double point. The page lists no Syriac vowel codes.
+- *Syriac final punctuation*: `,` `;` `%`.
+
+So `:` has two meanings: shewa in Jewish Aramaic and syame in Syriac. The page does not say whether `U` and `O` stand for the vowel alone or also for the waw that Hebrew writes them with.
+
+**Unicode** (NamesList 18.0.0). Eleven Hebrew points have the same names as the vowels in prova's list, one each:
+- U+05B7 PATAH, U+05B8 QAMATS, U+05B6 SEGOL, U+05B5 TSERE, U+05B4 HIRIQ, U+05BB QUBUTS and U+05B9 HOLAM;
+- U+05B0 SHEVA, U+05B2 HATAF PATAH, U+05B1 HATAF SEGOL and U+05B3 HATAF QAMATS.
+
+U+05B8 is "used generically or as qamats gadol", and U+05C7 QAMATS QATAN is a separate point that prova does not mention. U+05BC DAGESH OR MAPIQ is also šureq ("= shuruq"). U+05BA HOLAM HASER FOR VAV has no prova counterpart.
+
+**CAL's renderings.** In CAL's Hebrew rendering of Mandaic (R-108), the CAL-code letters `a`, `i` and `u` appear as pataḥ, ḥiriq and qibbuṣ, the points this mapping gives those codes. In CAL code, the vocalized Peshitta writes a vowel after its mater: Philemon's first word is `)asyireh` (`text_page_philemon_62057_current.html`). Syriac script puts such a vowel on the consonant before the mater. The reduced Syriac fixture keeps no vowel signs, and no source gives a code-by-code table for Syriac vowel signs.
+
+**Not established.**
+- How CAL codes qameṣ qaṭan, dagesh or the holam on waw.
+- Which CAL code gives which Syriac vowel sign.
+- How transliteration writes each vowel. No source maps `a`, `ā` and the like to CAL's codes. This also leaves open the order question for the vowel-mark forms in R-109.
+
+**Implication.** D-035: the eleven codes convert to and from Hebrew points, one-to-one. A bare `:` keeps both its readings. Everything listed under "Not established" is refused.

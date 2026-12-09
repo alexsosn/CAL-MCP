@@ -172,8 +172,9 @@ mcp = CalMCPServer(
         "transliteration input into explicit bounded CAL-code candidates; this tool performs "
         "no CAL request. Use cal_convert_script to convert a word locally between CAL code, "
         "transliteration and the Hebrew, Syriac, Paleo-Hebrew, Imperial Aramaic, Palmyrene, "
-        "Nabataean, Hatran, Samaritan and Mandaic scripts (consonants only, ordered "
-        "candidates, no CAL request); its output is CAL-MCP's own conversion, never CAL's "
+        "Nabataean, Hatran, Samaritan and Mandaic scripts (consonants, plus CAL's Jewish "
+        "Aramaic vowel codes to and from Hebrew points; ordered candidates; no CAL "
+        "request); its output is CAL-MCP's own conversion, never CAL's "
         "rendering, so say so when you quote it. Use cal_lexicon_lookup for bounded live CAL "
         "lexicon lookup; finite "
         "orthographic ambiguity is searched across all bounded CAL-code variants rather than "
@@ -271,14 +272,15 @@ async def cal_convert_script(
     source: ConversionScript | None = None,
     transliteration_style: TransliterationStyle | None = None,
 ) -> dict[str, object]:
-    """Convert consonantal text between CAL's scripts locally, without any CAL request.
+    """Convert a word between CAL's scripts locally, without any CAL request.
 
     Every input is read into CAL-code letters and written into `target`. `source` is
     detected when omitted, except CAL's Mandaic code and Mandaic transliteration
     (`mandaic_cal_code`, `mandaic_transliteration`), which must be named. Ambiguity on
     either side is returned as ordered candidates per word; a reading the target cannot
     write is listed under `unconvertible`, and a word with no writable reading fails.
-    Vowels, marks and editorial signs fail closed. The result is a local conversion,
+    CAL's Jewish Aramaic vowel codes convert to and from Hebrew points only; other
+    vowels, marks and editorial signs fail closed. The result is a local conversion,
     not CAL's rendering: it carries `local_conversion: true` and a notice saying so.
     """
 

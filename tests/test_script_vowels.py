@@ -1,0 +1,166 @@
+"""Vowels in local script conversion (#414): CAL's Jewish Aramaic vowel codes <-> Hebrew points.
+
+Each mapping pairs a vowel code named on CAL's coding page (https://cal.huc.edu/prova.html)
+with the one Unicode Hebrew point of the same name (R-111). Everything else fails closed.
+"""
+
+from __future__ import annotations
+
+import unicodedata
+
+import pytest
+
+from cal_mcp.normalization import UnsupportedQueryError
+from cal_mcp.script_conversion import ConversionScript, convert_script
+
+S = ConversionScript
+
+# prova.html "Jewish Aramaic" codes and the Hebrew point Unicode names them.
+PROVA_VOWELS = [
+    ("a", "ַ"),  # pataḥ — HEBREW POINT PATAH
+    ("A", "ָ"),  # qameṣ — HEBREW POINT QAMATS
+    ("e", "ֶ"),  # seghol — HEBREW POINT SEGOL
+    ("E", "ֵ"),  # ṣere — HEBREW POINT TSERE
+    ("i", "ִ"),  # ḥireq — HEBREW POINT HIRIQ
+    ("u", "ֻ"),  # qibbuṣ — HEBREW POINT QUBUTS
+    ("o", "ֹ"),  # holem — HEBREW POINT HOLAM
+    (":a", "ֲ"),  # ḥataf pataḥ — HEBREW POINT HATAF PATAH
+    (":e", "ֱ"),  # ḥataf seghol — HEBREW POINT HATAF SEGOL
+    (":o", "ֳ"),  # ḥataf qameṣ — HEBREW POINT HATAF QAMATS
+]
+
+
+def _word(value: str, target: ConversionScript, **kwargs: object) -> dict[str, object]:
+    result = convert_script(value, target=target, **kwargs).to_dict()  # type: ignore[arg-type]
+    words = result["words"]
+    assert isinstance(words, list) and len(words) == 1
+    word = words[0]
+    assert isinstance(word, dict)
+    return word
+
+
+@pytest.mark.parametrize(("code", "point"), PROVA_VOWELS)
+def test_each_prova_vowel_code_writes_its_hebrew_point(code: str, point: str) -> None:
+    word = _word(f"k{code}l", S.HEBREW, source="cal_code")
+    assert word["candidates"] == [f"כ{point}ל"]
+    assert word["unconvertible"] == []
+
+
+@pytest.mark.parametrize(("code", "point"), PROVA_VOWELS)
+def test_each_hebrew_point_reads_as_its_prova_vowel_code(code: str, point: str) -> None:
+    word = _word(f"כ{point}ל", S.CAL_CODE)
+    assert word["candidates"] == [f"k{code}l"]
+    assert word["cal_code_candidates"] == [f"k{code}l"]
+
+
+def test_shewa_is_written_and_read_but_bare_colon_may_also_be_syriac_syame() -> None:
+    # prova.html: `:` is shewa in Jewish Aramaic and syame among the Syriac diacritics.
+    word = _word("mlk:", S.HEBREW)
+    assert word["candidates"] == ["מלךְ"]
+    assert word["cal_code_candidates"] == ["mlk:"]
+    unconvertible = word["unconvertible"]
+    assert isinstance(unconvertible, list) and len(unconvertible) == 1
+    assert "syame" in unconvertible[0]["reason"]
+    assert _word("מלךְ", S.CAL_CODE)["candidates"] == ["mlk:"]
+    # CAL code is written back unchanged, whichever reading is meant.
+    assert _word("mlk:", S.CAL_CODE)["candidates"] == ["mlk:"]
+
+
+def test_vocalized_word_round_trips_between_cal_code_and_hebrew() -> None:
+    # ʾelāhā "god": aleph with ḥaṭef seghol, lamedh and he with qameṣ, final aleph.
+    hebrew = "אֱלָהָא"
+    assert _word("):elAhA)", S.HEBREW)["candidates"] == [hebrew]
+    assert _word(hebrew, S.CAL_CODE)["candidates"] == ["):elAhA)"]
+
+
+def test_final_letter_keeps_its_final_form_under_a_vowel() -> None:
+    # לְךָ: the last consonant is final even though a vowel point follows it.
+    assert _word("l:kA", S.HEBREW, source="cal_code")["candidates"] == ["לְךָ"]
+    assert _word("mAlEk", S.HEBREW, source="cal_code")["candidates"] == ["מָלֵך"]
+
+
+def test_sin_with_vowel_is_written_in_canonical_order_and_read_in_any_order() -> None:
+    written = _word("&Ar", S.HEBREW, source="cal_code")["candidates"]
+    assert written == [unicodedata.normalize("NFC", "שָׂר")]
+    for spelling in ("שָׂר", "שָׂר"):
+        assert _word(spelling, S.CAL_CODE)["candidates"] == ["&Ar"]
+
+
+def test_bare_shin_with_vowel_keeps_both_readings_and_points_at_the_letter() -> None:
+    word = _word("אַשָר", S.CAL_CODE)
+    assert word["candidates"] == [")a$Ar", ")a&Ar"]
+    assert word["source_ambiguities"] == [{"index": 2, "input": "ש", "cal_codes": ["$", "&"]}]
+
+
+@pytest.mark.parametrize(
+    ("value", "message"),
+    [
+        ("kUl", "šureq"),
+        ("kOl", "plene holem"),
+        ("kFl", "sublinear double point"),
+        ("ak", "does not follow a consonant"),
+        ("kaAl", "more than one vowel"),
+    ],
+)
+def test_unmapped_or_malformed_cal_code_vowels_fail_closed(value: str, message: str) -> None:
+    with pytest.raises(UnsupportedQueryError, match=message):
+        convert_script(value, target=S.HEBREW, source=S.CAL_CODE)
+
+
+@pytest.mark.parametrize(
+    ("value", "message"),
+    [
+        ("כּל", "DAGESH"),  # dagesh, and šureq in וּ
+        ("וּ", "DAGESH"),
+        ("כׇל", "QAMATS QATAN"),
+        ("וֺ", "HOLAM HASER"),
+        ("כוֹל", "plene holem"),  # holam on waw
+        ("כ֑ל", "ETNAHTA"),  # cantillation
+        ("כַָל", "more than one vowel"),
+        ("ַכ", "no letter"),
+    ],
+)
+def test_unmapped_hebrew_marks_fail_closed(value: str, message: str) -> None:
+    with pytest.raises(UnsupportedQueryError, match=message):
+        convert_script(value, target=S.CAL_CODE)
+
+
+def test_holem_on_waw_is_not_written_either() -> None:
+    with pytest.raises(UnsupportedQueryError, match="plene holem"):
+        convert_script("kwol", target=S.HEBREW, source=S.CAL_CODE)
+
+
+@pytest.mark.parametrize(
+    "target",
+    [S.SYRIAC, S.UNICODE_TRANSLITERATION, S.PALEO_HEBREW, S.IMPERIAL_ARAMAIC, S.MANDAIC],
+)
+def test_vowels_are_written_only_in_cal_code_and_hebrew(target: ConversionScript) -> None:
+    with pytest.raises(UnsupportedQueryError, match="vowel"):
+        convert_script("mAlEk", target=target, source=S.CAL_CODE)
+    with pytest.raises(UnsupportedQueryError, match="vowel"):
+        convert_script("מָלֵך", target=target)
+
+
+def test_word_that_is_also_mandaic_code_needs_a_named_source() -> None:
+    # `malka` is vocalized CAL code or CAL's Mandaic code (halqa for a): never guessed.
+    with pytest.raises(UnsupportedQueryError, match="mandaic_cal_code"):
+        convert_script("malka", target=S.HEBREW)
+    # Read as CAL code: mem with pataḥ, lamedh, then the last consonant final under pataḥ.
+    assert _word("malka", S.HEBREW, source="cal_code")["candidates"] == ["מַלךַ"]
+    assert _word("malka", S.MANDAIC, source="mandaic_cal_code")["candidates"] == ["ࡌࡀࡋࡊࡀ"]
+    # Codes Mandaic does not use are not ambiguous.
+    assert _word("mAlEk", S.HEBREW)["candidates"] == ["מָלֵך"]
+
+
+def test_consonant_only_input_is_unchanged() -> None:
+    assert _word("mlk", S.HEBREW)["candidates"] == ["מלך"]
+    assert _word("מלך", S.SYRIAC)["candidates"] == ["ܡܠܟ"]
+
+
+def test_transliteration_vowels_and_vowel_mark_forms_stay_refused() -> None:
+    # No source maps transliteration vowels, so the aleph/ayin vowel-mark forms cannot be
+    # decomposed into a mapped vowel either (R-109, R-111).
+    with pytest.raises(UnsupportedQueryError):
+        convert_script("ảlāhā", target=S.HEBREW)
+    with pytest.raises(UnsupportedQueryError):
+        convert_script("ʾalāhā", target=S.HEBREW)

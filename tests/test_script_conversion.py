@@ -258,11 +258,11 @@ def test_default_transliteration_style_is_cal_browser() -> None:
 @pytest.mark.parametrize(
     ("value", "message"),
     [
-        ("mAlk", "vowel code"),
+        ("mUlk", "šureq"),
         ("m$abamarai", "mandaic_cal_code"),
         ("Dhiia", "Mandaic letters"),
         ("mlk[", "editorial"),
-        ("שָׁלוֹם", "vowel"),
+        ("שָׁלוֹם", "plene holem"),
         ("ܡܰܠܟܳܐ", "Syriac"),
     ],
 )

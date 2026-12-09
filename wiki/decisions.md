@@ -630,3 +630,24 @@ The already-published v0.2.0 artifact is historical and does not implement D-028
 9. *Compatibility.* `cal_convert_to_code` and the lexicon's input handling are unchanged. The new tool is listed in `UNRELEASED_PUBLIC_TOOLS` until a release covers it. Release preparation adds it to the release smoke, which already checks `cal_convert_to_code` without a CAL request.
 
 **Consequences.** A word can be moved between any two of CAL's scripts in one call, with no CAL request, no stored CAL data and no change to request load. Where a script cannot write a letter, the tool says so instead of approximating. The Imperial Aramaic, Palmyrene, Nabataean, Hatran and Mandaic readers still read shin as `$` only, so those writers cannot write sin. Changing that would change `cal_convert_to_code`'s output. This is new functionality: the CAL maintainer hears about it before it is released (D-028).
+
+## D-035 — Vowels between CAL code and Hebrew points (#414, 2026-12-09)
+
+**Context.** `cal_convert_script` (D-034) converted consonants only. A researcher with a pointed Targum word, or vocalized CAL code, lost the vowels. R-111 shows that eleven of CAL's Jewish Aramaic vowel codes have exactly one Hebrew point each, and that nothing else in CAL's sources maps a vowel one-to-one.
+
+**Decision.**
+
+1. *Mapping.* The codes `a A e E i u o : :a :e :o` convert to and from the Hebrew points of the same names (R-111), as vowel tokens in the pivot. CAL code and Hebrew are the only scripts that write them. A reading that has a vowel is listed under `unconvertible` for any other target.
+2. *Placement.* In CAL code, a vowel follows its consonant, and a consonant takes at most one vowel; otherwise the input fails. Hebrew points are read in any order, written in Unicode's canonical order, and never count as letters for the final-form rule.
+3. *`:`.* prova lists `:` as shewa and as Syriac syame. A bare `:` is read both ways, up to 32 readings per word. Hebrew writes the shewa reading. The syame reading is listed as one Hebrew cannot write. Pointed Hebrew's sheva reads as shewa only.
+4. *Refused.*
+   - `U` (šureq) and `O` (plene holem), and waw with holam in either direction, because CAL's spelling of their waw is not documented.
+   - Dagesh or mapiq, qameṣ qaṭan, holam haser for vav, meteg, rafe, cantillation and Hebrew punctuation.
+   - CAL's Syriac diacritics and all Syriac vowel signs.
+   - Transliteration vowels, and therefore the vowel-mark forms of D-033.
+   
+   Each refusal names the character, and none is dropped silently.
+5. *Mandaic code.* CAL code read with `source` left out that has vowels and is also valid Mandaic code, such as `malka`, fails until `source` is named. Its `a`, `u` and `i` would otherwise be read as vowels when they may be Mandaic letters.
+6. *Compatibility.* `cal_convert_to_code` and lexicon input are unchanged; `cal_convert_to_code` still refuses pointed Hebrew. Consonant-only conversion gives the same results as before.
+
+**Consequences.** Vocalized CAL code and pointed Hebrew convert into each other locally, with no CAL request. Whatever the sources do not fix is refused, with a message that says why. Syriac and transliteration vowels need evidence that CAL-MCP does not have yet.
