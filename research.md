@@ -1857,4 +1857,11 @@ Observations:
 
 Reduced fixtures: `text_page_mandaic_74401_12_cal_code_current.html`, `text_page_plain_mandaic_74420_transliteration_current.html`.
 
+**Mandaic in Hebrew script (same day).** Two more text pages on 2026-12-09, 18:12:36 and 18:12:48 UTC, under the same conditions, both HTTP 200: `get_a_chapter.php?cset=H&file=74401&sub=12` (lemmatized) and `?cset=H&file=74420` (plain). CAL accepts `H` on both. Their Ask-AI and variants links, and the navigation links of `74401/12`, repeat `cset=H`. The table sits in `<div align="right">` and `span.heb`, as on ordinary texts, and the rows and display coordinates match the `R`, `J` and `T` pages. Every `R` handle of `74401/12` is on the `H` page with the same coordinate, word index and `hasvariant` (459 handles against 432). The extra 27 are empty slots, one at the end of each row, as with Hebrew on ordinary texts; there are no divider tokens. The conversion is incomplete, though:
+- the proclitic that CAL code writes as `D` (Mandaic `ࡖ` on the `J` page) stays a Roman `D`, as in `Dהִִַ` for `Dhiia` (59 of 459 tokens on `74401/12` carry a Roman letter);
+- CAL code's `H` and `J` also stay Roman (`בשכִנתH`, `Jִדִִַֻ` for `Jiduia`);
+- the vowel letters `a`, `i` and `u` become the Hebrew points pataḥ, ḥiriq and qibbuṣ, so 134 of 432 rendered tokens start with a point that has no base letter (`ֻסַם`).
+
+The plain page `74420` shows the same pattern (569 Roman letters, mostly `D`). `hebrew` is therefore not offered on Mandaic texts (D-032).
+
 **Implication.** D-032: `cal_text_page` gains an optional `script`, offered only where these probes or CAL's own links show CAL renders it (Roman CAL code, transliteration, Hebrew and Syriac on ordinary texts; CAL code, transliteration and Mandaic script on Mandaic texts; nothing but the default on CPA texts); the page must echo the requested `cset`; `T` joins the `script` choices of `cal_text_concordance` and `cal_kwic_texts`. Reduced fixtures: `text_page_tel_dan_13250_hebrew_current.html`, `text_page_tel_dan_13250_transliteration_current.html`, `text_page_philemon_62057_syriac_current.html`, `text_page_bt_ber_p2_hebrew_current.html`, `text_page_mandaic_74401_12_mandaic_current.html`, `text_page_cpa_55000_01001a_cset_r_current.html`, `kwic_texts_mlk_13250_transliteration_current.html`, `text_concordance_13250_transliteration_current.html`.

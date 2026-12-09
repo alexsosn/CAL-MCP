@@ -254,10 +254,12 @@ async def test_mandaic_script_page_keeps_mandaic_navigation() -> None:
         # Mandaic script on a non-Mandaic text gives a partial rendering (R-108).
         ("13250", None, "mandaic"),
         ("62057", None, "mandaic"),
-        # Hebrew and Syriac renderings of Mandaic texts are unverified.
+        # CAL's Hebrew rendering of Mandaic texts leaves D, H and J in Roman letters (R-108);
+        # its Syriac rendering of them is unverified.
         ("74401", "12", "hebrew"),
-        ("74401", "12", "syriac"),
+        ("74420", None, "hebrew"),
         ("74501", None, "hebrew"),
+        ("74401", "12", "syriac"),
         ("74420", None, "syriac"),
         # CAL replaces R and T with its CPA script on CPA texts (R-108).
         ("55000", "01001a", "cal_code"),
