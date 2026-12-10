@@ -1137,6 +1137,7 @@ def _render_letters(
     """Return (letter index, alternatives) per output slot, or raise _NoTargetLetterError."""
 
     slots: list[tuple[int, tuple[str, ...]]] = []
+    last = _last_letters(letters)
     index = 0
     while index < len(letters):
         letter = letters[index]
@@ -1159,7 +1160,7 @@ def _render_letters(
             raise _NoTargetLetterError(
                 "holem on waw would be read as plene holem (CAL `O`), which is not converted"
             )
-        final = _is_last(letters, index)
+        final = last[index]
         if target is ConversionScript.HEBREW and (
             index == 0 or letters[index - 1] == _COMPOUND_JOINER
         ):
@@ -1171,16 +1172,22 @@ def _render_letters(
     return slots
 
 
-def _is_last(letters: tuple[str, ...], index: int) -> bool:
-    """Whether no consonant follows ``index`` before the end of the word or of its part."""
+def _last_letters(letters: tuple[str, ...]) -> list[bool]:
+    """Per token, whether no letter follows it before the end of the word or of its part.
 
-    for position in range(index + 1, len(letters)):  # no slice: words can be long
-        following = letters[position]
-        if following == _COMPOUND_JOINER:
-            return True
-        if not _is_mark_token(following):
-            return False
-    return True
+    One backward pass: asking per token would take time in the square of a word's length.
+    """
+
+    last: list[bool] = []
+    open_end = True  # no letter seen yet, from the right, in this part
+    for token in reversed(letters):
+        if token == _COMPOUND_JOINER:
+            open_end = True
+        last.append(open_end)
+        if token != _COMPOUND_JOINER and not _is_mark_token(token):
+            open_end = False
+    last.reverse()
+    return last
 
 
 def _render_letter(
