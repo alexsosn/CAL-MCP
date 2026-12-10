@@ -432,7 +432,7 @@ async def test_mcp_tool_reports_invalid_input() -> None:
     assert error["operation"] == "cal_convert_script"
 
 
-@pytest.mark.parametrize("value", ["mlk@", "@mlk", "m@@lk"])
+@pytest.mark.parametrize("value", ["mlk@", "@mlk", "m@@lk", "mlk@%", "mA@+"])
 def test_compound_joiner_must_join_two_parts(value: str) -> None:
     with pytest.raises(UnsupportedQueryError, match="compound joiner"):
         convert_script(value, target=S.HEBREW, strict=True)

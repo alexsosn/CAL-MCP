@@ -267,6 +267,18 @@ def test_hebrew_leaves_out_points_that_would_change_the_word(code: str, expected
     assert _word(expected).candidates == (kept,)
 
 
+@pytest.mark.parametrize(
+    ("code", "expected", "left_out"),
+    [("w.b.", "ובּ", [1]), ("w:wo", "וְו", [3]), ("k.w.b", "כּוב", [3])],
+)
+def test_a_sign_that_was_written_is_not_reported(
+    code: str, expected: str, left_out: list[int]
+) -> None:
+    word = _word(code, S.HEBREW, source=S.CAL_CODE)
+    assert word.candidates == (expected,)
+    assert [item.index for item in word.omitted] == left_out
+
+
 # --- Word boundaries ----------------------------------------------------------------------------
 
 

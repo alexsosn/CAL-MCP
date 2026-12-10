@@ -1187,9 +1187,6 @@ def _tokenize_cal_code(code: str) -> tuple[tuple[_Reading, ...], tuple[str, ...]
                 "vowel codes, dagesh, syame, maqaf and final punctuation only"
             )
         index += 1
-    for index, sign in enumerate(end_signs, start=len(body)):
-        slots.append((_SIGN_PREFIX + sign,))
-        positions.append(index)
     letters = [slot[0] for slot in slots]
     if _COMPOUND_JOINER in letters and (
         letters[0] == _COMPOUND_JOINER
@@ -1199,6 +1196,9 @@ def _tokenize_cal_code(code: str) -> tuple[tuple[_Reading, ...], tuple[str, ...]
         raise UnsupportedQueryError(
             f"CAL's compound joiner `@` in {code} must stand between two parts of a compound"
         )
+    for index, sign in enumerate(end_signs, start=len(body)):
+        slots.append((_SIGN_PREFIX + sign,))
+        positions.append(index)
     jewish = tuple(slot[0] for slot in slots)
     syriac = tuple(slot[-1] for slot in slots)
     for token, last in zip(jewish, _last_letters(jewish), strict=True):
@@ -1264,7 +1264,7 @@ def _syame_error(tokens: tuple[str, ...], code: str) -> str | None:
     if _SYAME not in tokens:
         return None
     if tokens.count(_SYAME) > 1:
-        return f"{code} has more than one `:` to read as syame, which a word has once"
+        return f"{code} has more than one `:`, and one syame is read in a word"
     if _VOWEL_PREFIX + "O" in tokens:
         return f"{code} has both a syame and `O`, which is a Jewish Aramaic code"
     return None
@@ -1613,7 +1613,7 @@ def _parse_syriac_with_signs(value: str, left_out: _LeftOut) -> tuple[_ParsedWor
                     index, char, f"{_describe_character(char)} in {word} has no letter before it"
                 )
             elif syame:
-                left_out.add(index, char, f"{word} has more than one syame; a word has one")
+                left_out.add(index, char, f"{word} has more than one syame; one is read")
             else:
                 syame.add(index)
         conversion = convert_to_cal_code(
@@ -1743,6 +1743,7 @@ def _render_word(
 
 
 _Slots = list[tuple[int, tuple[str, ...]]]
+_DroppedSign = tuple[int, str, str | None]  # index in the word, token, reason
 
 
 def _write_readings(
@@ -1756,13 +1757,17 @@ def _write_readings(
 
     written: list[tuple[tuple[str, ...], _Slots]] = []
     unconvertible: list[Unconvertible] = []
+    codes: set[str] = set()  # of the readings written so far
     for reading in readings:
+        if left_out is not None and target is ConversionScript.HEBREW and reading.cal_code in codes:
+            continue  # the Syriac reading of the same code, whose signs Hebrew does not have
         try:
             tokens = reading.tokens
-            dropped: list[tuple[int, str, str]] = []
+            dropped: list[_DroppedSign] = []
             if left_out is not None:
                 tokens, dropped = _without_unwritable_signs(reading, target, style)
             written.append((tokens, _render_letters(tokens, target, style)))
+            codes.add(reading.cal_code)
         except _NoTargetLetterError as exc:
             item = Unconvertible(cal_code=reading.cal_code, reason=exc.reason)
             if item not in unconvertible:
@@ -1771,13 +1776,13 @@ def _write_readings(
         if left_out is not None and word is not None:
             for index, token, reason in dropped:
                 character, name = _sign_as_typed(token, word.original[index])
-                left_out.add(index, character, reason, name=name)
+                left_out.add(index, character, reason or _no_form(token, target), name=name)
     return written, unconvertible
 
 
 def _without_unwritable_signs(
     reading: _Reading, target: ConversionScript, style: TransliterationStyle
-) -> tuple[tuple[str, ...], list[tuple[int, str, str]]]:
+) -> tuple[tuple[str, ...], list[_DroppedSign]]:
     """Take out the signs that ``target`` has no form for, from the last token to the first.
 
     šureq and plene holem keep their waw. A letter without a form is not taken out: the caller's
@@ -1785,20 +1790,25 @@ def _without_unwritable_signs(
     """
 
     kept: list[str] = []  # reversed
-    dropped: list[tuple[int, str, str]] = []
+    dropped: list[_DroppedSign] = []
     for index in range(len(reading.tokens) - 1, -1, -1):
         token = reading.tokens[index]
         if _is_letter_token(token):
             kept.append(token)
             continue
+        reason: str | None = None  # None: the target has no form for the sign
         try:
-            if target is ConversionScript.HEBREW:
-                _check_hebrew_reads_back(
-                    reading.tokens[max(0, index - 2) : index], token, tuple(kept[-1:-3:-1])
-                )
             _render_letter(token, target, style, final=False)
-        except _NoTargetLetterError as exc:
-            dropped.append((reading.positions[index], token, exc.reason))
+            if target is ConversionScript.HEBREW:
+                try:
+                    _check_hebrew_reads_back(
+                        reading.tokens[max(0, index - 2) : index], token, tuple(kept[-1:-3:-1])
+                    )
+                except _NoTargetLetterError as exc:
+                    reason = exc.reason
+                    raise
+        except _NoTargetLetterError:
+            dropped.append((reading.positions[index], token, reason))
             if token in _VOWEL_LETTER_TOKENS:
                 kept.append("w")
         else:
@@ -1828,6 +1838,15 @@ def _sign_as_typed(token: str, typed: str) -> tuple[str, str]:
         return _cal_code_of(token), _cal_sign_label(token)
     char = _HEBREW_SIGN_AS_TYPED.get(token, typed)
     return char, _describe_character(char)
+
+
+def _no_form(token: str, target: ConversionScript) -> str:
+    no_form = f"it has no form in {_SCRIPT_DISPLAY_NAMES[target]}"
+    if token == _SYAME:
+        return f"read as syame, the mark of the plural, {no_form}"
+    if token == _VOWEL_PREFIX + ":":
+        return f"read as shewa, {no_form}"
+    return no_form
 
 
 def _cal_sign_label(token: str) -> str:
