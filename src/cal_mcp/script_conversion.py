@@ -1016,7 +1016,7 @@ def _may_be_mandaic_code(value: str) -> bool:
     """Whether every word has only letters of CAL's Mandaic code, apart from a stop at its end."""
 
     return all(
-        char in _MANDAIC_CAL_CODE_LETTERS for word in value.split() for char in word.rstrip(".:,;")
+        char in _MANDAIC_CAL_CODE_LETTERS for word in value.split() for char in word.rstrip(".:,;%")
     )
 
 
@@ -1035,7 +1035,7 @@ def _parse(
     if not value.split():
         raise UnsupportedQueryError("conversion input is empty after trimming surrounding spaces")
     if source is None and value.isascii():
-        _refuse_capitals_only_words(value.split())
+        _refuse_capitals_only_words(split_words(value))
     candidate = " ".join(split_words(value))
     left_out = left_out or _LeftOut(strict=True)
 
@@ -1170,8 +1170,6 @@ def _tokenize_cal_code(code: str) -> tuple[tuple[_Reading, ...], tuple[str, ...]
     """
 
     body, end_signs = _split_end_signs(code)
-    if not body:
-        raise UnsupportedQueryError(f"{code} is punctuation without a letter")
     slots: list[tuple[str, ...]] = []
     positions: list[int] = []
     index = 0
@@ -1212,6 +1210,8 @@ def _tokenize_cal_code(code: str) -> tuple[tuple[_Reading, ...], tuple[str, ...]
             )
         index += 1
     letters = [slot[0] for slot in slots]
+    if not any(token in _CONSONANTS or token in _VOWEL_LETTER_TOKENS for token in letters):
+        raise UnsupportedQueryError(f"{code} has no letter")
     if _COMPOUND_JOINER in letters and (
         letters[0] == _COMPOUND_JOINER
         or letters[-1] == _COMPOUND_JOINER

@@ -143,7 +143,7 @@ def clean_word(word: str, source: SourceText) -> CleanWord:
     end_signs = ""
     for index, (char, kind) in enumerate(zip(word, kinds, strict=True)):
         if kind is _Kind.LETTER:
-            if not source.is_letter(char):
+            if not source.is_letter(char) and not _makes_a_roman_letter(char, source):
                 raise UnsupportedQueryError(
                     f"{_describe_character(char)} in {word} is not a {source.name} letter"
                 )
@@ -155,7 +155,7 @@ def clean_word(word: str, source: SourceText) -> CleanWord:
                 f"{_describe_character(char)} stands between two letters of {word}: it may stand "
                 "for a letter or separate two words, so the word is not converted"
             )
-        elif kind is _Kind.MARK and index > first and not end_signs:
+        elif kind is _Kind.MARK and (index > first or char == "_") and not end_signs:
             kept.append(index)
         elif kind is _Kind.MARK:
             leave_out(index, "it has no letter before it")
@@ -192,6 +192,12 @@ def _refusal(char: str, word: str) -> str:
     )
 
 
+def _makes_a_roman_letter(char: str, source: SourceText) -> bool:
+    """A combining mark makes another letter of a Roman one (s + caron): its reader decides."""
+
+    return source.roman and unicodedata.category(char).startswith("M")
+
+
 def _kind(char: str, source: SourceText) -> _Kind:
     if source.is_letter(char):
         return _Kind.LETTER
@@ -209,8 +215,7 @@ def _kind(char: str, source: SourceText) -> _Kind:
     if category in {"Cf", "Ps", "Pe", "Pi", "Pf"} or char in _QUOTES:
         return _Kind.LEFT_OUT
     if category.startswith("M"):
-        # In Roman text a mark makes another letter (s + caron), so its reader must see it.
-        return _Kind.LETTER if source.roman else _Kind.LEFT_OUT
+        return _Kind.LETTER if _makes_a_roman_letter(char, source) else _Kind.LEFT_OUT
     if category[0] in "LC":
         return _Kind.LETTER  # another script, or a control, private or unassigned character
     return _Kind.UNCLEAR

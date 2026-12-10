@@ -253,7 +253,43 @@ def test_cal_code_vowels_are_left_out_for_a_script_without_them() -> None:
 def test_syame_is_left_out_of_hebrew_with_its_meaning() -> None:
     word = _word("ܒ̈ܢܝ", S.HEBREW)
     assert word.candidates == ("בני",)
-    assert "plural" in word.omitted[0].reason
+    (item,) = word.omitted
+    assert item.index == 1
+    assert "plural" in item.reason
+
+
+def test_shewa_and_vowels_have_their_own_reasons() -> None:
+    word = _word("mal:kA)", S.SYRIAC, source=S.CAL_CODE)
+    assert [item.reason for item in word.omitted] == [
+        "it has no form in Syriac",
+        "read as shewa, it has no form in Syriac",
+        "it has no form in Syriac",
+    ]
+
+
+@pytest.mark.parametrize(
+    ("value", "target"),
+    [
+        ("b:ny", S.SYRIAC),
+        ("b:ny", S.HEBREW),
+        ("_mlk", S.UNICODE_TRANSLITERATION),
+        ("h\u0323s\u030cmlk", S.HEBREW),  # ḥš with combining marks, as macOS writes them
+        ("b.", S.HEBREW),
+        ("mlk%", S.SYRIAC),
+        ("&lm", S.HEBREW),
+        ("שלם", S.SYRIAC),
+        ("מִן", S.CAL_CODE),
+        ("ܡܠܟ̈ܐ", S.CAL_CODE),
+        ("ࡌࡀࡋࡊࡀ", S.UNICODE_TRANSLITERATION),
+    ],
+)
+def test_a_word_converts_the_same_beside_a_sign_that_is_left_out(
+    value: str, target: ConversionScript
+) -> None:
+    alone = convert_script(value, target=target, strict=True)
+    in_text = convert_script(f"{value} !", target=target)
+    assert in_text.source is alone.source
+    assert in_text.words[0] == alone.words[0]
 
 
 def test_jewish_pointing_gives_no_syame_in_syriac() -> None:
@@ -282,6 +318,24 @@ def test_points_without_a_settled_cal_code_are_left_out(
     word = _word(value)
     assert word.candidates == (expected,)
     assert _left_out(word) == [character]
+
+
+@pytest.mark.parametrize(
+    ("value", "target", "expected", "left_out"),
+    [
+        ("מׁלכא", S.CAL_CODE, "mlk)", [1]),  # a shin dot on mem
+        ("ׁמלכא", S.CAL_CODE, "mlk)", [0]),
+        ("כּּל", S.CAL_CODE, "k.l", [2]),  # two dagesh on one letter
+        ("כּּל", S.SYRIAC, "ܟܠ", [1, 2]),
+        ("מַוֹּת", S.CAL_CODE, "mawt", [3, 4]),  # without its holam the waw is not šureq either
+    ],
+)
+def test_misplaced_points_are_left_out(
+    value: str, target: ConversionScript, expected: str, left_out: list[int]
+) -> None:
+    word = _word(value, target)
+    assert word.candidates == (expected,)
+    assert [item.index for item in word.omitted] == left_out
 
 
 @pytest.mark.parametrize(
@@ -478,16 +532,32 @@ def test_mixed_scripts_need_a_source() -> None:
 
 
 def test_mandaic_code_still_needs_a_source() -> None:
-    for value in ("malka", "malka !", '"malka"'):
+    for value in ("malka", "malka !", '"malka"', "malka%", "malka% !"):
         with pytest.raises(UnsupportedQueryError, match="mandaic_cal_code"):
             convert_script(value, target=S.HEBREW)
 
 
-@pytest.mark.parametrize("value", ["TPT", "T;TA", "TA;", "/M", "<M", "M>", "TPT mlk)"])
+@pytest.mark.parametrize("value", ["TPT", "T;TA", "TA;", "/M", "<M", "M>", "TPT mlk)", "TM,ln"])
 def test_capitals_only_word_is_not_taken_for_cal_code(value: str) -> None:
     # ETCBC and SEDRA write every letter as a capital: TPT is ETCBC's תפת (#423).
     with pytest.raises(UnsupportedQueryError, match="ETCBC"):
         convert_script(value, target=S.HEBREW, strict=True)
+
+
+def test_capitals_with_a_letter_only_cal_code_has_are_cal_code() -> None:
+    assert _one("TP)", S.SYRIAC, strict=True) == "ܛܧܐ"
+
+
+def test_punctuation_without_a_letter_is_refused_when_strict() -> None:
+    with pytest.raises(UnsupportedQueryError, match="% has no letter"):
+        convert_script("mlk) %", target=S.HEBREW, strict=True)
+
+
+@pytest.mark.parametrize("value", ["_", ".", ":", "_,", "@"])
+def test_cal_code_without_a_letter_is_refused(value: str) -> None:
+    for strict in (False, True):
+        with pytest.raises(UnsupportedQueryError):
+            convert_script(value, target=S.CAL_CODE, source=S.CAL_CODE, strict=strict)
 
 
 def test_capitals_only_word_is_found_inside_quotation_marks() -> None:
