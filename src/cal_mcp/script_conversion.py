@@ -1159,7 +1159,14 @@ def _render_letters(
             raise _NoTargetLetterError(
                 "holem on waw would be read as plene holem (CAL `O`), which is not converted"
             )
-        slots.append((index, _render_letter(letter, target, style, final=_is_last(letters, index))))
+        final = _is_last(letters, index)
+        if target is ConversionScript.HEBREW and (
+            index == 0 or letters[index - 1] == _COMPOUND_JOINER
+        ):
+            # A Hebrew word (or part of a compound) of one letter keeps the ordinary form: ETCBC's
+            # texts write proclitic kaph and mem as words of their own that way (R-113).
+            final = False
+        slots.append((index, _render_letter(letter, target, style, final=final)))
         index += 1
     return slots
 
@@ -1167,7 +1174,8 @@ def _render_letters(
 def _is_last(letters: tuple[str, ...], index: int) -> bool:
     """Whether no consonant follows ``index`` before the end of the word or of its part."""
 
-    for following in letters[index + 1 :]:
+    for position in range(index + 1, len(letters)):  # no slice: words can be long
+        following = letters[position]
         if following == _COMPOUND_JOINER:
             return True
         if not _is_mark_token(following):

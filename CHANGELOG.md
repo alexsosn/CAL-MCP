@@ -8,6 +8,7 @@
 
 ### Changed
 
+- A refused word names the character that could not be read, its code point and the word (#413). This applies to `cal_convert_script`, `cal_convert_to_code` and the lexicon's input. Before, a Syriac word with syame, a NO-BREAK SPACE or attached punctuation gave only "not valid … input". For Syriac marks the message also gives the word without them.
 - Transliteration input accepts aleph and ayin in all three common forms (#412): `ˀ ˁ` from CAL's lexicon browser, `ʾ ʿ` from CAL's text pages (also Unicode's recommended letters), and IPA `ʔ ʕ`. `cal_convert_to_code` reads each as `)` or `(`. `cal_lexicon_lookup` sends CAL the `ˀ ˁ` its browser documents, so `mrʾ` finds what `mrˀ` finds, and reports the rewrite with the new `normalization_strategy` value `unicode_transliteration_canonical`. Decomposed (NFD) input, such as `s` followed by U+030C, is read like its composed form. A vowel with an aleph or ayin mark (`ả`, `a͑` and the like) is refused with a message naming the character, because no source says whether the consonant comes before or after the vowel.
 
 ## 0.3.0 — 2026-12-08 (CAL JSON API word analysis)

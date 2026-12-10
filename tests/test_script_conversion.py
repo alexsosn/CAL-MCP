@@ -443,3 +443,75 @@ def test_syriac_diacritics_are_not_called_editorial_signs() -> None:
 def test_unknown_script_or_style_is_an_unsupported_query(kwargs: dict[str, str]) -> None:
     with pytest.raises(UnsupportedQueryError, match="bogus"):
         convert_script("mlk", **kwargs)  # type: ignore[arg-type]
+
+
+# --- Text from outside CAL (R-113) ---------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        # ETCBC's BHSA writes a proclitic as a word of its own, always with the ordinary
+        # letter (Ezra 4:13 begins `כְּ` + `עַן`; R-113).
+        ("k", "כ"),
+        ("m", "מ"),
+        ("n", "נ"),
+        ("p", "פ"),
+        ("c", "צ"),
+        ("כ", "כ"),
+        # A longer word still ends in a final letter, and so does a longer part of a compound.
+        ("mn", "מן"),
+        ("k@mn", "כ מן"),
+    ],
+)
+def test_one_letter_hebrew_word_keeps_the_ordinary_letter(value: str, expected: str) -> None:
+    assert _candidates(value, S.HEBREW) == [[expected]]
+
+
+def test_one_letter_nabataean_and_palmyrene_words_still_offer_both_forms() -> None:
+    assert _candidates("n", S.NABATAEAN) == [["\U00010895", "\U00010894"]]
+    assert _candidates("n", S.PALMYRENE) == [["\U0001086e", "\U0001086d"]]
+
+
+@pytest.mark.parametrize(
+    ("value", "character"),
+    [
+        ("ܡܠܟ̈ܐ", "U+0308 COMBINING DIAERESIS in ܡܠܟ̈ܐ"),  # syame, as SIMTHO writes it
+        ("ܗ̣ܘ", "U+0323 COMBINING DOT BELOW in ܗ̣ܘ"),
+        ("ܡ̇ܠܟܐ", "U+0307 COMBINING DOT ABOVE in ܡ̇ܠܟܐ"),
+        ("ܡܰܠܟܐ", "U+0730 SYRIAC PTHAHA ABOVE in ܡܰܠܟܐ"),  # SEDRA's West Syriac vowels
+        ("ܡܠܟܐ܆", "U+0706 SYRIAC COLON SKEWED LEFT in ܡܠܟܐ܆"),
+        ("ܒܒܝܬ-ܠܚܡ", "U+002D HYPHEN-MINUS in ܒܒܝܬ-ܠܚܡ"),  # SyrNT compounds
+        ("דמלכא,", "U+002C COMMA in דמלכא,"),  # Sefaria's running text
+        ("מן קדם", "U+00A0 NO-BREAK SPACE in מן קדם"),
+        ("𐡀𐡗", "U+10857 IMPERIAL ARAMAIC SECTION SIGN"),
+        ("𐡠𐡷", "U+10877 PALMYRENE LEFT-POINTING FLEURON"),
+        ("𐢀𐢧", "U+108A7 NABATAEAN NUMBER ONE"),
+        ("𐣠𐣻", "U+108FB HATRAN NUMBER ONE"),
+        ("ࠀࠖ", "U+0816 SAMARITAN MARK IN"),
+        ("ࡀ࡙", "U+0859 MANDAIC AFFRICATION MARK"),
+        ("—", "U+2014 EM DASH"),
+        ("BR>CJT", "U+0042 LATIN CAPITAL LETTER B in BR>CJT"),  # ETCBC transcription
+        ("mlk\tmn", "U+0009"),
+    ],
+)
+def test_refusal_names_the_character(value: str, character: str) -> None:
+    with pytest.raises(UnsupportedQueryError) as error:
+        convert_script(value, target=S.HEBREW)
+    assert character in str(error.value)
+
+
+def test_refused_syriac_marks_suggest_the_bare_word_without_applying_it() -> None:
+    for word in ("ܡܠܟ̈ܐ", "ܡܰܠܟܐ"):
+        with pytest.raises(UnsupportedQueryError, match="Without its marks the word is ܡܠܟܐ"):
+            convert_script(word, target=S.HEBREW)
+    with pytest.raises(UnsupportedQueryError) as error:
+        convert_script("ܡܠܟ̈ܐ܆", target=S.HEBREW)  # still refused without its mark
+    assert "Without its marks" not in str(error.value)
+
+
+def test_input_without_a_letter_of_its_script_says_so() -> None:
+    with pytest.raises(UnsupportedQueryError, match="it has no Hebrew letter"):
+        convert_script("׃", target=S.CAL_CODE)
+    with pytest.raises(UnsupportedQueryError, match="it has no Syriac letter"):
+        convert_script("܀", target=S.CAL_CODE)
