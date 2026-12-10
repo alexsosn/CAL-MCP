@@ -90,7 +90,7 @@ Paleo-Hebrew and Samaritan write shin and sin with one letter, so `&` can be wri
 
 ## Final letters and other positional forms
 
-- **Hebrew**: ך ם ן ף ץ are written at the end of a word, and before a space in a compound, because Hebrew spelling requires them there. Hebrew input is read whichever form is used.
+- **Hebrew**: ך ם ן ף ץ are written at the end of a word, and before a space in a compound, because Hebrew spelling requires them there. A word of one letter keeps the ordinary form (`k` is כ), as ETCBC's texts write a proclitic that stands alone. Hebrew input is read whichever form is used.
 - **CAL code**: CAL's text pages write a word-final kaph, mem and nun as `K`, `M`, `N` (`lm)N`, `k.:(aN`), and its lexicon keys write common words in lower case (`)ryk`). `K`, `M` and `N` are read at the end of a word or of a compound part, as the same letter as `k`, `m`, `n`; CAL-code output keeps the capital it was given. A capital inside a word, as in some proper-noun keys (`$lMn)`), fails, because how CAL renders it there is not known. Output from any other script writes the lower-case letter. `C` and `P` are not read as final tsade and pe: no CAL page pairs them with a Hebrew final letter, and CAL's coding page gives `P` as emphatic p. `cal_convert_to_code` still refuses `K`, `M` and `N`, so lexicon lookups never lowercase a proper-noun key.
 - **Palmyrene**: nun has a final form (U+1086D) beside the ordinary one (U+1086E). Both are given as candidates for a word-final nun, ordinary first; CAL-MCP does not choose between them.
 - **Nabataean**: aleph, beth, he, yodh, kaph, lamedh, mem, nun and shin have final forms. Both are given for the last letter of a word, ordinary first; CAL-MCP does not choose between them.
@@ -134,6 +134,21 @@ The correspondences in the last column follow the standard Mandaic tables (halqa
 - CAL's Mandaic transliteration, as on CAL's Mandaic text pages (`kušṭa`), likewise needs `source='mandaic_transliteration'`. It accepts `ḏ ẖ ṣ` and also CAL's `D H S`, and `ʿ`, `ˁ` or `ʕ` for in.
 - `mandaic_cal_code` and `mandaic_transliteration` are sources only: a Mandaic word written to `cal_code` or `unicode_transliteration` already uses them.
 
+## Text from other sources
+
+The converter was tested on words from other Aramaic sources (R-113). Use their **Unicode** text; the tool does not read their ASCII codes.
+
+| Source | What converts | What is refused |
+| --- | --- | --- |
+| ETCBC corpora through Context-Fabric (BHSA, Peshitta, SyrNT, DSS, Targum, Samaritan Pentateuch) | the Unicode consonants, such as `g_cons_utf8` or `word`; pointed Hebrew script without accents, such as the Targum's `voc_utf8` | BHSA's accents and meteg; Syriac words with syame or dots; editorial signs; ETCBC transcription such as `BR>CJT` |
+| Sefaria | Hebrew-script words with vowels and dagesh | accents, maqaf, punctuation attached to a word, quotation marks, HTML tags |
+| SEDRA | the unvocalized form (`syriac`) | the vocalized form (`western`); SEDRA's ASCII code |
+| SIMTHO | words without marks | words with syame or dots; punctuation |
+
+A refusal names the character that stands in the way. For Syriac marks it also gives the word without them. CAL-MCP does not remove them itself, because syame, for example, marks a plural.
+
+Give an ETCBC or SEDRA word in ASCII and it is usually refused, because CAL code has few capital letters. A few words consist only of letters that CAL code also has, such as ETCBC `TPT` (תפת), and those are read as CAL code. Support for these sources is planned in #420 (accents and punctuation), #421 (maqaf), #422 (Syriac points) and #423 (ETCBC and SEDRA codes).
+
 ## Transliteration styles
 
 The `unicode_transliteration` target writes aleph and ayin in one of three styles:
@@ -168,7 +183,7 @@ Vowels and dagesh convert between CAL code and Hebrew only. CAL's coding page ([
 | `O` | plene holem | וֹ waw with U+05B9 |
 
 - In CAL code, a consonant is followed by its dagesh, if it has one, and then by at most one vowel; anything else fails. `):elAhA)` gives אֱלָהָא, `k.:(aN` gives כְּעַן, and back.
-- `U` and `O` are a waw. They stand at the start of a word or after a consonant without a vowel: `Um:dinAN` gives וּמְדִנָן, `yOmAt` gives יוֹמָת. In Hebrew, a waw with dagesh and no vowel reads as `U`; a waw with dagesh and a vowel is a consonant, `w.` and the vowel (`gaw.ah.`, בְּגַוַּהּ). A waw with holam reads as `O`.
+- `U` and `O` are a waw. They stand at the start of a word or after a consonant without a vowel: `Um:dinAN` gives וּמְדִנָן, `yOmAt` gives יוֹמָת. In Hebrew, a waw with dagesh and no vowel reads as `U`; a waw with dagesh and a vowel is a consonant, `w.` and the vowel (`gaw.ah.`, בְּגַוַּהּ). A waw with holam reads as `O`. So does a holam on the letter before a waw that has no point of its own, which is how ETCBC's texts write it (יֹומָת and יוֹמָת both give `yOmAt`). Hebrew output puts the holam on the waw, as CAL does.
 - Hebrew points are read in any order and written in Unicode's canonical order. The final-letter rule looks past them (`l:kA` gives לְךָ), but not past `U` or `O`, which are letters in Hebrew (`mlkU` gives מלכוּ).
 - In a pointed word, Hebrew writes shin with its shin dot (שׁ), as CAL's pointed Hebrew does; an unpointed word keeps the bare ש of CAL's unpointed rendering. Hebrew presentation forms, such as the precomposed שׁ (U+FB2A) on CAL's own Hebrew pages, are read as the letter and its points.
 - CAL's coding page also lists `:` and `.` among the Syriac diacritics, as syame and the supralinear point. A word with a bare `:` or `.` is therefore read two ways: with Jewish Aramaic pointing throughout (shewa, dagesh) and with Syriac diacritics throughout (syame, supralinear point). Hebrew writes the first reading, and the second is listed under `unconvertible`. CAL code writes `:` and `.` either way.
@@ -177,7 +192,8 @@ Vowels and dagesh convert between CAL code and Hebrew only. CAL's coding page ([
 These fail with a message naming the character, and are never dropped silently:
 
 - A consonantal waw with holam: Hebrew `וֹ` after a vowel (as in מִצְוֹת), or with a dagesh, holam haser for vav (U+05BA), and CAL code `wo`. CAL's pages show no case of it, and Hebrew waw with holam reads back as `O`.
-- Qameṣ qaṭan (U+05C7), meteg, rafe, cantillation and Hebrew punctuation, including maqaf (CAL `+`) and sof pasuq (CAL `%`). CAL's Hebrew rendering of the same page drops the maqaf at the end of a word, so its spelling is not fixed. Words joined by maqaf must be written as separate words. CAL's `:A` for ḥaṭef qameṣ, seen once inside a maqaf word, is refused as two vowels.
+- A holem before a waw without a point, where Hebrew would change its meaning: CAL code `ow` or `Ow` written to Hebrew, and Hebrew הוֹו, which can be `hOw` or `hwO`.
+- Qameṣ qaṭan (U+05C7), meteg, rafe, cantillation and Hebrew punctuation, including maqaf (CAL `+`) and sof pasuq (CAL `%`). Words joined by maqaf must be written as separate words. CAL's `:A` for ḥaṭef qameṣ, seen once inside a maqaf word, is refused as two vowels. Maqaf and `:A` are planned in #421, accents and meteg in #420.
 - Every vowel or dagesh written to a target other than CAL code or Hebrew, and every Syriac vowel sign. CAL's coding page gives no Syriac vowel codes. Its other Syriac diacritics (`_`, `~`, `+`, `'`, `F`) and editorial signs are refused too.
 - Transliteration vowels, such as `ʾalāhā`. No source maps them to CAL's codes, so the transliterated vowels with an aleph or ayin mark (`ả`, `a͑` and the like) are refused as well.
 

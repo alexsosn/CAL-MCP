@@ -11,7 +11,7 @@ import unicodedata
 import pytest
 
 from cal_mcp.normalization import UnsupportedQueryError
-from cal_mcp.script_conversion import ConversionScript, convert_script
+from cal_mcp.script_conversion import ConversionScript, _is_last, convert_script
 
 S = ConversionScript
 
@@ -198,3 +198,25 @@ async def test_mcp_tool_returns_vowels_and_refusals() -> None:
     assert refused.structured_content is not None
     assert refused.structured_content["error"]["kind"] == "invalid_input"
     assert "QAMATS QATAN" in refused.structured_content["error"]["message"]
+
+
+# --- Text from outside CAL (R-113) ---------------------------------------------------------
+
+
+@pytest.mark.parametrize(("hebrew", "code"), [("מִ", "mi"), ("כַ", "ka"), ("נְ", "n:")])
+def test_one_letter_word_with_a_vowel_keeps_the_ordinary_letter(hebrew: str, code: str) -> None:
+    # ETCBC's BHSA writes the proclitic מִ as a word of its own.
+    assert convert_script(hebrew, target=S.CAL_CODE).words[0].candidates == (code,)
+    assert convert_script(code, target=S.HEBREW, source=S.CAL_CODE).words[0].candidates == (hebrew,)
+
+
+def test_finding_the_last_letter_does_not_copy_the_rest_of_the_word() -> None:
+    # A slice per letter made one long word take time in the square of its length: 39 s for
+    # 200,000 letters.
+    class Unsliceable(tuple[str, ...]):
+        def __getitem__(self, key: object) -> str:  # type: ignore[override]
+            assert not isinstance(key, slice)
+            return super().__getitem__(key)  # type: ignore[index]
+
+    letters = Unsliceable(("k", "vowel:a", "m", "vowel::"))
+    assert [_is_last(letters, index) for index in (0, 2)] == [False, True]

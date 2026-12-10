@@ -295,3 +295,65 @@ def test_presentation_form_letter_with_dagesh_reads_as_letter_and_dagesh() -> No
 def test_presentation_ligature_without_canonical_decomposition_fails_closed() -> None:
     with pytest.raises(UnsupportedQueryError):
         convert_script("ﭏ", target=S.CAL_CODE)
+
+
+# --- Text from outside CAL (R-113) ---------------------------------------------------------
+
+# ETCBC writes plene holem as a holam on the letter before a bare waw (יֹומָת); CAL writes it as a
+# holam on the waw (יוֹמָת, `yOmAt`). Words of Ezra 4:13-15 and 4:20, accents and meteg removed.
+# Source: ETCBC BHSA 2021 (v1.8.1, commit b112c161), CC BY-NC 4.0. CAL code: CAL's Ezra 4 page
+# (kwic_full_context_ba_ezra_31000_4_cal_code_current.html; `h:awO` is on the full page only).
+ETCBC_HOLEM = [
+    ("בְלֹו", "b:lO"),
+    ("וְהֹודַעְנָא", "w:hOda(:nA)"),
+    ("יֹומָת", "yOmAt"),
+    ("הֲוֹו", "h:awO"),  # the first waw is a consonant
+]
+
+
+@pytest.mark.parametrize(("hebrew", "code"), ETCBC_HOLEM)
+def test_holam_before_a_bare_waw_is_plene_holem(hebrew: str, code: str) -> None:
+    (word,) = convert_script(hebrew, target=S.CAL_CODE).words
+    assert word.candidates == (code,)
+    # Written back as CAL writes it, with the holam on the waw, and read again as the same code.
+    (back,) = convert_script(code, target=S.HEBREW).words
+    assert back.candidates == (hebrew.replace("ֹו", "וֹ"),)
+    assert convert_script(back.candidates[0], target=S.CAL_CODE).words[0].candidates == (code,)
+
+
+@pytest.mark.parametrize(
+    ("hebrew", "code"),
+    [
+        ("קֹוְלָא", "qow:lA)"),  # shewa: the waw is a consonant
+        ("קֹוַל", "qowal"),
+        ("קֹול", "qOl"),
+        ("קֹּול", "q.Ol"),  # the dagesh stays on its letter
+        ("קֹל", "qol"),
+    ],
+)
+def test_only_a_bare_waw_takes_the_holam(hebrew: str, code: str) -> None:
+    assert convert_script(hebrew, target=S.CAL_CODE).words[0].candidates == (code,)
+
+
+def test_waw_with_holam_before_a_bare_waw_fails_closed_without_a_vowel_before_it() -> None:
+    # ETCBC's Targum writes הוֹו (HWOW). It can be `hwO`, as in BHSA, or `hOw`, as CAL writes holem.
+    with pytest.raises(UnsupportedQueryError, match="two ways"):
+        convert_script("הוֹו", target=S.CAL_CODE)
+
+
+@pytest.mark.parametrize("code", ["yowmAt", "hOw", "b:low"])
+def test_holem_before_a_bare_waw_is_not_written_in_hebrew(code: str) -> None:
+    # The Hebrew spelling would read back as plene holem.
+    with pytest.raises(UnsupportedQueryError, match="plene holem"):
+        convert_script(code, target=S.HEBREW)
+
+
+@pytest.mark.parametrize(("hebrew", "code"), [("כְּ", "k.:"), ("מִ", "mi"), ("בּ", "b.")])
+def test_one_letter_pointed_word_keeps_the_ordinary_letter(hebrew: str, code: str) -> None:
+    assert convert_script(hebrew, target=S.CAL_CODE).words[0].candidates == (code,)
+    (back,) = convert_script(code, target=S.HEBREW, source=S.CAL_CODE).words
+    assert back.candidates == (hebrew,)
+
+
+def test_explicit_final_capital_is_final_even_alone() -> None:
+    assert convert_script("K", target=S.HEBREW).words[0].candidates == ("ך",)
