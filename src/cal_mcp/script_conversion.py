@@ -885,6 +885,12 @@ def _render_letters(
             index += 2
             continue
         final = index + 1 == len(letters) or letters[index + 1] == _COMPOUND_JOINER
+        if target is ConversionScript.HEBREW and (
+            index == 0 or letters[index - 1] == _COMPOUND_JOINER
+        ):
+            # A Hebrew word (or part of a compound) of one letter keeps the ordinary form: ETCBC's
+            # texts write proclitic kaph and mem as words of their own that way (R-113).
+            final = False
         slots.append((index, _render_letter(letter, target, style, final=final)))
         index += 1
     return slots

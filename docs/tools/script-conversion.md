@@ -90,7 +90,7 @@ Paleo-Hebrew and Samaritan write shin and sin with one letter, so `&` can be wri
 
 ## Final letters and other positional forms
 
-- **Hebrew**: ך ם ן ף ץ are written at the end of a word, and before a space in a compound, because Hebrew spelling requires them there. Hebrew input is read whichever form is used.
+- **Hebrew**: ך ם ן ף ץ are written at the end of a word, and before a space in a compound, because Hebrew spelling requires them there. A word of one letter keeps the ordinary form (`k` is כ), as ETCBC's texts write a proclitic that stands alone. Hebrew input is read whichever form is used.
 - **Palmyrene**: nun has a final form (U+1086D) beside the ordinary one (U+1086E). Both are given as candidates for a word-final nun, ordinary first; CAL-MCP does not choose between them.
 - **Nabataean**: aleph, beth, he, yodh, kaph, lamedh, mem, nun and shin have final forms. Both are given for the last letter of a word, ordinary first; CAL-MCP does not choose between them.
 - **Mandaic KAD**: CAL's `kD` can be written as two letters (ࡊࡖ) or as the ligature ࡗ. Both are given, two letters first.
@@ -132,6 +132,21 @@ The correspondences in the last column follow the standard Mandaic tables (halqa
 - CAL's Mandaic code cannot be told apart from ordinary CAL code, where `a`, `u` and `i` are vowels. Pass `source='mandaic_cal_code'` to read it. Ordinary CAL code with `D`, `H`, `S`, `a`, `u` or `i` fails with a message suggesting this.
 - CAL's Mandaic transliteration, as on CAL's Mandaic text pages (`kušṭa`), likewise needs `source='mandaic_transliteration'`. It accepts `ḏ ẖ ṣ` and also CAL's `D H S`, and `ʿ`, `ˁ` or `ʕ` for in.
 - `mandaic_cal_code` and `mandaic_transliteration` are sources only: a Mandaic word written to `cal_code` or `unicode_transliteration` already uses them.
+
+## Text from other sources
+
+The converter was tested on words from other Aramaic sources (R-113). Use their **Unicode** text; the tool does not read their ASCII codes.
+
+| Source | What converts | What is refused |
+| --- | --- | --- |
+| ETCBC corpora through Context-Fabric (BHSA, Peshitta, SyrNT, DSS, Targum, Samaritan Pentateuch) | the Unicode consonants, such as `g_cons_utf8` or `word` | Syriac words with syame or dots; editorial signs; ETCBC transcription such as `BR>CJT` |
+| Sefaria | Hebrew-script words | accents, maqaf, punctuation attached to a word, quotation marks, HTML tags |
+| SEDRA | the unvocalized form (`syriac`) | the vocalized form (`western`); SEDRA's ASCII code |
+| SIMTHO | words without marks | words with syame or dots; punctuation |
+
+A refusal names the character that stands in the way. For Syriac marks it also gives the word without them. CAL-MCP does not remove them itself, because syame, for example, marks a plural.
+
+Give an ETCBC or SEDRA word in ASCII and it is usually refused, because CAL code has few capital letters. A few words consist only of letters that CAL code also has, such as ETCBC `TPT` (תפת), and those are read as CAL code. Support for these sources is planned in #420 (accents and punctuation), #421 (maqaf), #422 (Syriac points) and #423 (ETCBC and SEDRA codes).
 
 ## Transliteration styles
 
