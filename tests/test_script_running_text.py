@@ -166,12 +166,43 @@ def test_omitted_sign_has_its_place_name_and_reason() -> None:
     assert word.original == "כְּעַ֗ן"
     (item,) = word.omitted
     assert word.original[item.index] == item.character == "֗"
-    assert item.to_dict() == {
-        "index": 5,
-        "character": "֗",
-        "name": "U+0597 HEBREW ACCENT REVIA",
-        "reason": "CAL code has no sign for it",
-    }
+    assert item.index == 5
+    assert item.name == "U+0597 HEBREW ACCENT REVIA"
+    assert item.reason == "CAL code has no sign for it"
+
+
+def test_result_describes_each_omitted_sign_once() -> None:
+    result = convert_script("מַלְכָּ֣א, רַבָּ֣א, מִצְוֹ֣ת הוֹו", target=S.CAL_CODE).to_dict()
+    signs = result["omitted_signs"]
+    assert isinstance(signs, list)
+    assert signs[:2] == [
+        {
+            "character": "֣",
+            "name": "U+05A3 HEBREW ACCENT MUNAH",
+            "reason": "CAL code has no sign for it",
+            "count": 3,
+        },
+        {
+            "character": ",",
+            "name": "U+002C COMMA",
+            "reason": "CAL code has no sign for it",
+            "count": 2,
+        },
+    ]
+    # One character with two reasons has two entries.
+    assert [sign["character"] for sign in signs[2:]] == ["ֹ", "ֹ"]
+    assert signs[2]["reason"] != signs[3]["reason"]
+    words = result["words"]
+    assert isinstance(words, list)
+    assert [word["omitted"] for word in words] == [
+        [{"index": 7, "sign": 0}, {"index": 9, "sign": 1}],
+        [{"index": 5, "sign": 0}, {"index": 7, "sign": 1}],
+        [{"index": 5, "sign": 2}, {"index": 6, "sign": 0}],
+        [{"index": 2, "sign": 3}],
+    ]
+    for word in words:
+        for item in word["omitted"]:
+            assert word["original"][item["index"]] == signs[item["sign"]]["character"]
 
 
 def test_a_complete_conversion_says_so() -> None:
@@ -339,6 +370,72 @@ def test_text_without_any_letter_fails() -> None:
         convert_script("12 – !", target=S.HEBREW)
 
 
+# --- CAL code as running text ---------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("value", "expected", "left_out"),
+    [
+        ("mlk_1", ["מלך"], ["_", "1"]),  # a homograph number
+        ("<mlk)>", ["מלכא"], ["<", ">"]),
+        ("mlk)...mlk)", ["מלכא", "מלכא"], [".", ".", "."]),
+        ("mlk)~ mlkF", ["מלכא", "מלך"], ["~", "F"]),
+        ("mr'", ["מר"], ["'"]),  # CAL's abbreviation sign
+        ("@mlk) mlk)@", ["מלכא", "מלכא"], ["@", "@"]),
+        ("byt@mlk) !", ["בית מלכא", None], ["!"]),
+        ("31000 mlk)", [None, "מלכא"], ["3", "1", "0", "0", "0"]),
+    ],
+)
+def test_cal_code_text_leaves_out_signs_without_a_rule(
+    value: str, expected: list[str | None], left_out: list[str]
+) -> None:
+    result = convert_script(value, target=S.HEBREW, source=S.CAL_CODE)
+    assert [word.candidates[0] if word.candidates else None for word in result.words] == expected
+    assert all(word.error is None for word in result.words)
+    assert _left_out(result) == left_out
+
+
+@pytest.mark.parametrize(
+    ("value", "source", "reason"),
+    [
+        ("mr' mlk)", None, "write those letters as CAL code"),
+        ("mlk< mlk)", S.CAL_CODE, "as in ETCBC's transcription"),
+        ("ml@@k mlk)", S.CAL_CODE, "compound"),
+        ("Fmlk mlk)", S.CAL_CODE, "F"),
+    ],
+)
+def test_cal_code_word_with_an_unclear_sign_is_not_converted(
+    value: str, source: ConversionScript | None, reason: str
+) -> None:
+    first, second = convert_script(value, target=S.HEBREW, source=source).words
+    assert first.candidates == () and reason in (first.error or "")
+    assert second.candidates == ("מלכא",)
+
+
+@pytest.mark.parametrize(
+    ("value", "expected", "left_out"),
+    [("דִּי־׃", "d.iy+", ["׃"]), ("דִּי׃־", "d.iy%", ["־"]), ("׃דִּי", "d.iy", ["׃"])],
+)
+def test_maqaf_is_the_only_sign_at_the_end_of_its_word(
+    value: str, expected: str, left_out: list[str]
+) -> None:
+    result = convert_script(value, target=S.CAL_CODE)
+    assert [word.candidates for word in result.words if word.candidates] == [(expected,)]
+    assert _left_out(result) == left_out
+
+
+@pytest.mark.parametrize("aleph", ["א", "ܐ", "ࠀ", "𐤀", "𐡀", "𐡠", "𐢀", "𐣠"])
+def test_the_first_letter_of_every_script_is_a_letter(aleph: str) -> None:
+    word = _word(f"{aleph},")
+    assert word.candidates == (")",)
+    assert _left_out(word) == [","]
+
+
+def test_call_that_fails_names_the_first_word() -> None:
+    with pytest.raises(UnsupportedQueryError, match="mr’"):
+        convert_script("mr’ ml?k", target=S.SYRIAC)
+
+
 # --- Letters are never left out -------------------------------------------------------------------
 
 
@@ -463,12 +560,13 @@ async def test_mcp_tool_converts_by_default_and_refuses_when_strict() -> None:
     first, second = default.structured_content["words"]
     assert first["candidates"] == ["mal:k.A)"]
     assert first["error"] is None
-    assert first["omitted"] == [
+    assert first["omitted"] == [{"index": 8, "sign": 0}]
+    assert default.structured_content["omitted_signs"] == [
         {
-            "index": 8,
             "character": ",",
             "name": "U+002C COMMA",
             "reason": "CAL code has no sign for it",
+            "count": 1,
         }
     ]
     assert second["candidates"] == [] and "LATIN SMALL LETTER A" in second["error"]

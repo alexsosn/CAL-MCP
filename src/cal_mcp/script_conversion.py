@@ -13,6 +13,7 @@ A sign without a form in the target is left out and reported, or refused with ``
 from __future__ import annotations
 
 import unicodedata
+from collections import Counter
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass, replace
 from enum import StrEnum
@@ -716,6 +717,13 @@ class Unconvertible:
         return {"cal_code": self.cal_code, "reason": self.reason}
 
 
+_SignKind = tuple[str, str, str]  # character, name, reason
+
+
+def _sign_kind(sign: OmittedSign) -> _SignKind:
+    return sign.character, sign.name, sign.reason
+
+
 @dataclass(frozen=True, slots=True)
 class ScriptWordConversion:
     original: str
@@ -727,7 +735,7 @@ class ScriptWordConversion:
     omitted: tuple[OmittedSign, ...] = ()
     error: str | None = None  # why the word was not converted; it has no candidates then
 
-    def to_dict(self) -> dict[str, object]:
+    def to_dict(self, sign_numbers: Mapping[_SignKind, int]) -> dict[str, object]:
         return {
             "original": self.original,
             "candidates": list(self.candidates),
@@ -735,7 +743,10 @@ class ScriptWordConversion:
             "source_ambiguities": [item.to_dict() for item in self.source_ambiguities],
             "target_ambiguities": [item.to_dict() for item in self.target_ambiguities],
             "unconvertible": [item.to_dict() for item in self.unconvertible],
-            "omitted": [item.to_dict() for item in self.omitted],
+            "omitted": [
+                {"index": sign.index, "sign": sign_numbers[_sign_kind(sign)]}
+                for sign in self.omitted
+            ],
             "error": self.error,
         }
 
@@ -755,6 +766,11 @@ class ScriptConversion:
         return all(word.error is None and not word.omitted for word in self.words)
 
     def to_dict(self) -> dict[str, object]:
+        """The public result. ``omitted_signs`` describes each kind of sign once, because running
+        text repeats a few signs in every word."""
+
+        kinds = Counter(_sign_kind(sign) for word in self.words for sign in word.omitted)
+        numbers = {kind: number for number, kind in enumerate(kinds)}
         return {
             "original": self.original,
             "source": self.source.value,
@@ -765,7 +781,11 @@ class ScriptConversion:
             "complete": self.complete,
             "local_conversion": True,
             "notice": LOCAL_CONVERSION_NOTICE,
-            "words": [word.to_dict() for word in self.words],
+            "omitted_signs": [
+                {"character": character, "name": name, "reason": reason, "count": count}
+                for (character, name, reason), count in kinds.items()
+            ],
+            "words": [word.to_dict(numbers) for word in self.words],
         }
 
 

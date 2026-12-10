@@ -170,12 +170,14 @@ mcp = CalMCPServer(
     instructions=(
         "Use cal_convert_to_code for local-only conversion of supported Aramaic Unicode or "
         "transliteration input into explicit bounded CAL-code candidates; this tool performs "
-        "no CAL request. Use cal_convert_script to convert a word locally between CAL code, "
-        "transliteration and the Hebrew, Syriac, Paleo-Hebrew, Imperial Aramaic, Palmyrene, "
-        "Nabataean, Hatran, Samaritan and Mandaic scripts (consonants, plus CAL's Jewish "
-        "Aramaic vowel codes and dagesh to and from Hebrew points; ordered candidates; no CAL "
-        "request); its output is CAL-MCP's own conversion, never CAL's "
-        "rendering, so say so when you quote it. Use cal_lexicon_lookup for bounded live CAL "
+        "no CAL request. Use cal_convert_script to convert words or running text locally between "
+        "CAL code, transliteration and the Hebrew, Syriac, Paleo-Hebrew, Imperial Aramaic, "
+        "Palmyrene, Nabataean, Hatran, Samaritan and Mandaic scripts (consonants, plus CAL's "
+        "Jewish Aramaic vowel codes and dagesh to and from Hebrew points; ordered candidates; no "
+        "CAL request). Signs the target has no form for, such as accents, are left out and "
+        "listed, and words that cannot be read have an error: if complete is false, tell the "
+        "user what is missing. Its output is CAL-MCP's own conversion, never CAL's rendering, "
+        "so say so when you quote it. Use cal_lexicon_lookup for bounded live CAL "
         "lexicon lookup; finite "
         "orthographic ambiguity is searched across all bounded CAL-code variants rather than "
         "guessed. Use cal_lexicon_browse for one CAL lexicon browse page from a one-letter "
@@ -282,12 +284,13 @@ async def cal_convert_script(
     write is listed under `unconvertible`.
 
     Signs without a form in the target (accents, punctuation, and vowels outside CAL code
-    and Hebrew) are left out, and each one is listed in its word's `omitted` with its place
-    and the reason. A letter is never left out: a word with a letter that cannot be read or
-    written has no candidates and an `error`. `complete` is true if nothing was left out and
-    every word was converted; tell the user when it is false. With `strict` the call fails
-    instead. The result is a local conversion, not CAL's rendering: it carries
-    `local_conversion: true` and a notice saying so.
+    and Hebrew) are left out. `omitted_signs` lists each kind once with the reason and the
+    count; a word's `omitted` gives their places, with `sign` as the position in that list.
+    A letter is never left out: a word with a letter that cannot be read or written has no
+    candidates and an `error`. `complete` is true if nothing was left out and every word was
+    converted; tell the user when it is false. With `strict` the call fails instead. The
+    result is a local conversion, not CAL's rendering: it carries `local_conversion: true`
+    and a notice saying so.
     """
 
     return convert_script(

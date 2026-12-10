@@ -31,7 +31,7 @@ _SEPARATORS = frozenset(
     "࡞"  # Mandaic punctuation
     "\U00010857"  # Imperial Aramaic section sign
     "\U0001091f"  # Phoenician word separator
-    "​"  # zero width space
+    "\u200b"  # zero width space
 )
 _QUOTES = frozenset("\"'`´‘’‚‛′″׳״")
 # In Roman text an apostrophe may be somebody's aleph or ayin.
@@ -46,14 +46,6 @@ class OmittedSign:
     character: str
     name: str
     reason: str
-
-    def to_dict(self) -> dict[str, object]:
-        return {
-            "index": self.index,
-            "character": self.character,
-            "name": self.name,
-            "reason": self.reason,
-        }
 
 
 @dataclass(frozen=True, slots=True)

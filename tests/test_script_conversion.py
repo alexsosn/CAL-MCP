@@ -393,6 +393,7 @@ async def test_mcp_tool_is_local_only_and_labelled(monkeypatch: pytest.MonkeyPat
         "complete": True,
         "local_conversion": True,
         "notice": LOCAL_CONVERSION_NOTICE,
+        "omitted_signs": [],
         "words": [
             {
                 "original": "שלם",
