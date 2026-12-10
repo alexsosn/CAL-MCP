@@ -271,17 +271,23 @@ async def cal_convert_script(
     target: ConversionScript,
     source: ConversionScript | None = None,
     transliteration_style: TransliterationStyle | None = None,
+    strict: bool = False,
 ) -> dict[str, object]:
-    """Convert a word between CAL's scripts locally, without any CAL request.
+    """Convert words or running text between CAL's scripts locally, without any CAL request.
 
     Every input is read into CAL-code letters and written into `target`. `source` is
     detected when omitted, except CAL's Mandaic code and Mandaic transliteration
     (`mandaic_cal_code`, `mandaic_transliteration`), which must be named. Ambiguity on
     either side is returned as ordered candidates per word; a reading the target cannot
-    write is listed under `unconvertible`, and a word with no writable reading fails.
-    CAL's Jewish Aramaic vowel codes and dagesh convert to and from Hebrew points only;
-    other vowels, marks and editorial signs fail closed. The result is a local conversion,
-    not CAL's rendering: it carries `local_conversion: true` and a notice saying so.
+    write is listed under `unconvertible`.
+
+    Signs without a form in the target (accents, punctuation, and vowels outside CAL code
+    and Hebrew) are left out, and each one is listed in its word's `omitted` with its place
+    and the reason. A letter is never left out: a word with a letter that cannot be read or
+    written has no candidates and an `error`. `complete` is true if nothing was left out and
+    every word was converted; tell the user when it is false. With `strict` the call fails
+    instead. The result is a local conversion, not CAL's rendering: it carries
+    `local_conversion: true` and a notice saying so.
     """
 
     return convert_script(
@@ -289,6 +295,7 @@ async def cal_convert_script(
         target=target,
         source=source,
         transliteration_style=transliteration_style,
+        strict=strict,
     ).to_dict()
 
 

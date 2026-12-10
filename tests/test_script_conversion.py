@@ -118,7 +118,7 @@ def test_mandaic_letters_follow_the_published_letter_correspondence() -> None:
 
 def test_mandaic_dushenna_has_no_letter_elsewhere() -> None:
     with pytest.raises(UnsupportedQueryError, match="dushenna"):
-        convert_script("ࡖࡌࡀࡍࡃࡀ", target=S.HEBREW)
+        convert_script("ࡖࡌࡀࡍࡃࡀ", target=S.HEBREW, strict=True)
 
 
 def test_mandaic_kad_offers_both_unicode_spellings() -> None:
@@ -135,7 +135,7 @@ def test_mandaic_kad_offers_both_unicode_spellings() -> None:
 def test_sin_and_emphatic_p_have_no_mandaic_letter() -> None:
     for value in ("&", "P"):
         with pytest.raises(UnsupportedQueryError, match="no letter in Mandaic"):
-            convert_script(value, target=S.MANDAIC, source=S.CAL_CODE)
+            convert_script(value, target=S.MANDAIC, source=S.CAL_CODE, strict=True)
 
 
 # --- letters a target lacks, and ambiguity ---------------------------------------------------
@@ -169,7 +169,7 @@ def test_word_with_no_writable_reading_fails_closed(
     value: str, target: ConversionScript, letter: str
 ) -> None:
     with pytest.raises(UnsupportedQueryError, match=letter):
-        convert_script(value, target=target, source=S.CAL_CODE)
+        convert_script(value, target=target, source=S.CAL_CODE, strict=True)
 
 
 def test_syriac_emphatic_p_is_kept() -> None:
@@ -212,7 +212,7 @@ def test_compound_joiner_is_a_space_outside_cal_code() -> None:
 def test_bound_form_marker_stays_in_cal_code_and_transliteration_only() -> None:
     assert _candidates("w_", S.UNICODE_TRANSLITERATION) == [["w_"]]
     with pytest.raises(UnsupportedQueryError, match="bound-form"):
-        convert_script("w_", target=S.HEBREW)
+        convert_script("w_", target=S.HEBREW, strict=True)
 
 
 def test_palmyrene_and_nabataean_final_forms_are_candidates_at_word_end() -> None:
@@ -236,7 +236,7 @@ def test_paleo_hebrew_is_the_phoenician_block_and_its_shin_is_ambiguous() -> Non
 def test_paleo_hebrew_rejects_word_separator_and_numbers() -> None:
     for value in ("𐤌\U0001091f𐤋", "𐤌\U00010916"):
         with pytest.raises(UnsupportedQueryError, match="Phoenician-block letters"):
-            convert_script(value, target=S.CAL_CODE)
+            convert_script(value, target=S.CAL_CODE, strict=True)
 
 
 @pytest.mark.parametrize(
@@ -264,7 +264,7 @@ def test_default_transliteration_style_is_cal_browser() -> None:
 @pytest.mark.parametrize(
     ("value", "message"),
     [
-        ("q:AbEl", "more than one vowel"),
+        ("qaAbEl", "more than one vowel"),
         ("m$abamarai", "mandaic_cal_code"),
         ("Dhiia", "Mandaic letters"),
         ("mlk[", "editorial"),
@@ -274,40 +274,42 @@ def test_default_transliteration_style_is_cal_browser() -> None:
 )
 def test_vowels_marks_and_editorial_signs_fail_closed(value: str, message: str) -> None:
     with pytest.raises(UnsupportedQueryError, match=message):
-        convert_script(value, target=S.HEBREW)
+        convert_script(value, target=S.HEBREW, strict=True)
 
 
 def test_mandaic_transliteration_needs_an_explicit_source() -> None:
     with pytest.raises(UnsupportedQueryError, match="mandaic_transliteration"):
-        convert_script("kušṭa", target=S.MANDAIC)
+        convert_script("kušṭa", target=S.MANDAIC, strict=True)
 
 
 def test_source_only_scripts_cannot_be_targets() -> None:
     for target in (S.MANDAIC_CAL_CODE, S.MANDAIC_TRANSLITERATION):
         with pytest.raises(UnsupportedQueryError, match="source only"):
-            convert_script("mlk", target=target)
+            convert_script("mlk", target=target, strict=True)
 
 
 def test_transliteration_style_needs_transliteration_target() -> None:
     with pytest.raises(UnsupportedQueryError, match="transliteration_style"):
-        convert_script("mlk", target=S.HEBREW, transliteration_style=TransliterationStyle.IPA)
+        convert_script(
+            "mlk", target=S.HEBREW, transliteration_style=TransliterationStyle.IPA, strict=True
+        )
 
 
 def test_mixed_scripts_are_rejected() -> None:
     with pytest.raises(UnsupportedQueryError):
-        convert_script("מלך ܡܠܟ", target=S.CAL_CODE)
+        convert_script("מלך ܡܠܟ", target=S.CAL_CODE, strict=True)
     with pytest.raises(UnsupportedQueryError):
-        convert_script("𐤌𐤋𐤊 מלך", target=S.CAL_CODE)
+        convert_script("𐤌𐤋𐤊 מלך", target=S.CAL_CODE, strict=True)
 
 
 def test_candidate_bound_is_an_error_not_a_truncation() -> None:
     with pytest.raises(ConversionExpansionError):
-        convert_script("𐣣𐣣𐣣𐣣𐣣𐣣", target=S.HEBREW)
+        convert_script("𐣣𐣣𐣣𐣣𐣣𐣣", target=S.HEBREW, strict=True)
 
 
 def test_explicit_source_validates_rather_than_coerces() -> None:
     with pytest.raises(UnsupportedQueryError):
-        convert_script("mlk", target=S.CAL_CODE, source=S.HEBREW)
+        convert_script("mlk", target=S.CAL_CODE, source=S.HEBREW, strict=True)
 
 
 # --- every pair -------------------------------------------------------------------------------
@@ -388,6 +390,7 @@ async def test_mcp_tool_is_local_only_and_labelled(monkeypatch: pytest.MonkeyPat
         "source": "hebrew",
         "target": "syriac",
         "transliteration_style": None,
+        "complete": True,
         "local_conversion": True,
         "notice": LOCAL_CONVERSION_NOTICE,
         "words": [
@@ -404,6 +407,8 @@ async def test_mcp_tool_is_local_only_and_labelled(monkeypatch: pytest.MonkeyPat
                         "(CAL's lexicon browser table gives sin no Syriac letter)",
                     }
                 ],
+                "omitted": [],
+                "error": None,
             }
         ],
     }
@@ -430,15 +435,15 @@ async def test_mcp_tool_reports_invalid_input() -> None:
 @pytest.mark.parametrize("value", ["mlk@", "@mlk", "m@@lk"])
 def test_compound_joiner_must_join_two_parts(value: str) -> None:
     with pytest.raises(UnsupportedQueryError, match="compound joiner"):
-        convert_script(value, target=S.HEBREW)
+        convert_script(value, target=S.HEBREW, strict=True)
 
 
 def test_syriac_diacritics_are_not_called_editorial_signs() -> None:
     with pytest.raises(UnsupportedQueryError, match="diacritic, punctuation or editorial sign"):
-        convert_script("ml~k", target=S.SYRIAC)
+        convert_script("ml~k", target=S.SYRIAC, strict=True)
     # `.` is named for both its readings (#418).
     with pytest.raises(UnsupportedQueryError, match="supralinear point"):
-        convert_script("ml.k", target=S.SYRIAC)
+        convert_script("ml.k", target=S.SYRIAC, strict=True)
 
 
 @pytest.mark.parametrize(
@@ -451,7 +456,7 @@ def test_syriac_diacritics_are_not_called_editorial_signs() -> None:
 )
 def test_unknown_script_or_style_is_an_unsupported_query(kwargs: dict[str, str]) -> None:
     with pytest.raises(UnsupportedQueryError, match="bogus"):
-        convert_script("mlk", **kwargs)  # type: ignore[arg-type]
+        convert_script("mlk", **kwargs, strict=True)  # type: ignore[arg-type]
 
 
 # --- Text from outside CAL (R-113) ---------------------------------------------------------
@@ -486,14 +491,12 @@ def test_one_letter_nabataean_and_palmyrene_words_still_offer_both_forms() -> No
 @pytest.mark.parametrize(
     ("value", "character"),
     [
-        ("ܡܠܟ̈ܐ", "U+0308 COMBINING DIAERESIS in ܡܠܟ̈ܐ"),  # syame, as SIMTHO writes it
         ("ܗ̣ܘ", "U+0323 COMBINING DOT BELOW in ܗ̣ܘ"),
         ("ܡ̇ܠܟܐ", "U+0307 COMBINING DOT ABOVE in ܡ̇ܠܟܐ"),
         ("ܡܰܠܟܐ", "U+0730 SYRIAC PTHAHA ABOVE in ܡܰܠܟܐ"),  # SEDRA's West Syriac vowels
         ("ܡܠܟܐ܆", "U+0706 SYRIAC COLON SKEWED LEFT in ܡܠܟܐ܆"),
         ("ܒܒܝܬ-ܠܚܡ", "U+002D HYPHEN-MINUS in ܒܒܝܬ-ܠܚܡ"),  # SyrNT compounds
         ("דמלכא,", "U+002C COMMA in דמלכא,"),  # Sefaria's running text
-        ("מן קדם", "U+00A0 NO-BREAK SPACE in מן קדם"),
         ("𐡀𐡗", "U+10857 IMPERIAL ARAMAIC SECTION SIGN"),
         ("𐡠𐡷", "U+10877 PALMYRENE LEFT-POINTING FLEURON"),
         ("𐢀𐢧", "U+108A7 NABATAEAN NUMBER ONE"),
@@ -501,10 +504,9 @@ def test_one_letter_nabataean_and_palmyrene_words_still_offer_both_forms() -> No
         ("ࠀࠖ", "U+0816 SAMARITAN MARK IN"),
         ("ࡀ࡙", "U+0859 MANDAIC AFFRICATION MARK"),
         ("—", "U+2014 EM DASH"),
-        ("BR>CJT", "U+0042 LATIN CAPITAL LETTER B in BR>CJT"),  # ETCBC transcription
-        ("mlk\tmn", "U+0009"),
+        ("BR>CJT", "BR>CJT has capital letters only, as in ETCBC's"),
+        ("br>Cjt", "U+0043 LATIN CAPITAL LETTER C in br>Cjt"),
         # One foreign character in CAL code: that character is named, not the first CAL symbol.
-        ("$lm\u00a0mlk", "U+00A0 NO-BREAK SPACE in $lm\u00a0mlk"),
         (")mr\u2019", "U+2019 RIGHT SINGLE QUOTATION MARK in )mr\u2019"),
         ("$lmʾ", "U+0024 DOLLAR SIGN in $lmʾ"),  # CAL code mixed with transliteration
         # CAL's bound-form underscore does not belong in a script.
@@ -521,7 +523,7 @@ def test_one_letter_nabataean_and_palmyrene_words_still_offer_both_forms() -> No
 )
 def test_refusal_names_the_character(value: str, character: str) -> None:
     with pytest.raises(UnsupportedQueryError) as error:
-        convert_script(value, target=S.HEBREW)
+        convert_script(value, target=S.HEBREW, strict=True)
     assert character in str(error.value)
 
 
@@ -533,9 +535,9 @@ def test_every_reader_names_the_foreign_character(read: Callable[[str], object])
 
 
 def test_refused_syriac_marks_suggest_the_bare_word_without_applying_it() -> None:
-    for word in ("ܡܠܟ̈ܐ", "ܡܰܠܟܐ"):
+    for word in ("ܡ݀ܠܟܐ", "ܡܰܠܟܐ"):
         with pytest.raises(UnsupportedQueryError, match="Without its marks the word is ܡܠܟܐ,"):
-            convert_script(word, target=S.HEBREW)
+            convert_script(word, target=S.HEBREW, strict=True)
 
 
 @pytest.mark.parametrize(
@@ -549,12 +551,12 @@ def test_refused_syriac_marks_suggest_the_bare_word_without_applying_it() -> Non
 )
 def test_no_bare_word_is_suggested_where_a_mark_carries_a_letter(value: str) -> None:
     with pytest.raises(UnsupportedQueryError) as error:
-        convert_script(value, target=S.HEBREW)
+        convert_script(value, target=S.HEBREW, strict=True)
     assert "Without its marks" not in str(error.value)
 
 
 def test_input_without_a_letter_of_its_script_says_so() -> None:
     with pytest.raises(UnsupportedQueryError, match="it has no Hebrew letter"):
-        convert_script("׃", target=S.CAL_CODE)
+        convert_script("׃", target=S.CAL_CODE, strict=True)
     with pytest.raises(UnsupportedQueryError, match="it has no Syriac letter"):
-        convert_script("܀", target=S.CAL_CODE)
+        convert_script("܀", target=S.CAL_CODE, strict=True)
