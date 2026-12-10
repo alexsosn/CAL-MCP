@@ -3,12 +3,18 @@
 from __future__ import annotations
 
 import socket
+from collections.abc import Callable
 from itertools import product
 
 import pytest
 from mcp import Client
 
-from cal_mcp.normalization import ConversionExpansionError, UnsupportedQueryError
+from cal_mcp.normalization import (
+    ConversionExpansionError,
+    UnsupportedQueryError,
+    convert_to_cal_code,
+    normalize_query,
+)
 from cal_mcp.script_conversion import (
     _HATRAN,
     _HEBREW,
@@ -462,6 +468,7 @@ def test_unknown_script_or_style_is_an_unsupported_query(kwargs: dict[str, str])
         # A longer word still ends in a final letter, and so does a longer part of a compound.
         ("mn", "מן"),
         ("k@mn", "כ מן"),
+        ("mn@k", "מן כ"),
     ],
 )
 def test_one_letter_hebrew_word_keeps_the_ordinary_letter(value: str, expected: str) -> None:
@@ -493,6 +500,20 @@ def test_one_letter_nabataean_and_palmyrene_words_still_offer_both_forms() -> No
         ("—", "U+2014 EM DASH"),
         ("BR>CJT", "U+0042 LATIN CAPITAL LETTER B in BR>CJT"),  # ETCBC transcription
         ("mlk\tmn", "U+0009"),
+        # One foreign character in CAL code: that character is named, not the first CAL symbol.
+        ("$lm\u00a0mlk", "U+00A0 NO-BREAK SPACE in $lm\u00a0mlk"),
+        (")mr\u2019", "U+2019 RIGHT SINGLE QUOTATION MARK in )mr\u2019"),
+        ("$lmʾ", "U+0024 DOLLAR SIGN in $lmʾ"),  # CAL code mixed with transliteration
+        # CAL's bound-form underscore does not belong in a script.
+        ("ܡ_ܠ", "U+005F LOW LINE in ܡ_ܠ"),
+        ("מ_ל", "U+005F LOW LINE in מ_ל"),
+        ("𐡀_𐡁", "U+005F LOW LINE in 𐡀_𐡁"),
+        ("𐡠_𐡡", "U+005F LOW LINE in 𐡠_𐡡"),
+        ("𐢀_𐢂", "U+005F LOW LINE in 𐢀_𐢂"),
+        ("𐣠_𐣡", "U+005F LOW LINE in 𐣠_𐣡"),
+        ("ࠀ_ࠁ", "U+005F LOW LINE in ࠀ_ࠁ"),
+        ("ࡀ_ࡁ", "U+005F LOW LINE in ࡀ_ࡁ"),
+        ("רב״י", "U+05F4 HEBREW PUNCTUATION GERSHAYIM in רב״י"),
     ],
 )
 def test_refusal_names_the_character(value: str, character: str) -> None:
@@ -501,12 +522,31 @@ def test_refusal_names_the_character(value: str, character: str) -> None:
     assert character in str(error.value)
 
 
+@pytest.mark.parametrize("read", [convert_to_cal_code, normalize_query])
+def test_every_reader_names_the_foreign_character(read: Callable[[str], object]) -> None:
+    for value in ("$lm\u00a0mlk", "ܡܠܟ\u00a0ܐ"):
+        with pytest.raises(UnsupportedQueryError, match=r"U\+00A0 NO-BREAK SPACE"):
+            read(value)
+
+
 def test_refused_syriac_marks_suggest_the_bare_word_without_applying_it() -> None:
     for word in ("ܡܠܟ̈ܐ", "ܡܰܠܟܐ"):
-        with pytest.raises(UnsupportedQueryError, match="Without its marks the word is ܡܠܟܐ"):
+        with pytest.raises(UnsupportedQueryError, match="Without its marks the word is ܡܠܟܐ,"):
             convert_script(word, target=S.HEBREW)
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "ܡܠܟ̈ܐ܆",  # still refused without its mark
+        "ܡܠܟܐ \u0308",  # a stray mark: nothing is left without it
+        "ܖ̇ܒܐ",  # the dot makes the letter a rish
+        "ܐܑܒ",  # superscript alaph is a letter
+    ],
+)
+def test_no_bare_word_is_suggested_where_a_mark_carries_a_letter(value: str) -> None:
     with pytest.raises(UnsupportedQueryError) as error:
-        convert_script("ܡܠܟ̈ܐ܆", target=S.HEBREW)  # still refused without its mark
+        convert_script(value, target=S.HEBREW)
     assert "Without its marks" not in str(error.value)
 
 

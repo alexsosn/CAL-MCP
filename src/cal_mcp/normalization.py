@@ -234,6 +234,9 @@ _SYRIAC_TO_CAL_CODES = {
     "ܬ": ("t",),
 }
 
+_SYRIAC_SUPERSCRIPT_ALAPH = "\u0711"
+_SYRIAC_DOTLESS_DALATH_RISH = "\u0716"
+
 _IMPERIAL_ARAMAIC_TO_CAL_CODE = {
     "𐡀": ")",
     "𐡁": "b",
@@ -661,7 +664,7 @@ def _convert_hebrew_word(value: str) -> CalCodeWordCandidates:
                 raise _unsupported_hebrew_mark_error(value, char)
             raise UnsupportedQueryError(
                 "Hebrew input contains a mark, punctuation sign, or letter without a v0.1 "
-                f"CAL-code mapping: {_describe_character(char)}"
+                f"CAL-code mapping: {_describe_character(char)} in {value}"
             )
         candidates = _append_alternatives(candidates, (mapped,))
         index += 1
@@ -704,23 +707,36 @@ def _unsupported_hebrew_mark_error(word: str, mark: str) -> UnsupportedQueryErro
     return UnsupportedQueryError(message)
 
 
-def _offending_character(value: str, accepted: Callable[[str], bool], script: str) -> str:
-    """Name the first character of ``value`` that is not ``accepted``, to end a refusal (R-113).
-
-    Syriac running text carries syame, points and vowels. If only such marks stand in the way,
-    the bare word is suggested, never applied.
-    """
+def _offending_character(
+    value: str,
+    accepted: Callable[[str], bool],
+    script: str,
+    *,
+    separators: frozenset[str] = _SCRIPT_SEPARATORS,
+) -> str:
+    """Name the first character of ``value`` that is not ``accepted``, to end a refusal (R-113)."""
 
     for word in _split_words(value):
         for char in word:
-            if accepted(char) or char in _SCRIPT_SEPARATORS:
-                continue
-            named = f": {_describe_character(char)} in {word}"
-            bare = "".join(c for c in word if not unicodedata.category(c).startswith("M"))
-            if script == "Syriac" and bare != word and all(c in _SYRIAC_TO_CAL_CODES for c in bare):
-                named += f". Without its marks the word is {bare}, which the converter accepts"
-            return named
+            if not accepted(char) and char not in separators:
+                suggestion = _bare_syriac_suggestion(word) if script == "Syriac" else ""
+                return f": {_describe_character(char)} in {word}{suggestion}"
     return f": it has no {script} letter"
+
+
+def _bare_syriac_suggestion(word: str) -> str:
+    """Suggest, never apply, a Syriac word without its syame, points and vowels.
+
+    No suggestion where a mark carries a letter: superscript alaph (U+0711), or the dot that
+    makes a dotless ܖ daleth or rish.
+    """
+
+    if _SYRIAC_SUPERSCRIPT_ALAPH in word or _SYRIAC_DOTLESS_DALATH_RISH in word:
+        return ""
+    bare = "".join(char for char in word if not unicodedata.category(char).startswith("M"))
+    if not bare or bare == word or not all(char in _SYRIAC_TO_CAL_CODES for char in bare):
+        return ""
+    return f". Without its marks the word is {bare}, which is accepted"
 
 
 def _describe_character(char: str) -> str:
@@ -745,7 +761,9 @@ def _convert_syriac_word(value: str) -> CalCodeWordCandidates:
             raise UnsupportedQueryError(
                 "Syriac input contains a mark, punctuation sign, or letter without a v0.1 "
                 "CAL-code mapping"
-                + _offending_character(value, _SYRIAC_TO_CAL_CODES.__contains__, "Syriac")
+                + _offending_character(
+                    value, _SYRIAC_TO_CAL_CODES.__contains__, "Syriac", separators=frozenset()
+                )
             )
         if len(alternatives) > 1:
             ambiguities.append(CalCodeAmbiguity(index=index, input=char, cal_codes=alternatives))
@@ -764,6 +782,12 @@ def _convert_imperial_aramaic_word(value: str) -> str:
         if mapped is None:
             raise UnsupportedQueryError(
                 "Imperial Aramaic input contains a non-consonantal or unverified character"
+                + _offending_character(
+                    value,
+                    _IMPERIAL_ARAMAIC_TO_CAL_CODE.__contains__,
+                    "Imperial Aramaic",
+                    separators=frozenset(),
+                )
             )
         converted.append(mapped)
     return "".join(converted)
@@ -776,6 +800,9 @@ def _convert_palmyrene_word(value: str) -> str:
         if mapped is None:
             raise UnsupportedQueryError(
                 "Palmyrene input contains a non-consonantal or unverified character"
+                + _offending_character(
+                    value, _PALMYRENE_TO_CAL_CODE.__contains__, "Palmyrene", separators=frozenset()
+                )
             )
         converted.append(mapped)
     return "".join(converted)
@@ -788,6 +815,9 @@ def _convert_nabataean_word(value: str) -> str:
         if mapped is None:
             raise UnsupportedQueryError(
                 "Nabataean input contains a non-consonantal or unverified character"
+                + _offending_character(
+                    value, _NABATAEAN_TO_CAL_CODE.__contains__, "Nabataean", separators=frozenset()
+                )
             )
         converted.append(mapped)
     return "".join(converted)
@@ -801,6 +831,9 @@ def _convert_hatran_word(value: str) -> CalCodeWordCandidates:
         if alternatives is None:
             raise UnsupportedQueryError(
                 "Hatran input contains a non-consonantal or unverified character"
+                + _offending_character(
+                    value, _HATRAN_TO_CAL_CODES.__contains__, "Hatran", separators=frozenset()
+                )
             )
         if len(alternatives) > 1:
             ambiguities.append(CalCodeAmbiguity(index=index, input=char, cal_codes=alternatives))
@@ -820,6 +853,9 @@ def _convert_samaritan_word(value: str) -> CalCodeWordCandidates:
         if alternatives is None:
             raise UnsupportedQueryError(
                 "Samaritan input contains a non-consonantal or unverified character"
+                + _offending_character(
+                    value, _SAMARITAN_TO_CAL_CODES.__contains__, "Samaritan", separators=frozenset()
+                )
             )
         if len(alternatives) > 1:
             ambiguities.append(CalCodeAmbiguity(index=index, input=char, cal_codes=alternatives))
@@ -838,6 +874,9 @@ def _convert_mandaic_word(value: str) -> str:
         if mapped is None:
             raise UnsupportedQueryError(
                 "Mandaic input contains a character without a verified current CAL-code mapping"
+                + _offending_character(
+                    value, _MANDAIC_TO_CAL_CODE.__contains__, "Mandaic", separators=frozenset()
+                )
             )
         converted.append(mapped)
     return "".join(converted)
@@ -1049,8 +1088,18 @@ def _unsupported_transliteration_error(value: str, default: str) -> UnsupportedQ
             "covers consonants only, so the vowel cannot be converted and is never dropped. "
             f"For a consonantal spelling, write the {mark} as {letter} without the vowel"
         )
+    # One non-ASCII character sends CAL code here too, so that character is at fault, not the
+    # CAL symbols before it.
+    foreign = any(not char.isascii() and not _is_unicode_transliteration(char) for char in composed)
     return UnsupportedQueryError(
-        default + _offending_character(composed, _is_unicode_transliteration, "transliteration")
+        default
+        + _offending_character(
+            composed,
+            (lambda char: char.isascii() or _is_unicode_transliteration(char))
+            if foreign
+            else _is_unicode_transliteration,
+            "transliteration",
+        )
     )
 
 
