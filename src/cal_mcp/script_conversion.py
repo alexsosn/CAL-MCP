@@ -794,19 +794,24 @@ class _AmbiguousSourceError(UnsupportedQueryError):
 
 
 class _LeftOut:
-    """The signs left out of one word. Without ``strict`` a sign is reported, else refused."""
+    """The signs left out of a word. With ``strict`` the first one is refused instead."""
 
     def __init__(self, *, strict: bool) -> None:
         self.strict = strict
-        self.signs: list[OmittedSign] = []
+        self._signs: dict[tuple[int, str], OmittedSign] = {}
 
-    def add(self, index: int, character: str, reason: str, *, name: str | None = None) -> None:
+    @property
+    def signs(self) -> tuple[OmittedSign, ...]:
+        return tuple(self._signs.values())
+
+    def add(
+        self, word: str, index: int, character: str, reason: str, *, name: str | None = None
+    ) -> None:
+        name = name or _describe_character(character)
         if self.strict:
-            raise UnsupportedQueryError(reason)
-        if all((sign.index, sign.character) != (index, character) for sign in self.signs):
-            self.signs.append(
-                OmittedSign(index, character, name or _describe_character(character), reason)
-            )
+            raise UnsupportedQueryError(f"{name} in {word} is not converted: {reason}")
+        sign = OmittedSign(index, character, name, reason)
+        self._signs.setdefault((index, character), sign)
 
 
 def convert_script(
@@ -977,8 +982,7 @@ def _refuse_capitals_only_words(words: Iterable[str]) -> None:
         letters = [char for char in word if char.isalpha()]
         if (
             letters
-            and word.isascii()
-            and word.upper() == word
+            and all("A" <= char <= "Z" for char in letters)
             and not any(char in ")($&" for char in word)
             and (len(letters) > 1 or any(char in "<>/;" for char in word))
         ):
@@ -1010,7 +1014,7 @@ def _parse(
 
     if not value.split():
         raise UnsupportedQueryError("conversion input is empty after trimming surrounding spaces")
-    if source is None:
+    if source is None and value.isascii():
         _refuse_capitals_only_words(value.split())
     candidate = " ".join(split_words(value))
     left_out = left_out or _LeftOut(strict=True)
@@ -1420,10 +1424,11 @@ def _move_holam_to_bare_waw(word: str, letters: list[_HebrewLetter], left_out: _
         holder.vowel = None
         if holder.char == _HEBREW_WAW and typed_vowels[index - 2] is None:
             left_out.add(
+                word,
                 holder.vowel_at,
                 _HEBREW_POINTS["o"],
-                f"waw with holam before another waw in {word} can be read two ways, as plene holem "
-                "and waw (CAL `Ow`) or as waw and plene holem (CAL `wO`); it is not converted",
+                "before another waw it can be read two ways, as plene holem and waw (CAL `Ow`) or "
+                "as waw and plene holem (CAL `wO`)",
             )
         else:
             waw.vowel, waw.vowel_at = "o", holder.vowel_at
@@ -1439,31 +1444,35 @@ def _read_vowel_letters(word: str, letters: list[_HebrewLetter], left_out: _Left
             refusal = None
             if index == 0:
                 refusal = (
-                    f"waw with holam at the start of {word} has no consonant before it, so it is "
-                    "not plene holem (CAL `O`); a consonantal waw with holam is not converted"
+                    "a waw at the start of a word is not plene holem (CAL `O`), and CAL's pages "
+                    "show no consonantal waw with holam"
                 )
             elif letter.dagesh or after_vowel:
                 refusal = (
-                    f"waw with holam in {word} is a consonantal waw, not plene holem (CAL `O`), "
-                    "and a consonantal waw with holam is not converted: CAL's pages show no "
-                    "case of it"
+                    "it is on a consonantal waw, so it is not plene holem (CAL `O`), and CAL's "
+                    "pages show no consonantal waw with holam"
                 )
             if refusal is None:
                 letter.unit = "O"
             else:
                 letter.vowel = None
-                left_out.add(letter.vowel_at, _HEBREW_POINTS["o"], refusal)
-                if letter.dagesh:  # without its holam the waw would read as šureq
+                left_out.add(word, letter.vowel_at, _HEBREW_POINTS["o"], refusal)
+                if letter.dagesh:
                     letter.dagesh = False
-                    left_out.add(letter.dagesh_at, _HEBREW_DAGESH, refusal)
+                    left_out.add(
+                        word,
+                        letter.dagesh_at,
+                        _HEBREW_DAGESH,
+                        "without its holam the waw would read as šureq (CAL `U`)",
+                    )
         elif letter.char == _HEBREW_WAW and letter.dagesh and letter.vowel is None:
             if after_vowel:
                 letter.dagesh = False
                 left_out.add(
+                    word,
                     letter.dagesh_at,
                     _HEBREW_DAGESH,
-                    f"waw with dagesh in {word} has no vowel and follows a vowel, so it is "
-                    "not šureq (CAL `U`); it is not converted",
+                    "its waw has no vowel and follows a vowel, so it is not šureq (CAL `U`)",
                 )
             else:
                 letter.unit = "U"
@@ -1492,21 +1501,19 @@ def _parse_pointed_hebrew_word(word: str, left_out: _LeftOut) -> _ParsedWord:
     for index, char in _hebrew_chars(body):
         if char in _HEBREW_POINT_TO_VOWEL or char == _HEBREW_DAGESH:
             if not letters:
-                left_out.add(
-                    index, char, f"{_describe_character(char)} in {word} has no letter before it"
-                )
+                left_out.add(word, index, char, "it has no letter before it")
             elif char == _HEBREW_DAGESH:
                 if letters[-1].dagesh:
-                    left_out.add(index, char, f"{word} has more than one dagesh on one letter")
+                    left_out.add(word, index, char, "its letter has more than one dagesh")
                     continue
                 letters[-1].dagesh, letters[-1].dagesh_at = True, index
             elif letters[-1].vowel is not None:
-                left_out.add(index, char, f"{word} has more than one vowel point on one letter")
+                left_out.add(word, index, char, "its letter has more than one vowel point")
             else:
                 letters[-1].vowel, letters[-1].vowel_at = _HEBREW_POINT_TO_VOWEL[char], index
         elif char in _HEBREW_SHIN_SIN_DOTS:
             if not left_out.strict and not (letters and letters[-1].char == "ש"):
-                left_out.add(index, char, f"{_describe_character(char)} in {word} is not on a shin")
+                left_out.add(word, index, char, "it is not on a shin")
                 continue
             skeleton.append(char)
             positions.append(index)
@@ -1528,9 +1535,7 @@ def _parse_pointed_hebrew_word(word: str, left_out: _LeftOut) -> _ParsedWord:
     if end_signs == "־" and not any(
         letter.unit or letter.vowel not in {None, ":"} for letter in letters
     ):
-        left_out.add(
-            len(body), end_signs, f"{_MAQAF_NEEDS_A_VOWEL}; the maqaf of {word} is not converted"
-        )
+        left_out.add(word, len(body), end_signs, _MAQAF_NEEDS_A_VOWEL)
         end_signs = ""
     try:
         conversion = convert_to_cal_code(
@@ -1609,11 +1614,9 @@ def _parse_syriac_with_signs(value: str, left_out: _LeftOut) -> tuple[_ParsedWor
             if char != _SYRIAC_SYAME:
                 continue
             if index < letters[0]:
-                left_out.add(
-                    index, char, f"{_describe_character(char)} in {word} has no letter before it"
-                )
+                left_out.add(word, index, char, "it has no letter before it")
             elif syame:
-                left_out.add(index, char, f"{word} has more than one syame; one is read")
+                left_out.add(word, index, char, "its word has another syame, and one is read")
             else:
                 syame.add(index)
         conversion = convert_to_cal_code(
@@ -1702,7 +1705,7 @@ def _render_word(
     ``left_out`` takes them, and only if no reading can be written whole."""
 
     written, unconvertible = _write_readings(word.readings, target, style)
-    if not written and left_out is not None and not left_out.strict:
+    if not written and left_out is not None:
         written, unconvertible = _write_readings(word.readings, target, style, left_out, word)
     outputs: list[str] = []
     target_ambiguities: dict[tuple[int, str, tuple[str, ...]], TargetAmbiguity] = {}
@@ -1776,7 +1779,9 @@ def _write_readings(
         if left_out is not None and word is not None:
             for index, token, reason in dropped:
                 character, name = _sign_as_typed(token, word.original[index])
-                left_out.add(index, character, reason or _no_form(token, target), name=name)
+                left_out.add(
+                    word.original, index, character, reason or _no_form(token, target), name=name
+                )
     return written, unconvertible
 
 

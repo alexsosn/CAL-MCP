@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import html
 import re
+import time
 import unicodedata
 from pathlib import Path
 
@@ -390,6 +391,25 @@ def test_capitals_only_word_is_not_taken_for_cal_code(value: str) -> None:
     # ETCBC and SEDRA write every letter as a capital: TPT is ETCBC's תפת (#423).
     with pytest.raises(UnsupportedQueryError, match="ETCBC"):
         convert_script(value, target=S.HEBREW, strict=True)
+
+
+def test_capitals_only_word_is_found_inside_quotation_marks() -> None:
+    with pytest.raises(UnsupportedQueryError, match="ETCBC"):
+        convert_script("“TPT” mlk)", target=S.HEBREW)
+
+
+def test_capitals_beside_another_script_are_only_an_unconverted_word() -> None:
+    result = convert_script("MT מלכא", target=S.CAL_CODE)
+    assert [word.candidates for word in result.words] == [(), ("mlk)",)]
+
+
+@pytest.mark.parametrize(
+    "value", ["כ" + "ַ" * 20_000, "k" + "~" * 20_000, "כ" + "֑" * 20_000], ids="abc"
+)
+def test_long_run_of_left_out_signs_takes_linear_time(value: str) -> None:
+    started = time.perf_counter()
+    assert len(_word(value).omitted) >= 19_999
+    assert time.perf_counter() - started < 5
 
 
 @pytest.mark.parametrize(

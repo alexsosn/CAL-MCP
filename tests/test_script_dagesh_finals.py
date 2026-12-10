@@ -213,8 +213,8 @@ def test_misplaced_shureq_or_plene_holem_fails_closed(value: str, message: str) 
         ("וֹּ", "consonantal waw"),
         ("קוֹּל", "consonantal waw"),
         ("בוּוֹ", "consonantal waw"),  # after šureq, which is a vowel
-        ("וֹלָד", "start of וֹלָד"),
-        ("וֹו", "start of וֹו"),
+        ("וֹלָד", "in וֹלָד .*start of a word"),
+        ("וֹו", "in וֹו .*start of a word"),
         ("הוֹּו", "two ways"),
         ("הַוֹּו", "not šureq"),
     ],
