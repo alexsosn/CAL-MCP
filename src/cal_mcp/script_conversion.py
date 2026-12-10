@@ -16,6 +16,7 @@ from enum import StrEnum
 from itertools import product
 
 from cal_mcp.normalization import (
+    _CAL_CODE_ALLOWED,
     _MANDAIC_TO_CAL_CODE,
     _MAX_CANDIDATES_PER_WORD,
     AmbiguousQueryError,
@@ -859,8 +860,8 @@ def _tokenize_cal_code(code: str) -> tuple[tuple[tuple[str, ...], ...], tuple[st
         )
     jewish = tuple(slot[0] for slot in slots)
     syriac = tuple(slot[-1] for slot in slots)
-    for position, token in enumerate(jewish):
-        if token in _FINAL_CAPITALS and not _is_last(jewish, position):
+    for token, last in zip(jewish, _last_letters(jewish), strict=True):
+        if token in _FINAL_CAPITALS and not last:
             raise UnsupportedQueryError(
                 f"CAL `{token}` ({_LETTER_NAMES[token]}) in {code} stands inside a word: CAL's "
                 "text pages write it at the end of a word, and how CAL renders it inside one "
@@ -882,7 +883,8 @@ def _tokenize_cal_code(code: str) -> tuple[tuple[tuple[str, ...], ...], tuple[st
 def _pointing_error(tokens: tuple[str, ...], code: str) -> str | None:
     """Jewish Aramaic pointing: a consonant, its dagesh, then at most one vowel code.
 
-    šureq `U` and plene holem `O` are a waw: at the start or after a consonant without a vowel.
+    šureq `U` and plene holem `O` are a waw after a consonant without a vowel. Only `U` also
+    stands at the start of a word.
     """
 
     previous = "start"  # start, consonant, dagesh, vowel, vowel letter or other
@@ -897,6 +899,8 @@ def _pointing_error(tokens: tuple[str, ...], code: str) -> str | None:
             vowel = token[len(_VOWEL_PREFIX) :]
             if previous in {"vowel", "vowel letter"}:
                 return f"CAL vowel code `{vowel}` ({_VOWEL_NAMES[vowel]}) in {code} follows a vowel"
+            if vowel == "O" and previous not in {"consonant", "dagesh"}:
+                return f"{_vowel_label(token)} in {code} does not follow a consonant"
             previous = "vowel letter"
         elif _is_vowel_token(token):
             vowel = token[len(_VOWEL_PREFIX) :]
@@ -934,6 +938,12 @@ def _split_words(value: str) -> tuple[str, ...]:
 def _parse_cal_code_with_final_capitals(value: str, candidate: str) -> tuple[_ParsedWord, ...]:
     """CAL code with CAL's capital final letters, which cal_convert_to_code does not take."""
 
+    for word in _split_words(candidate):
+        for char in word:
+            if char not in _CAL_CODE_ALLOWED and char not in _FINAL_CAPITALS:
+                raise UnsupportedQueryError(
+                    f"query is not valid cal_code input: {_describe_character(char)} in {word}"
+                )
     lowered = candidate.translate(_LOWERED_FINAL_CAPITALS)
     try:
         conversion = convert_to_cal_code(lowered, representation=InputRepresentation.CAL_CODE)
@@ -1036,11 +1046,10 @@ def _move_holam_to_bare_waw(
         bare_waw = bases[index] == _HEBREW_WAW and vowels[index] is None and not dageshes[index]
         if not bare_waw or vowels[index - 1] != "o":
             continue
-        if (
-            bases[index - 1] == _HEBREW_WAW
-            and not dageshes[index - 1]
-            and (index == 1 or vowels[index - 2] is None)
-        ):
+        waw_before = bases[index - 1] == _HEBREW_WAW
+        if waw_before and index == 1:
+            continue  # refused below: a word-initial waw with holam
+        if waw_before and vowels[index - 2] is None:
             raise UnsupportedQueryError(
                 f"waw with holam before another waw in {word} can be read two ways, as plene holem "
                 "and waw (CAL `Ow`) or as waw and plene holem (CAL `wO`); it is not converted"
@@ -1060,6 +1069,11 @@ def _hebrew_vowel_letters(
     for base, vowel, dagesh in zip(bases, vowels, dageshes, strict=True):
         unit: str | None = None
         if base == _HEBREW_WAW and vowel == "o":
+            if not units:
+                raise UnsupportedQueryError(
+                    f"waw with holam at the start of {word} has no consonant before it, so it is "
+                    "not plene holem (CAL `O`); a consonantal waw with holam is not converted"
+                )
             if dagesh or after_vowel:
                 raise UnsupportedQueryError(
                     f"waw with holam in {word} is a consonantal waw, not plene holem (CAL `O`), "
@@ -1112,6 +1126,11 @@ def _parse_pointed_hebrew(value: str) -> tuple[_ParsedWord, ...]:
                 positions.append(index)
             elif _HEBREW_MARK_RANGE[0] <= char <= _HEBREW_MARK_RANGE[1]:
                 raise UnsupportedQueryError(_hebrew_mark_refusal(char, word))
+            elif not "א" <= char <= "ת":
+                raise UnsupportedQueryError(
+                    f"{_describe_character(char)} in {word} is not converted: pointed Hebrew is "
+                    "read as Hebrew letters, vowel points and dagesh"
+                )
             else:
                 skeleton.append(char)
                 positions.append(index)
@@ -1157,7 +1176,7 @@ def _parse_pointed_hebrew(value: str) -> tuple[_ParsedWord, ...]:
                 tuple(
                     CalCodeAmbiguity(
                         index=positions[ambiguity.index],
-                        input=ambiguity.input,
+                        input=word[positions[ambiguity.index]],  # as typed, such as U+FB49
                         cal_codes=ambiguity.cal_codes,
                     )
                     for ambiguity in consonants.ambiguities
@@ -1290,6 +1309,7 @@ def _render_letters(
 
     slots: list[tuple[int, tuple[str, ...]]] = []
     pointed = any(letter == _DAGESH or _is_vowel_token(letter) for letter in letters)
+    last = _last_letters(letters)
     index = 0
     while index < len(letters):
         letter = letters[index]
@@ -1303,31 +1323,14 @@ def _render_letters(
             slots.append((index, (_MANDAIC["k"] + _MANDAIC[_M_DUSHENNA], _MANDAIC_KAD)))
             index += 2
             continue
-        if (
-            target is ConversionScript.HEBREW
-            and letter == _VOWEL_PREFIX + "o"
-            and _previous_letter(letters, index) == "w"
-        ):
-            raise _NoTargetLetterError(
-                "holem on a consonantal waw is not written: Hebrew waw with holam reads as plene "
-                "holem (CAL `O`), and CAL's pages show no other spelling"
-            )
-        if (
-            target is ConversionScript.HEBREW
-            and letter in {_VOWEL_PREFIX + "o", _VOWEL_PREFIX + "O"}
-            and letters[index + 1 : index + 2] == ("w",)
-            and not any(_is_mark_token(mark) for mark in letters[index + 2 : index + 3])
-        ):
-            raise _NoTargetLetterError(
-                f"{_vowel_label(letter)} before a waw without a vowel is not written: the Hebrew "
-                "would read as plene holem on that waw (CAL `O`)"
-            )
+        if target is ConversionScript.HEBREW:
+            _check_hebrew_reads_back(letters, index)
         if target is ConversionScript.HEBREW and letter == "$" and pointed:
             # CAL's pointed Hebrew writes shin with its dot (U+FB2A, R-112).
             slots.append((index, (_HEBREW["$"] + _HEBREW_SHIN_DOT,)))
             index += 1
             continue
-        final = _is_last(letters, index)
+        final = last[index]
         if target is ConversionScript.HEBREW and (
             index == 0 or letters[index - 1] == _COMPOUND_JOINER
         ):
@@ -1339,25 +1342,56 @@ def _render_letters(
     return slots
 
 
-def _previous_letter(letters: tuple[str, ...], index: int) -> str | None:
-    """The token before ``index``, past a dagesh."""
+def _check_hebrew_reads_back(letters: tuple[str, ...], index: int) -> None:
+    """Refuse the waws that Hebrew would turn into another vowel letter when read again."""
 
-    for position in range(index - 1, -1, -1):  # no slice: words can be long
-        if letters[position] != _DAGESH:
-            return letters[position]
-    return None
+    letter = letters[index]
+    following = letters[index + 1] if index + 1 < len(letters) else None
+    after_next = letters[index + 2] if index + 2 < len(letters) else None
+    if (
+        letter == "w"
+        and following == _DAGESH
+        and not (after_next is not None and _is_mark_token(after_next))
+    ):
+        raise _NoTargetLetterError(
+            "a waw with dagesh and no vowel (CAL `w.`) is not written: Hebrew would read it as "
+            "šureq (CAL `U`)"
+        )
+    if letter == _VOWEL_PREFIX + "o" and (
+        letters[index - 1] == "w"
+        or (letters[index - 1] == _DAGESH and index > 1 and letters[index - 2] == "w")
+    ):
+        raise _NoTargetLetterError(
+            "holem on a consonantal waw is not written: Hebrew waw with holam reads as plene "
+            "holem (CAL `O`), and CAL's pages show no other spelling"
+        )
+    if (
+        letter in {_VOWEL_PREFIX + "o", _VOWEL_PREFIX + "O"}
+        and following == "w"
+        and not (after_next is not None and _is_mark_token(after_next))
+    ):
+        raise _NoTargetLetterError(
+            f"{_vowel_label(letter)} before a waw without a vowel is not written: the Hebrew "
+            "would read as plene holem on that waw (CAL `O`)"
+        )
 
 
-def _is_last(letters: tuple[str, ...], index: int) -> bool:
-    """Whether no consonant follows ``index`` before the end of the word or of its part."""
+def _last_letters(letters: tuple[str, ...]) -> list[bool]:
+    """Per token, whether no letter follows it before the end of the word or of its part.
 
-    for position in range(index + 1, len(letters)):  # no slice: words can be long
-        following = letters[position]
-        if following == _COMPOUND_JOINER:
-            return True
-        if not _is_mark_token(following):
-            return False
-    return True
+    One backward pass: asking per token would take time in the square of a word's length.
+    """
+
+    last: list[bool] = []
+    open_end = True  # no letter seen yet, from the right, in this part
+    for token in reversed(letters):
+        if token == _COMPOUND_JOINER:
+            open_end = True
+        last.append(open_end)
+        if token != _COMPOUND_JOINER and not _is_mark_token(token):
+            open_end = False
+    last.reverse()
+    return last
 
 
 def _render_letter(

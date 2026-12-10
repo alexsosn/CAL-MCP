@@ -6,6 +6,9 @@ CAL's own pages fix these mappings: the CAL code (cset=R) and the Hebrew (cset=H
 
 from __future__ import annotations
 
+import contextlib
+import itertools
+import time
 import unicodedata
 from datetime import UTC, datetime
 from pathlib import Path
@@ -200,7 +203,12 @@ def test_shureq_and_plene_holem_keep_a_final_letter_before_them_ordinary() -> No
     [
         ("kaOl", "follows a vowel"),
         ("kUa", "does not follow a consonant"),
+        ("kUO", "follows a vowel"),
         ("kwol", "consonantal waw"),
+        ("kw.ol", "consonantal waw"),
+        # CAL's pages show `O` only after a consonant (R-112).
+        ("OlAd", "does not follow a consonant"),
+        ("k@OlAd", "does not follow a consonant"),
     ],
 )
 def test_misplaced_shureq_or_plene_holem_fails_closed(value: str, message: str) -> None:
@@ -214,11 +222,47 @@ def test_misplaced_shureq_or_plene_holem_fails_closed(value: str, message: str) 
         ("מִצְוֹת", "consonantal waw"),  # holam on a waw after a vowel
         ("וֺ", "HOLAM HASER"),
         ("וֹּ", "consonantal waw"),
+        ("קוֹּל", "consonantal waw"),
+        ("בוּוֹ", "consonantal waw"),  # after šureq, which is a vowel
+        ("וֹלָד", "start of וֹלָד"),
+        ("וֹו", "start of וֹו"),
+        ("הוֹּו", "two ways"),
+        ("הַוֹּו", "not šureq"),
     ],
 )
 def test_consonantal_waw_with_holam_fails_closed(value: str, message: str) -> None:
     with pytest.raises(UnsupportedQueryError, match=message):
         convert_script(value, target=S.CAL_CODE)
+
+
+@pytest.mark.parametrize("value", ["צִוּוּי", "בוּוּל", "קֹלוֹוּ"])
+def test_waw_with_dagesh_after_a_vowel_is_not_shureq(value: str) -> None:
+    with pytest.raises(UnsupportedQueryError, match="not šureq"):
+        convert_script(value, target=S.CAL_CODE)
+
+
+@pytest.mark.parametrize("code", ["hw.", "bw.l", "w.b", "w.", "ciw.Uy", "kw.@b"])
+def test_waw_with_dagesh_and_no_vowel_is_not_written_in_hebrew(code: str) -> None:
+    # Hebrew waw with dagesh and no vowel is šureq: הוּ would read back as `hU`.
+    with pytest.raises(UnsupportedQueryError, match="šureq"):
+        convert_script(code, target=S.HEBREW, source=S.CAL_CODE)
+
+
+def test_hebrew_written_from_cal_code_reads_back_as_the_same_code() -> None:
+    # Every CAL-code word of up to four signs around waw, dagesh, shewa, holem and šureq.
+    written = 0
+    for length in range(1, 5):
+        for signs in itertools.product("wb$.:oaUO", repeat=length):
+            code = "".join(signs)
+            try:
+                (word,) = convert_script(code, target=S.HEBREW, source=S.CAL_CODE).words
+            except UnsupportedQueryError:
+                continue
+            for hebrew in word.candidates:
+                (back,) = convert_script(hebrew, target=S.CAL_CODE, source=S.HEBREW).words
+                assert code in back.candidates, (code, hebrew, back.candidates)
+                written += 1
+    assert written > 1000
 
 
 @pytest.mark.parametrize("target", [S.SYRIAC, S.UNICODE_TRANSLITERATION, S.PALEO_HEBREW])
@@ -288,8 +332,51 @@ def test_presentation_form_shin_reads_as_shin_with_its_dot() -> None:
     assert _word("שׁלם", S.CAL_CODE)["candidates"] == ["$lm"]
 
 
-def test_presentation_form_letter_with_dagesh_reads_as_letter_and_dagesh() -> None:
-    assert _word("כּל", S.CAL_CODE)["candidates"] == ["k.l"]
+@pytest.mark.parametrize(
+    ("value", "code"),
+    [
+        ("\ufb3bל", "k.l"),  # kaph with dagesh
+        ("כ\ufb35ל", "kUl"),  # waw with dagesh
+        ("י\ufb4bם", "yOm"),  # waw with holam
+        ("\ufb2bם", "&m"),  # shin with sin dot
+        ("\ufb2cם", "$.m"),  # shin with dagesh and shin dot
+    ],
+)
+def test_presentation_form_reads_as_its_letter_and_points(value: str, code: str) -> None:
+    assert _word(value, S.CAL_CODE)["candidates"] == [code]
+
+
+def test_ambiguous_presentation_form_is_reported_as_typed() -> None:
+    # U+FB49 is shin with dagesh and no shin or sin dot.
+    word = _word("ב\ufb49", S.CAL_CODE)
+    assert word["candidates"] == ["b$.", "b&."]
+    assert word["source_ambiguities"] == [{"index": 1, "input": "\ufb49", "cal_codes": ["$", "&"]}]
+
+
+def test_shin_keeps_its_dot_when_dagesh_is_the_only_point() -> None:
+    assert _word("$.m", S.HEBREW, source="cal_code")["candidates"] == [_nfc("\u05e9\u05c1\u05bcם")]
+
+
+@pytest.mark.parametrize(
+    ("value", "message"),
+    [
+        ("mLK", r"U\+004C LATIN CAPITAL LETTER L in mLK"),
+        ("מַלך,", r"U\+002C COMMA in מַלך,"),
+        ("רַב״י", r"U\+05F4 HEBREW PUNCTUATION GERSHAYIM in רַב״י"),
+    ],
+)
+def test_refusal_quotes_the_word_as_given(value: str, message: str) -> None:
+    with pytest.raises(UnsupportedQueryError, match=message):
+        convert_script(value, target=S.HEBREW if value.isascii() else S.CAL_CODE)
+
+
+@pytest.mark.parametrize("value", ["k" + ":" * 20_000, "k" + "." * 20_000], ids=[":", "."])
+def test_long_run_of_marks_takes_linear_time(value: str) -> None:
+    # 8,000 marks took 22 s when every mark was checked against the rest of the word.
+    started = time.perf_counter()
+    with contextlib.suppress(UnsupportedQueryError):
+        convert_script(value, target=S.CAL_CODE, source=S.CAL_CODE)
+    assert time.perf_counter() - started < 5
 
 
 def test_presentation_ligature_without_canonical_decomposition_fails_closed() -> None:
@@ -333,6 +420,8 @@ def test_holam_before_a_bare_waw_is_plene_holem(hebrew: str, code: str) -> None:
 )
 def test_only_a_bare_waw_takes_the_holam(hebrew: str, code: str) -> None:
     assert convert_script(hebrew, target=S.CAL_CODE).words[0].candidates == (code,)
+    (back,) = convert_script(code, target=S.HEBREW, source=S.CAL_CODE).words
+    assert convert_script(back.candidates[0], target=S.CAL_CODE).words[0].candidates == (code,)
 
 
 def test_waw_with_holam_before_a_bare_waw_fails_closed_without_a_vowel_before_it() -> None:

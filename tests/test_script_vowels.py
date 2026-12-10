@@ -6,12 +6,13 @@ with the one Unicode Hebrew point of the same name (R-111). Everything else fail
 
 from __future__ import annotations
 
+import time
 import unicodedata
 
 import pytest
 
 from cal_mcp.normalization import UnsupportedQueryError
-from cal_mcp.script_conversion import ConversionScript, _is_last, convert_script
+from cal_mcp.script_conversion import ConversionScript, _last_letters, convert_script
 
 S = ConversionScript
 
@@ -210,13 +211,17 @@ def test_one_letter_word_with_a_vowel_keeps_the_ordinary_letter(hebrew: str, cod
     assert convert_script(code, target=S.HEBREW, source=S.CAL_CODE).words[0].candidates == (hebrew,)
 
 
-def test_finding_the_last_letter_does_not_copy_the_rest_of_the_word() -> None:
-    # A slice per letter made one long word take time in the square of its length: 39 s for
-    # 200,000 letters.
-    class Unsliceable(tuple[str, ...]):
-        def __getitem__(self, key: object) -> str:  # type: ignore[override]
-            assert not isinstance(key, slice)
-            return super().__getitem__(key)  # type: ignore[index]
+def test_last_letter_of_each_part_is_found_past_its_marks() -> None:
+    letters = ("k", "vowel:a", "m", "vowel::", "@", "n", "vowel:i")
+    last = _last_letters(letters)
+    assert [last[index] for index in (0, 2, 5)] == [False, True, True]
 
-    letters = Unsliceable(("k", "vowel:a", "m", "vowel::"))
-    assert [_is_last(letters, index) for index in (0, 2)] == [False, True]
+
+@pytest.mark.parametrize("value", ["b" * 100_000, "בַ" * 50_000], ids=["code", "pointed"])
+def test_long_word_takes_linear_time(value: str) -> None:
+    # 200,000 letters took 39 s when the time grew with the square of the length. The limit is
+    # far above the linear time (under a second) and far below the quadratic one.
+    target = S.HEBREW if value.isascii() else S.CAL_CODE
+    started = time.perf_counter()
+    convert_script(value, target=target)
+    assert time.perf_counter() - started < 5

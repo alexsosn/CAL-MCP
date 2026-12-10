@@ -147,7 +147,7 @@ The converter was tested on words from other Aramaic sources (R-113). Use their 
 
 A refusal names the character that stands in the way. For Syriac marks it also gives the word without them. CAL-MCP does not remove them itself, because syame, for example, marks a plural.
 
-Give an ETCBC or SEDRA word in ASCII and it is usually refused, because CAL code has few capital letters. A few words consist only of letters that CAL code also has, such as ETCBC `TPT` (תפת), and those are read as CAL code. Support for these sources is planned in #420 (accents and punctuation), #421 (maqaf), #422 (Syriac points) and #423 (ETCBC and SEDRA codes).
+Give an ETCBC or SEDRA word in ASCII and it is usually refused, because CAL code has few capital letters. A few words consist only of letters that CAL code also has, such as ETCBC `TPT` (תפת), and those are read as CAL code. The Accordance code of the DSS corpus (`glypho`) is lower case like CAL code, and about one Aramaic word in ten is read wrongly without a warning: its `bo` is בע, but CAL's `bo` is `b` with holem. Do not pass that code to this tool; use `glyph`. Support for these sources is planned in #420 (accents and punctuation), #421 (maqaf), #422 (Syriac points) and #423 (ETCBC, SEDRA and Accordance codes).
 
 ## Transliteration styles
 
@@ -183,7 +183,7 @@ Vowels and dagesh convert between CAL code and Hebrew only. CAL's coding page ([
 | `O` | plene holem | וֹ waw with U+05B9 |
 
 - In CAL code, a consonant is followed by its dagesh, if it has one, and then by at most one vowel; anything else fails. `):elAhA)` gives אֱלָהָא, `k.:(aN` gives כְּעַן, and back.
-- `U` and `O` are a waw. They stand at the start of a word or after a consonant without a vowel: `Um:dinAN` gives וּמְדִנָן, `yOmAt` gives יוֹמָת. In Hebrew, a waw with dagesh and no vowel reads as `U`; a waw with dagesh and a vowel is a consonant, `w.` and the vowel (`gaw.ah.`, בְּגַוַּהּ). A waw with holam reads as `O`. So does a holam on the letter before a waw that has no point of its own, which is how ETCBC's texts write it (יֹומָת and יוֹמָת both give `yOmAt`). Hebrew output puts the holam on the waw, as CAL does.
+- `U` and `O` are a waw after a consonant without a vowel: `yOmAt` gives יוֹמָת. Only `U` also stands at the start of a word: `Um:dinAN` gives וּמְדִנָן. In Hebrew, a waw with dagesh and no vowel reads as `U`; a waw with dagesh and a vowel is a consonant, `w.` and the vowel (`gaw.ah.`, בְּגַוַּהּ). A waw with holam reads as `O`. So does a holam on the letter before a waw that has no point of its own, which is how ETCBC's texts write it (יֹומָת and יוֹמָת both give `yOmAt`). Hebrew output puts the holam on the waw, as CAL does.
 - Hebrew points are read in any order and written in Unicode's canonical order. The final-letter rule looks past them (`l:kA` gives לְךָ), but not past `U` or `O`, which are letters in Hebrew (`mlkU` gives מלכוּ).
 - In a pointed word, Hebrew writes shin with its shin dot (שׁ), as CAL's pointed Hebrew does; an unpointed word keeps the bare ש of CAL's unpointed rendering. Hebrew presentation forms, such as the precomposed שׁ (U+FB2A) on CAL's own Hebrew pages, are read as the letter and its points.
 - CAL's coding page also lists `:` and `.` among the Syriac diacritics, as syame and the supralinear point. A word with a bare `:` or `.` is therefore read two ways: with Jewish Aramaic pointing throughout (shewa, dagesh) and with Syriac diacritics throughout (syame, supralinear point). Hebrew writes the first reading, and the second is listed under `unconvertible`. CAL code writes `:` and `.` either way.
@@ -191,7 +191,8 @@ Vowels and dagesh convert between CAL code and Hebrew only. CAL's coding page ([
 
 These fail with a message naming the character, and are never dropped silently:
 
-- A consonantal waw with holam: Hebrew `וֹ` after a vowel (as in מִצְוֹת), or with a dagesh, holam haser for vav (U+05BA), and CAL code `wo`. CAL's pages show no case of it, and Hebrew waw with holam reads back as `O`.
+- A consonantal waw with holam: Hebrew `וֹ` after a vowel (as in מִצְוֹת), at the start of a word, or with a dagesh, holam haser for vav (U+05BA), and CAL code `wo`. CAL's pages show no case of it, and Hebrew waw with holam reads back as `O`. CAL code with `O` at the start of a word is refused too.
+- A waw with dagesh and no vowel where it is not šureq: Hebrew `וּ` after a vowel (as in יִשְׁתַּחֲוּוּ), and CAL code `w.` without a vowel written to Hebrew (`hw.`), because הוּ reads back as `hU`.
 - A holem before a waw without a point, where Hebrew would change its meaning: CAL code `ow` or `Ow` written to Hebrew, and Hebrew הוֹו, which can be `hOw` or `hwO`.
 - Qameṣ qaṭan (U+05C7), meteg, rafe, cantillation and Hebrew punctuation, including maqaf (CAL `+`) and sof pasuq (CAL `%`). Words joined by maqaf must be written as separate words. CAL's `:A` for ḥaṭef qameṣ, seen once inside a maqaf word, is refused as two vowels. Maqaf and `:A` are planned in #421, accents and meteg in #420.
 - Every vowel or dagesh written to a target other than CAL code or Hebrew, and every Syriac vowel sign. CAL's coding page gives no Syriac vowel codes. Its other Syriac diacritics (`_`, `~`, `+`, `'`, `F`) and editorial signs are refused too.
