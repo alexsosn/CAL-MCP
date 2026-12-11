@@ -33,23 +33,36 @@ SCRIPT_CONVERSION_CASE = SmokeCase(
     needs_provenance=False,
 )
 
-_EXPECTED_FIELDS: Mapping[str, object] = {
+# The whole documented result except the notice, whose wording may change; it must still say
+# that this is not CAL's rendering.
+_EXPECTED_PAYLOAD: Mapping[str, object] = {
     "original": "מלכא",
     "source": "hebrew",
     "target": "syriac",
+    "transliteration_style": None,
     "complete": True,
     "local_conversion": True,
     "omitted_signs": [],
-}
-_EXPECTED_WORD: Mapping[str, object] = {
-    "original": "מלכא",
-    "candidates": ["ܡܠܟܐ"],
-    "cal_code_candidates": ["mlk)"],
-    "unconvertible": [],
-    "omitted": [],
-    "error": None,
+    "words": [
+        {
+            "original": "מלכא",
+            "candidates": ["ܡܠܟܐ"],
+            "cal_code_candidates": ["mlk)"],
+            "source_ambiguities": [],
+            "target_ambiguities": [],
+            "unconvertible": [],
+            "omitted": [],
+            "error": None,
+        }
+    ],
 }
 _NOTICE_MARKER = "not CAL's rendering"
+
+
+def _canonical(value: object) -> str:
+    """JSON text, so that ``1`` never passes for ``true`` and key order does not matter."""
+
+    return json.dumps(value, ensure_ascii=False, sort_keys=True)
 
 
 def evaluate_conversion_result(tool: Tool, result: CallToolResult) -> SmokeOutcome:
@@ -69,15 +82,11 @@ def evaluate_conversion_result(tool: Tool, result: CallToolResult) -> SmokeOutco
         return SmokeOutcome(name, "harness", "MCP output schema mismatch")
     if result.is_error:
         return SmokeOutcome(name, "harness", "the conversion failed")
-    if any(payload.get(field) != value for field, value in _EXPECTED_FIELDS.items()):
-        return SmokeOutcome(name, "harness", "not the documented conversion")
     notice = payload.get("notice")
     if not isinstance(notice, str) or _NOTICE_MARKER not in notice:
         return SmokeOutcome(name, "harness", "missing local-conversion notice")
-    words = payload.get("words")
-    if not isinstance(words, list) or len(words) != 1 or not isinstance(words[0], dict):
-        return SmokeOutcome(name, "harness", "not the documented conversion")
-    if any(words[0].get(field) != value for field, value in _EXPECTED_WORD.items()):
+    rest = {field: value for field, value in payload.items() if field != "notice"}
+    if _canonical(rest) != _canonical(_EXPECTED_PAYLOAD):
         return SmokeOutcome(name, "harness", "not the documented conversion")
     return SmokeOutcome(name, "ok", "local conversion without a CAL request")
 

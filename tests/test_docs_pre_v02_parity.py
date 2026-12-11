@@ -64,21 +64,22 @@ def test_getting_started_distinguishes_new_bibliography_from_published_v01() -> 
 def test_public_integration_docs_distinguish_merged_agora_from_unpublished_marketplace() -> None:
     # The README leaves Agora out: a new user installs CAL-MCP directly.
     assert "agora" not in _doc("README.md").lower()
+    # The other pages point to the handoff page, which states the merged registration and the
+    # unpublished marketplace release.
     for path in (
         "docs/index.md",
         "docs/limitations.md",
         "docs/integrations/standalone-mcp.md",
     ):
         content = _doc(path).lower()
-        assert "agora" in content, path
-        assert "merged" in content, path
-        assert "candidate v1.1" in content, path
-        if path == "docs/index.md":
-            assert "marketplace release is separate" in content, path
-        else:
-            assert "not yet published" in content or "not published" in content, path
+        assert "agora.md" in content, path
+        assert "does not need agora" in content, path
         assert "deferred to issue #16" not in content, path
         assert "optional future discovery" not in content, path
+    handoff = _doc("docs/integrations/agora.md").lower()
+    assert "merged" in handoff
+    assert "candidate v1.1" in handoff
+    assert "not yet published" in handoff
 
 
 def test_release_checklist_keeps_publication_separate_from_docs_merge() -> None:

@@ -27,7 +27,7 @@ python -m pip install "cal-mcp==0.4.0"
 
 If pip refuses with an "externally managed environment" error, install it with [pipx](https://pipx.pypa.io/) instead: `pipx install "cal-mcp==0.4.0"`. Check that it worked with `cal-mcp --version`.
 
-**2. Add it to your AI assistant.** CAL-MCP is a local (stdio) server started with the command `cal-mcp` and no arguments.
+**2. Add it to your AI assistant.** Your assistant starts CAL-MCP itself, with the command `cal-mcp` and no arguments. Client settings that ask for a server type call this `stdio`.
 
 - Claude Code: `claude mcp add --scope user cal-mcp -- cal-mcp`
 - Codex: `codex mcp add cal-mcp -- cal-mcp`

@@ -23,6 +23,19 @@ flowchart TB
 
 Normal CI must pass with outbound CAL access unavailable.
 
+### Running the checks
+
+From a development checkout (`python -m pip install -e ".[dev]"`), run the deterministic repository gates:
+
+```bash
+ruff check .
+ruff format --check .
+mypy
+pytest
+```
+
+The normal suite uses reduced fixtures and mocked transports; it must not rely on CAL availability. Normal CI runs it on Python 3.11 and 3.14.
+
 ## 2. TDD rule
 
 For behavior changes:

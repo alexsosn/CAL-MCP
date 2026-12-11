@@ -7,9 +7,7 @@ The current release is [v0.4.0](https://github.com/alexsosn/CAL-MCP/releases/tag
 - Python 3.11 or newer;
 - network access to `https://cal.huc.edu/` when a CAL-backed tool is actually called.
 
-Importing or introspecting the server does not contact CAL. Normal automated tests are offline.
-
-Normal CI covers Python 3.11 and 3.14.
+Installing or starting CAL-MCP does not contact CAL.
 
 ## Install the released package
 
@@ -19,54 +17,38 @@ Install the exact current release:
 python -m pip install "cal-mcp==0.4.0"
 ```
 
-Avoid an unpinned install when reproducible integration metadata is required.
+If pip refuses with an "externally managed environment" error, install it with [pipx](https://pipx.pypa.io/) instead: `pipx install "cal-mcp==0.4.0"`.
 
 Do not use a release before 0.2.2: earlier releases do not fully follow CAL's published [Automated Access Policy](https://cal.huc.edu/automated-access.html). If you must stay on one, make one call at a time, leave at least 10 seconds between the end of one word-analysis, KWIC or concordance call and the start of the next, and stop after any HTTP 403 or 429.
 
-## Install from a repository checkout
+## Add CAL-MCP to your assistant
 
-To use source that is not on PyPI yet, clone the repository and install it:
+Your assistant starts CAL-MCP itself whenever it needs it, with the command `cal-mcp` and no arguments. Client settings that ask for a server type call this `stdio`.
 
-```bash
-git clone https://github.com/alexsosn/CAL-MCP.git
-cd CAL-MCP
-python -m pip install .
-```
+- Claude Code: `claude mcp add --scope user cal-mcp -- cal-mcp`
+- Codex: `codex mcp add cal-mcp -- cal-mcp`
+- Claude Desktop, Cursor and other clients configured with JSON: add this to the client's MCP settings file.
 
-For development, install it editable with the development tools instead:
+  ```json
+  {
+    "mcpServers": {
+      "cal-mcp": { "command": "cal-mcp" }
+    }
+  }
+  ```
 
-```bash
-python -m pip install -e ".[dev]"
-```
+Desktop apps often cannot find commands installed by pip. If the client reports that `cal-mcp` was not found, use its full path, which `which cal-mcp` (macOS, Linux) or `where.exe cal-mcp` (Windows) prints. Restart the client afterwards.
 
-The `dev` extra installs Ruff, mypy, pytest, and the release build tooling used by repository validation. Runtime dependencies are declared separately in `pyproject.toml`.
-
-## Start the stdio server
-
-The installed command is:
+To check the installation without starting the server:
 
 ```bash
-cal-mcp
-```
-
-The equivalent module entry point is:
-
-```bash
-python -m cal_mcp
-```
-
-Both start the same local MCP server over stdio. Run without arguments, the command waits silently for an MCP client on stdin; it is normally launched by your MCP client rather than typed into a terminal. CAL-MCP does not require Agora to run.
-
-To check an installation without starting the server:
-
-```bash
-cal-mcp --version   # prints "cal-mcp <version>" and exits
+cal-mcp --version   # prints "cal-mcp 0.4.0" and exits
 cal-mcp --help      # prints usage and exits
 ```
 
-Any other argument, including one combined with `--help` or `--version` and abbreviations such as `--vers`, prints the usage to stderr and exits with status 2 without starting the server.
+Run on its own, `cal-mcp` waits silently for an assistant to connect; you do not normally start it yourself. `python -m cal_mcp` starts the same server. CAL-MCP does not need Agora; see [Agora integration](integrations/agora.md) if you meet it there.
 
-See [Standalone MCP](integrations/standalone-mcp.md) for the client/process boundary and [Configuration](configuration.md) for request-policy defaults.
+See [Standalone MCP](integrations/standalone-mcp.md) for the launch contract and [Configuration](configuration.md) for request-policy defaults.
 
 ### Optional: your CAL API key
 
@@ -95,26 +77,23 @@ See the runnable [standalone MCP proxy example](integrations/standalone-mcp.md#p
 for `env=os.environ.copy()` and the security considerations when forwarding
 the parent environment. Avoid placing proxy credentials in logs or issue reports.
 
-## Release validation
+## Install from a repository checkout
 
-A release is published to PyPI only from its tag, after the release pipeline passes. It builds one wheel and one source distribution, installs each in a fresh environment and checks that the installed `cal-mcp` reports the release version and the 39-tool MCP surface. The exact wheel is then installed again without a source checkout and must pass two offline checks (`cal_token_analysis_api` without a key, and one `cal_convert_script` conversion, neither contacting CAL) and 47 bounded live scenarios that cover every other tool against CAL. The [release checklist](../wiki/release-checklist.md) records each release's evidence.
-
-## Development checks
-
-Run the deterministic repository gates with:
+To use source that is not on PyPI yet, clone the repository and install it:
 
 ```bash
-ruff check .
-ruff format --check .
-mypy
-pytest
+git clone https://github.com/alexsosn/CAL-MCP.git
+cd CAL-MCP
+python -m pip install .
 ```
 
-The normal suite uses reduced fixtures and mocked transports; it must not rely on CAL availability.
+For development, install it editable with the development tools instead:
 
-## Agora status
+```bash
+python -m pip install -e ".[dev]"
+```
 
-CAL-MCP's [Agora registration](https://github.com/alexsosn/Agora/pull/268) is **merged** into Agora main, in its **candidate v1.1** marketplace release, which is **not yet published**. Agora's registry still pins `cal-mcp==0.1.0` until an upgrade is verified downstream. CAL-MCP does not need Agora: it runs on its own as a local stdio server. See the [Agora integration handoff](integrations/agora.md).
+The `dev` extra installs Ruff, mypy, pytest and the release build tools. [Testing](../wiki/testing.md#running-the-checks) lists the checks to run.
 
 ## Data boundary
 

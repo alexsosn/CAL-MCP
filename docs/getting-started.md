@@ -1,10 +1,8 @@
 # Getting started
 
-This guide describes CAL-MCP 0.4.0 (see [Installation](installation.md)).
+You don't call these tools yourself: ask your assistant in plain language. The calls below show what it does, so you can follow and check its steps. This guide describes CAL-MCP 0.4.0; to set it up, see [Installation](installation.md).
 
-CAL-MCP works best when each tool call corresponds to one explicit research step. Start with the narrowest operation that answers the immediate question, then pass CAL-returned identifiers into a second tool only when you actually need the next layer of context.
-
-For setup, see [Installation](installation.md). For identifier semantics, see [CAL identifiers](concepts/cal-identifiers.md).
+Each tool call is one research step. Start with the narrowest step that answers the question, and pass an identifier CAL returned to a second tool only when you need the next layer of context. [CAL identifiers](concepts/cal-identifiers.md) explains the identifiers.
 
 ## Look up an Aramaic form
 
@@ -38,13 +36,15 @@ Use `cal_gloss_search` to discover CAL lemmas by an English gloss. If the questi
 cal_gloss_search(query="camel#")
 ```
 
+The final `#` asks CAL for the whole word only.
+
 Returned lemma keys are reusable in `cal_lexicon_lookup`, concordance tools, or bibliography lookup. CAL-MCP does not fetch all matching entries automatically.
 
 See [English search](tools/search.md) and [Lexical research](guides/lexical-research.md).
 
 ## Read a CAL text and inspect one token
 
-Use one explicit discovery step, then one page request. The current reduced text fixtures include a `Tel Dan` search result with CAL file `13250`:
+Find the text first, then read one page of it. For example, the Tel Dan inscription is CAL file `13250`:
 
 ```text
 cal_text_search(query="Tel Dan")
@@ -53,13 +53,13 @@ cal_text_page(file_id="13250")
 
 Add `script="hebrew"` or `script="syriac"` to read a page in that script, where CAL offers it.
 
-A text page preserves CAL machine coordinates and token positions. A separate token-analysis fixture uses machine coordinate `7102601002203`, zero-based token index `0`, and returns two ordered analyses:
+A text page gives each line's coordinate and the position of each word in it. To see CAL's analysis of one word, pass the coordinate and the word's index, counted from 0. For example, for the first word of the line with coordinate `7102601002203`:
 
 ```text
 cal_token_analysis(coordinate="7102601002203", word_index=0)
 ```
 
-With your own CAL API key, `cal_token_analysis_api` takes the same coordinate and token index and returns CAL's structured analysis from its JSON API, with every sense and dialect. Without a key it makes no CAL request and explains how to ask the CAL project for one; see [Configuration](configuration.md#cal-api-key-optional).
+With your own CAL API key, `cal_token_analysis_api` takes a coordinate and word index in the same way and returns CAL's structured analysis from its JSON API, with every sense and dialect. Without a key it makes no CAL request and explains how to ask the CAL project for one; see [Configuration](configuration.md#cal-api-key-optional). The example in CAL's API guide is:
 
 ```text
 cal_token_analysis_api(coordinate="11200204", word_index=6)
@@ -69,16 +69,16 @@ CAL-MCP never analyses every token on a page automatically.
 
 See [Texts](tools/texts.md), [Token analysis](tools/token-analysis.md), and [Corpus context](guides/corpus-context.md).
 
-## Find attestations with concordance/KWIC
+## Find where a word occurs
 
-Use the smallest concordance scope you know:
+Use the smallest scope you know. KWIC stands for keyword in context: each hit shows the word with the words around it.
 
 - `cal_text_concordance` — frequency index for one explicit CAL text;
 - `cal_kwic_texts` — one lemma across an explicit set of text IDs;
 - `cal_kwic_dialects` — discover current dialect-level counts for one lemma;
 - `cal_kwic_dialect` — retrieve one selected dialect's KWIC hits.
 
-Returned lemma/text/dialect identifiers should come from CAL-MCP results where possible. For detailed context, pass the exact typed selectors from a returned `KwicHit` to a separate `cal_kwic_full_context` call. Ordinary text-page retrieval may also be useful when the hit exposes compatible text coordinates; neither step happens automatically.
+Take lemma, text and dialect identifiers from earlier results where possible. For the full context of one hit, pass that hit's selectors to `cal_kwic_full_context`; a hit with text coordinates can also be read with `cal_text_page`. Neither happens automatically.
 
 See [Concordance and KWIC](tools/concordance.md).
 
@@ -102,7 +102,7 @@ See [Bibliography](tools/bibliography.md).
 
 ## Work with cited sources that are not online CAL texts
 
-Use the staged external-citation workflow. Current reduced fixtures include dialect ID `6` (`Syriac`) and source abbreviation `1CorH`:
+Go one step at a time: choose a dialect, then a source, then read its citations. For example, dialect `6` is Syriac, and `1CorH` is one of its sources:
 
 ```text
 cal_external_citation_dialects()
@@ -118,14 +118,14 @@ See [External citations](tools/external-citations.md).
 
 For one biblical verse across current CAL Targum readings, use `cal_targum_parallel`. For a Targum-specific lemma count, use `cal_targum_concordance`.
 
-The MT-Hebrew reflex workflow is deliberately two-step; current fixtures include selector ID `1751` under Onqelos:
+To trace a Hebrew word of the Masoretic Text (MT) to its Targum equivalents, find the Hebrew word first, then ask for its equivalents. For example, under Onqelos:
 
 ```text
 cal_targum_hebrew_lemmas(initial="mem", targum="onqelos")
 cal_targum_hebrew_reflexes(targum="onqelos", mt_lemma_id="1751")
 ```
 
-Use a returned opaque `mt_lemma_id`; do not infer its meaning. For explicit examples, call `cal_targum_concordance_examples(lemma_key, text_ids)` with the text selectors from a returned concordance source group, or `cal_targum_reflex_examples(targum, mt_lemma_id, lemma_key)` with the selected Hebrew/reflex identifiers. Neither follow-up prefetches examples. Single-source Targum chapter reading composes through the ordinary text tools instead of a duplicate browser.
+Use a returned opaque `mt_lemma_id`; do not infer its meaning. For explicit examples, call `cal_targum_concordance_examples(lemma_key, text_ids)` with the text selectors from a returned concordance source group, or `cal_targum_reflex_examples(targum, mt_lemma_id, lemma_key)` with the selected Hebrew/reflex identifiers. Neither follow-up prefetches examples. To read one Targum chapter, use the ordinary text tools.
 
 See [Targum Studies](tools/targum.md).
 
@@ -144,7 +144,7 @@ See [Syriac Studies](tools/syriac.md).
 
 ## Collate one dictionary page
 
-Use `cal_dictionary_collation` when the research question begins from a page reference in one of CAL's supported dictionaries. The fixture-backed Jastrow example uses page `705`:
+Use `cal_dictionary_collation` when you start from a page of one of the printed dictionaries CAL supports. For example, page 705 of Jastrow:
 
 ```text
 cal_dictionary_collation(source="jastrow", page="705")
@@ -156,6 +156,6 @@ See [Dictionary spelling collation](tools/dictionary-collation.md).
 
 ## Read results reproducibly
 
-Every successful CAL-backed result includes CAL provenance, including the actual upstream source URL and retrieval timestamp. CAL is a live scholarly database, so keep those fields with results you quote or analyze.
+Every answer from CAL comes with the CAL page it came from (`source_url`) and when it was retrieved (`retrieved_at`). CAL is a live scholarly database, so keep those fields with results you quote or analyze.
 
 See [Provenance and citation](concepts/provenance-and-citation.md), [Reproducible citations](guides/reproducible-citations.md), and [Errors and upstream drift](concepts/errors-and-upstream-drift.md).

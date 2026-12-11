@@ -15,7 +15,9 @@ The result is **CAL-MCP's conversion, not CAL's rendering**. Every result says s
 | `מַלְכָּא` | `cal_code` | mal:k.A) |
 | `שלם` | `syriac` | ܫܠܡ |
 
-The input's script is detected, so `source` is usually left out. Each word may have more than one spelling, and all of them are listed: Hebrew ש without a dot is shin or sin, and Syriac has no sin, so the last example reads ש as shin and reports the sin reading as one Syriac cannot write (see [Reading the result](#reading-the-result)).
+The input's script is detected, so `source` is usually left out. Each word may have more than one spelling, and all of them are listed. Hebrew ש without a dot is shin or sin, and Syriac has no sin, so the last example reads ש as shin and reports the sin reading as one Syriac cannot write (see [Reading the result](#reading-the-result)).
+
+[Arguments](#arguments) and [Reading the result](#reading-the-result) cover everyday use. The sections from [Running text](#running-text) on are reference for particular cases.
 
 ## Arguments
 
@@ -23,7 +25,7 @@ The input's script is detected, so `source` is usually left out. Each word may h
 cal_convert_script(value, target, source=None, transliteration_style=None, strict=False)
 ```
 
-- `value` — one or more words, or a piece of text with its vowels, accents and punctuation (see [Running text](#running-text)).
+- `value` — one or more words, or a piece of text with its vowels, accents and punctuation (see [Running text](#running-text)). Give Aramaic words only: Roman words without a named `source` are read as CAL code where they fit, so English words are converted too.
 - `target` — the script or transliteration to write.
 - `source` — what `value` is written in. Leave it out to detect it. CAL's Mandaic code and Mandaic transliteration (see [Mandaic](#mandaic)) and the ASCII codes of ETCBC and SEDRA (see [ETCBC and SEDRA codes](#etcbc-and-sedra-codes)) are not detected and must be named.
 - `transliteration_style` — how the `unicode_transliteration` target writes aleph and ayin (see [Transliteration styles](#transliteration-styles)). Any other target refuses it.
@@ -98,7 +100,7 @@ A word has at most 32 candidates. A word whose readings would give more is not c
 
 ## Running text
 
-A text from an edition has signs that CAL code has no code for: accents, quotation marks, brackets. The tool converts the words and reports those signs. `כְּעַ֗ן יְדִ֨יעַ֙, "מַלְכָּא"` written to CAL code gives `k.:(an`, `y:diy(a` and `mal:k.A)`, and the result lists each accent, the comma and the quotation marks. `omitted_signs` describes every kind of sign once, with the reason and how often it was left out. The `omitted` of a word gives the places: `index` counts the Unicode characters of the word as typed, and `sign` is the position in `omitted_signs`, from 0. For `כְּעַ֗ן` alone:
+A text from an edition has signs that CAL code cannot write: accents, quotation marks, brackets. The tool converts the words and reports those signs. `כְּעַ֗ן יְדִ֨יעַ֙, "מַלְכָּא"` written to CAL code gives `k.:(an`, `y:diy(a` and `mal:k.A)`, and the result lists each accent, the comma and the quotation marks. `omitted_signs` describes every kind of sign once, with the reason and how often it was left out. The `omitted` of a word gives the places: `index` counts the Unicode characters of the word as typed, and `sign` is the position in `omitted_signs`, from 0. For `כְּעַ֗ן` alone:
 
 ```json
 "complete": false,
@@ -135,7 +137,7 @@ A text from an edition has signs that CAL code has no code for: accents, quotati
 | Syriac colon | `;` | left out | ܃ U+0703 |
 | Syame | `:` | left out | U+0308 |
 
-Maqaf ends its word, so `עַל־דְּנָה` is the two words `(al+` and `d.:nAh`, as on CAL's pages. It is converted only after a word, or the last part of a compound, with a vowel: CAL's lexicon links write ṭeth as `+`, so `mlk+` is not converted to Hebrew, and the maqaf of an unpointed word is left out. CAL-MCP reads one syame per word, and writes it on the letter it stands on.
+Maqaf ends its word, so `עַל־דְּנָה` is the two words `(al+` and `d.:nAh`, as on CAL's pages. Maqaf is converted only after a pointed word, or after the pointed last part of a compound. In an unpointed word `+` can be ṭeth, as in CAL's lexicon links, so `mlk+` is not converted to Hebrew, and the maqaf of an unpointed word is left out. CAL-MCP reads one syame per word, and writes it on the letter it stands on.
 
 **What has no form in the target is left out and reported.** These are accents, meteg and rafe; quotation marks, brackets, commas and other punctuation; invisible formatting characters; Syriac and Samaritan vowels and points; and, for a target without vowels, every vowel and dagesh. `cal_code_candidates` still has the signs that only the target lacks, such as the vowels.
 
@@ -258,7 +260,7 @@ The correspondences in the last column follow the standard Mandaic tables (halqa
 
 - Mandaic script is detected. Written to `cal_code` or `unicode_transliteration`, it keeps CAL's Mandaic letters: ࡀࡅࡉࡇࡑ gives `auiHS`, or `auiẖṣ` in transliteration. The result's `source` is then `mandaic`. To read that output back, pass `source='mandaic_cal_code'` or `source='mandaic_transliteration'`: read as ordinary CAL code, its `a`, `u` and `i` would be vowel codes.
 - CAL's Mandaic code cannot be told apart from ordinary CAL code, where `a`, `u` and `i` are vowels. Pass `source='mandaic_cal_code'` to read it. When `source` is left out, CAL code with `D`, `H` or `S` fails with a message suggesting this. So does CAL code with vowels that is also valid Mandaic code, such as `malka`: pass `source='cal_code'` for the vowels, or `source='mandaic_cal_code'` for Mandaic.
-- CAL's Mandaic transliteration, as on CAL's Mandaic text pages (`kušṭa`), likewise needs `source='mandaic_transliteration'`. It accepts `ḏ ẖ ṣ` and also CAL's `D H S`, and `ʿ`, `ˁ` or `ʕ` for in.
+- CAL's Mandaic transliteration, as on CAL's Mandaic text pages (`kušṭa`), likewise needs `source='mandaic_transliteration'`. It accepts `ḏ ẖ ṣ` and also CAL's `D H S`, and `ʿ`, `ˁ` or `ʕ` for the letter in (ࡏ, ayin).
 - `mandaic_cal_code` and `mandaic_transliteration` are sources only: a Mandaic word written to `cal_code` or `unicode_transliteration` already uses them.
 
 ## Transliteration styles
@@ -275,18 +277,14 @@ The other letters are those of CAL's browser table: `ḥ ṭ ṗ ṣ š ś`.
 
 ## Text from other sources
 
-The converter was tested on whole corpora of other Aramaic and Hebrew sources. Pass their Unicode text without a `source`, or an ASCII code with its name (see [ETCBC and SEDRA codes](#etcbc-and-sedra-codes)).
+The tool reads text copied from these sources. Pass their Unicode text without a `source`, or an ASCII code with its name (see [ETCBC and SEDRA codes](#etcbc-and-sedra-codes)).
 
 | Source | What converts | What is left out or not converted |
 | --- | --- | --- |
-| ETCBC corpora through Context-Fabric (BHSA, Peshitta, SyrNT, DSS, Targum, Samaritan Pentateuch) | the Unicode text as stored, with vowels, dagesh, maqaf, sof pasuq and syame | accents and meteg; Syriac points other than syame; DSS words with an editorial sign between letters |
+| ETCBC corpora (BHSA, Peshitta, SyrNT, DSS, Targum, Samaritan Pentateuch), as Text-Fabric and Agora's Context-Fabric plugin serve them | the Unicode text as stored, with vowels, dagesh, maqaf, sof pasuq and syame | accents and meteg; Syriac points other than syame; DSS words with an editorial sign between letters |
 | Sefaria | Hebrew-script text with vowels, dagesh, maqaf and sof pasuq | accents, punctuation and quotation marks; a word that touches an HTML tag (remove the tags first) |
 | SEDRA | the letters of `syriac` and `western` | the Syriac vowels and points of `western` |
 | SIMTHO | letters, syame and final punctuation | the other points and punctuation |
-
-The tool does not recognise other languages. Roman letters without a named `source` are taken for CAL code where they fit, so `king` in an English sentence is converted too. Give it the Aramaic words only.
-
-Syriac vowels and points other than syame are not converted.
 
 ### ETCBC and SEDRA codes
 

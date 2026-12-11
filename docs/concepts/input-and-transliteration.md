@@ -118,7 +118,7 @@ The local CAL-code validator uses an explicit whitelist derived from those docum
 
 `convert_to_cal_code()` and the public local-only MCP tool `cal_convert_to_code` convert researched source representations into CAL Roman code. The converter performs zero CAL requests and is distinct from `normalize_query()` pass-through behavior.
 
-The supported v0.1 source representations are:
+The supported source representations are:
 
 - `unicode_transliteration`;
 - `hebrew`;
@@ -130,13 +130,13 @@ The supported v0.1 source representations are:
 - `samaritan`;
 - `mandaic`.
 
-Explicit valid CAL code and plain shared Roman consonants pass through unchanged. The converter does not translate Hebrew into Syriac or Syriac into Hebrew; instead, each supported representation maps directly to CAL Roman code according to its researched table.
+Explicit valid CAL code and plain shared Roman consonants pass through unchanged. This converter does not rewrite Hebrew as Syriac or Syriac as Hebrew (`cal_convert_script` does); instead, each supported representation maps directly to CAL Roman code according to its researched table.
 
 The result is structured per space-separated word. Each word has an ordered `candidates` collection and an `ambiguities` collection. A deterministic word has one candidate. A Unicode grapheme that genuinely lacks a CAL distinction returns every researched finite alternative rather than guessing from a dictionary, dialect, morphology, or context.
 
 ### Finite ambiguity
 
-The known v0.1 finite ambiguities include:
+The known finite ambiguities include:
 
 - bare Hebrew `ש` -> `$` or `&`; explicit shin dot `שׁ` -> `$`, explicit sin dot `שׂ` -> `&`;
 - Hatran `𐣣` (U+108E3 DALETH-RESH) -> `d` or `r`;

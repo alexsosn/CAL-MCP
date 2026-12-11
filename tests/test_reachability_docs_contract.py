@@ -1,8 +1,11 @@
-"""Public route documentation distinguishes resolved work from deliberate boundaries."""
+"""Public route documentation distinguishes resolved work from deliberate boundaries.
+
+The index is for researchers; these integrator boundaries live on the Standalone MCP page.
+"""
 
 from pathlib import Path
 
-_INDEX = Path("docs/index.md")
+_PAGE = Path("docs/integrations/standalone-mcp.md")
 _RESOLVED_ROUTE_ISSUES = (
     "#78",
     "#97",
@@ -20,8 +23,8 @@ _RESOLVED_ROUTE_ISSUES = (
 
 
 def _boundary_section() -> str:
-    text = _INDEX.read_text(encoding="utf-8")
-    marker = "## Release boundaries and deliberate limitations"
+    text = _PAGE.read_text(encoding="utf-8")
+    marker = "## Follow-ups and deliberate limits"
     assert marker in text
     section = text.split(marker, 1)[1]
     next_heading = section.find("\n## ")

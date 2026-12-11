@@ -77,20 +77,22 @@ def test_agora_guide_reports_merged_integration_with_client_evidence_limits() ->
     assert "remains open until downstream" not in doc
 
 
-def test_installation_agora_status_matches_merged_candidate_registration() -> None:
-    """Issue #332: the end-user install guide cannot contradict the canonical handoff."""
-    doc = (ROOT / "docs" / "installation.md").read_text(encoding="utf-8")
-    section = doc.split("## Agora status", 1)[1].split("## Data boundary", 1)[0]
-    # The client-by-client evidence is in the handoff page (integrations/agora.md).
-    for expected in (
-        "https://github.com/alexsosn/Agora/pull/268",
-        "merged",
-        "candidate v1.1",
-        "not yet published",
-        "cal-mcp==0.1.0",
-        "stdio",
-        "integrations/agora.md",
+def test_agora_status_is_kept_on_the_handoff_page_only() -> None:
+    """Issue #332: no user page may contradict the canonical handoff.
+
+    The status (merged registration, unpublished candidate v1.1, the pinned 0.1.0) is stated
+    once, in integrations/agora.md. The other pages say only that CAL-MCP does not need Agora
+    and link there, so a later Agora release cannot leave them out of date.
+    """
+    for page in (
+        "docs/index.md",
+        "docs/installation.md",
+        "docs/limitations.md",
+        "docs/integrations/standalone-mcp.md",
     ):
-        assert expected in section
-    assert "registration remains downstream work" not in section
-    assert "unverified downstream client-launch proposal" not in section
+        doc = (ROOT / page).read_text(encoding="utf-8")
+        assert "agora.md" in doc, page
+        assert "candidate v1.1" not in doc, page
+        assert "cal-mcp==0.1.0" not in doc, page
+        assert "registration remains downstream work" not in doc, page
+        assert "unverified downstream client-launch proposal" not in doc, page

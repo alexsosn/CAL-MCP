@@ -83,6 +83,14 @@ async def test_real_server_passes(no_network: None) -> None:
         (("words", 0, "candidates"), ["ܡܠܟܐ", "ܡܠܟܐ"]),
         (("words", 0, "cal_code_candidates"), ["mlk"]),
         (("words", 0, "error"), "no letter"),
+        # Found in review: each of these passed while only some fields were compared.
+        (("complete",), 1),
+        (("local_conversion",), 1),
+        (("transliteration_style",), "ipa"),
+        (("extra",), None),
+        (("words", 0, "extra"), None),
+        (("words", 0, "source_ambiguities"), [{"index": 0, "input": "מ", "cal_codes": ["m"]}]),
+        (("words", 0, "target_ambiguities"), [{"cal_code": "m", "outputs": ["ܡ"]}]),
     ],
 )
 async def test_any_other_answer_fails(

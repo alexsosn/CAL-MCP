@@ -232,5 +232,9 @@ def test_release_preparation_does_not_claim_publication_to_agents() -> None:
     marker = "**Preparation, 2026-12-11: v0.4.0.**"
     assert marker in checklist
     if "**Release record" not in checklist.split(marker, 1)[0]:
-        assert f"published {VERSION}" not in goals
+        assert re.search(rf"published v?{re.escape(VERSION)}", goals, re.IGNORECASE) is None
+        # The sentence that lists the verified releases must not list this one yet.
+        verified = re.search(r"Published v0\.1\.0.*?are verified", goals, re.DOTALL)
+        assert verified is not None
+        assert VERSION not in verified.group(0)
         assert "once the release record" in goals

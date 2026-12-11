@@ -16,7 +16,7 @@ The result includes `original`, `representation`, `strategy`, and `words`. Each 
 
 Candidate expansion is bounded. Unsupported or unverified vowels, combining marks, punctuation, editorial notation, mixed scripts, or other characters are rejected rather than silently stripped or linguistically guessed. Ordinary spaces are not converted to CAL `@`, because `@` carries CAL lexical-structure semantics that whitespace alone does not establish.
 
-The current v0.1 conversion contract is intentionally table-driven and grows only after script-specific research and tests. See [Input and transliteration](../concepts/input-and-transliteration.md).
+The conversion is table-driven and grows only after script-specific research and tests. See [Input and transliteration](../concepts/input-and-transliteration.md).
 
 ## Lookup tool
 
@@ -199,7 +199,7 @@ The adapter validates the CAL response origin, route, selector identity, token/c
 | `browse_prefixes` | exact ordered unique CAL browser prefixes actually requested for this lookup |
 | `selected_cal_code_candidates` | conversion candidates that matched the selected lemma when one entry is fetched; empty for `not_found`, unresolved `ambiguous`, and legacy pass-through results |
 
-The four conversion-path keys are always present in serialized provenance, even when their values are empty. This keeps the v0.1 result schema stable across deterministic, ambiguous, found, and not-found results. When multiple encoding candidates resolve to one canonical CAL lemma, the lemma is returned once while `selected_cal_code_candidates` retains every matching encoding path in stable candidate order.
+The four conversion-path keys are always present in serialized provenance, even when their values are empty. This keeps the result schema stable across deterministic, ambiguous, found, and not-found results. When multiple encoding candidates resolve to one canonical CAL lemma, the lemma is returned once while `selected_cal_code_candidates` retains every matching encoding path in stable candidate order.
 
 Citation-context results use their own smaller provenance object because `full_coordinate` is already the complete researched selector for that route. CAL describes its database as a live work in progress, so scholarly use should retain the source URL and retrieval date. Cache hits preserve the timestamp of the actual CAL retrieval rather than fabricating a newer one.
 
