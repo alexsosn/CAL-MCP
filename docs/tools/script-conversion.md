@@ -104,7 +104,7 @@ Words are separated by spaces and converted one by one. CAL code joins the parts
 
 Estrangela, Serto (West Syriac) and East Syriac are three styles of the same letters, and Unicode gives them the same code points. Which one a reader sees is decided by the font, not by the text. Converting between them means only changing the font. `cal_convert_script` reads Syriac input in any of the three styles and writes the shared Unicode letters. Final semkath ܤ (U+0724) is read as semkath, and semkath is always written ܣ (U+0723).
 
-The styles differ in their vowel signs: Serto uses vowels derived from Greek letters, and East Syriac uses dots. This tool converts consonants only, so that difference does not arise here.
+The styles differ in their vowel signs: Serto uses vowels derived from Greek letters, and East Syriac uses dots. This tool does not convert Syriac vowels (see [Vowels](#vowels)), so that difference does not arise here.
 
 Christian Palestinian Aramaic is written with Syriac letters plus ܧ (U+0727 SYRIAC LETTER REVERSED PE) for emphatic p. CAL's browser table writes CAL `P` as ܧ, so `P` converts to and from Syriac.
 
@@ -129,7 +129,7 @@ CAL writes Mandaic with its own letters, which the other scripts lack:
 The correspondences in the last column follow the standard Mandaic tables (halqa = aleph, ushenna = waw, aksa = yodh, it = ḥeth, asz = ṣade). They are used when a Mandaic word is written in another script, and in reverse.
 
 - Mandaic script is detected. Written to `cal_code` or `unicode_transliteration`, it keeps CAL's Mandaic letters: ࡀࡅࡉࡇࡑ gives `auiHS`, or `auiẖṣ` in transliteration. The result's `source` is then `mandaic`. To read that output back, pass `source='mandaic_cal_code'` or `source='mandaic_transliteration'`: read as ordinary CAL code, its `a`, `u` and `i` would be vowel codes.
-- CAL's Mandaic code cannot be told apart from ordinary CAL code, where `a`, `u` and `i` are vowels. Pass `source='mandaic_cal_code'` to read it. Ordinary CAL code with `D`, `H`, `S`, `a`, `u` or `i` fails with a message suggesting this.
+- CAL's Mandaic code cannot be told apart from ordinary CAL code, where `a`, `u` and `i` are vowels. Pass `source='mandaic_cal_code'` to read it. When `source` is left out, CAL code with `D`, `H` or `S` fails with a message suggesting this. So does CAL code with vowels that is also valid Mandaic code, such as `malka`: pass `source='cal_code'` for the vowels, or `source='mandaic_cal_code'` for Mandaic.
 - CAL's Mandaic transliteration, as on CAL's Mandaic text pages (`kušṭa`), likewise needs `source='mandaic_transliteration'`. It accepts `ḏ ẖ ṣ` and also CAL's `D H S`, and `ʿ`, `ˁ` or `ʕ` for in.
 - `mandaic_cal_code` and `mandaic_transliteration` are sources only: a Mandaic word written to `cal_code` or `unicode_transliteration` already uses them.
 
@@ -160,9 +160,37 @@ The `unicode_transliteration` target writes aleph and ayin in one of three style
 
 The other letters are those of CAL's browser table: `ḥ ṭ ṗ ṣ š ś`.
 
-## Vowels and other marks
+## Vowels
 
-This version converts consonants only. Vowel points, CAL vowel codes (`a A e E i u U o O :` and the like), Syriac diacritics, cantillation and CAL's editorial signs fail with a message naming the character, and are never dropped silently. To convert a pointed word, remove its pointing first; the message says what the word looks like without it. Vowel conversion is tracked in [issue #414](https://github.com/alexsosn/CAL-MCP/issues/414).
+Vowels convert between CAL code and Hebrew only. CAL's coding page ([prova.html](https://cal.huc.edu/prova.html)) names eleven Jewish Aramaic vowel codes, and each has exactly one Unicode Hebrew point of the same name:
+
+| CAL code | Vowel | Hebrew point |
+| --- | --- | --- |
+| `a` | pataḥ | ַ U+05B7 |
+| `A` | qameṣ | ָ U+05B8 |
+| `e` | seghol | ֶ U+05B6 |
+| `E` | ṣere | ֵ U+05B5 |
+| `i` | ḥireq | ִ U+05B4 |
+| `u` | qibbuṣ | ֻ U+05BB |
+| `o` | holem | ֹ U+05B9 |
+| `:` | shewa | ְ U+05B0 |
+| `:a` | ḥaṭef pataḥ | ֲ U+05B2 |
+| `:e` | ḥaṭef seghol | ֱ U+05B1 |
+| `:o` | ḥaṭef qameṣ | ֳ U+05B3 |
+
+- In CAL code, a vowel follows its consonant, and a consonant takes at most one vowel; anything else fails. `):elAhA)` gives אֱלָהָא, and back.
+- Hebrew points are read in any order and written in Unicode's canonical order. The final-letter rule looks past them: `l:kA` gives לְךָ.
+- CAL's coding page also lists `:` among the Syriac diacritics, as syame. A bare `:` is therefore read both ways. Hebrew writes the shewa reading, and the syame reading is listed under `unconvertible`. CAL code writes `:` either way.
+- When `source` is left out, CAL code with vowels that is also valid Mandaic code (such as `malka`) fails until `source` is named (see [Mandaic](#mandaic)).
+
+These fail with a message naming the character, and are never dropped silently:
+
+- CAL `U` (šureq) and `O` (plene holem): Hebrew writes them with a waw, and CAL's coding page does not say whether CAL code writes that waw too. For the same reason, Hebrew waw with holam (וֹ) is neither read nor written.
+- Hebrew dagesh or mapiq (U+05BC, also šureq), qameṣ qaṭan (U+05C7), holam haser for vav (U+05BA), meteg, rafe, cantillation and Hebrew punctuation: CAL's coding page gives none of them a code. Most fully pointed words carry a dagesh, as in מַלְכָּא, so most of them are refused for now. Remove the dagesh to convert the rest of the pointing, and note that the result then lacks it. Words joined by maqaf (־) must be written as separate words.
+- Every vowel written to a target other than CAL code or Hebrew, and every Syriac vowel sign. CAL's coding page gives no Syriac vowel codes. Its Syriac diacritics (`.`, `_`, `~`, `+`, `'`, `F`) and editorial signs are refused too.
+- Transliteration vowels, such as `ʾalāhā`. No source maps them to CAL's codes, so the transliterated vowels with an aleph or ayin mark (`ả`, `a͑` and the like) are refused as well.
+
+`cal_convert_to_code` is unchanged: it still refuses pointed Hebrew.
 
 ## Errors
 
@@ -172,5 +200,6 @@ Every refusal is an `invalid_input` error with a message that names the word and
 - `source` is given and the input is not in it;
 - `target` is `mandaic_cal_code` or `mandaic_transliteration`;
 - `transliteration_style` is given for a target other than `unicode_transliteration`;
+- a vowel, mark or sign is not one listed in [Vowels](#vowels), or a word has more than one vowel on a consonant;
 - no reading of a word can be written in the target;
 - a word would have more than 32 candidates.
