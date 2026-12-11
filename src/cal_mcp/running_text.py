@@ -32,10 +32,15 @@ _SEPARATORS = frozenset(
     "\U00010857"  # Imperial Aramaic section sign
     "\U0001091f"  # Phoenician word separator
     "\u200b"  # zero width space
+    "«»“„‟"  # quotation marks that no script writes inside a word, unlike gershayim
 )
-_QUOTES = frozenset("\"'`´‘’‚‛′″׳״")
-# In Roman text an apostrophe may be somebody's aleph or ayin.
-_APOSTROPHES = frozenset("'`´‘’‛′")
+_OPENING_QUOTES = frozenset("«“„‟")  # between two words they belong to the second
+_QUOTES = frozenset("\"'`´‘’‚‛”′″׳״")
+# In Roman text an apostrophe may be somebody's aleph or ayin; so may a Greek breathing.
+_APOSTROPHES = frozenset("'`´‘’‛′᾽᾿῾")
+_PARENTHESES = frozenset("()")
+_NO_LETTER_BEFORE = "it has no letter before it"
+_WORD_HAS_ENDED = "another sign already ends the word"
 
 
 @dataclass(frozen=True, slots=True)
@@ -66,6 +71,8 @@ class SourceText:
     def reason(self, char: str) -> str:
         if char in self.reasons:
             return self.reasons[char]
+        if char in _ENDS_WORD:
+            return f"it is not a sign of {self.name}"
         category = unicodedata.category(char)
         if category == "Cf":
             return "it is an invisible formatting character"
@@ -106,18 +113,24 @@ def _split_after_end_signs(word: str) -> Iterator[str]:
 
 
 def split_at_separators(word: str, source: SourceText) -> tuple[str, ...]:
-    """Split ``word`` after a dash or stop that stands between two of its letters."""
+    """Split ``word`` at the dashes, stops and quotation marks between two of its letters."""
 
     kinds = _kinds(word, source)
     if _Kind.LETTER not in kinds:
         return (word,)
     first, last = _letter_range(kinds)
     between_words = {_Kind.SEPARATOR, _Kind.END}
-    cuts = [
-        index + 1
-        for index in range(first + 1, last)
-        if kinds[index] in between_words and kinds[index + 1] not in between_words
-    ]
+    cuts: list[int] = []
+    is_cut = False  # whether this run of signs has its cut
+    for index in range(first + 1, last):
+        if kinds[index] not in between_words:
+            is_cut = False
+        elif not is_cut and word[index] in _OPENING_QUOTES:
+            cuts.append(index)
+            is_cut = True
+        elif not is_cut and kinds[index + 1] not in between_words:
+            cuts.append(index + 1)
+            is_cut = True
     return tuple(word[a:b] for a, b in zip([0, *cuts], [*cuts, len(word)], strict=True))
 
 
@@ -135,8 +148,9 @@ def clean_word(word: str, source: SourceText) -> CleanWord:
         )
 
     if _Kind.LETTER not in kinds:
-        for index in range(len(word)):
-            leave_out(index)
+        for index, kind in enumerate(kinds):
+            in_a_word = kind in {_Kind.MARK, _Kind.END}
+            leave_out(index, _NO_LETTER_BEFORE if in_a_word else None)
         return CleanWord("", (), tuple(omitted))
 
     first, last = _letter_range(kinds)
@@ -157,11 +171,11 @@ def clean_word(word: str, source: SourceText) -> CleanWord:
             )
         elif kind is _Kind.MARK and (index > first or char == "_") and not end_signs:
             kept.append(index)
-        elif kind is _Kind.MARK:
-            leave_out(index, "it has no letter before it")
         elif kind is _Kind.END and index > last and _may_follow(end_signs, char):
             end_signs += char
             kept.append(index)
+        elif kind in {_Kind.MARK, _Kind.END}:
+            leave_out(index, _WORD_HAS_ENDED if end_signs else _NO_LETTER_BEFORE)
         else:
             leave_out(index)
     return CleanWord("".join(word[index] for index in kept), tuple(kept), tuple(omitted))
@@ -186,6 +200,11 @@ def _refusal(char: str, word: str) -> str:
             f"{described} may stand for aleph or ayin, so it is not left out; write those letters "
             "as CAL code `)` and `(` or as ʾ and ʿ"
         )
+    if char in _PARENTHESES:
+        return (
+            f"{described} may stand for aleph or ayin, as in CAL code, so it is not left out; "
+            "it is read as a bracket if the source is named and every parenthesis has its pair"
+        )
     return (
         f"{described} may stand for aleph or ayin, as in ETCBC's transcription, so it is not "
         "left out"
@@ -207,12 +226,14 @@ def _kind(char: str, source: SourceText) -> _Kind:
         return _Kind.END
     if char in source.reasons:
         return _Kind.LEFT_OUT
-    if source.roman and char in _APOSTROPHES:
+    if source.roman and (char in _APOSTROPHES or char in _PARENTHESES):
         return _Kind.REFUSED
     category = unicodedata.category(char)
     if char in _SEPARATORS or category == "Pd":
         return _Kind.SEPARATOR
-    if category in {"Cf", "Ps", "Pe", "Pi", "Pf"} or char in _QUOTES:
+    if char in _QUOTES:  # gershayim in Hebrew, nothing known between Roman letters
+        return _Kind.UNCLEAR if source.roman else _Kind.LEFT_OUT
+    if category in {"Cf", "Ps", "Pe", "Pi", "Pf"}:
         return _Kind.LEFT_OUT
     if category.startswith("M"):
         return _Kind.LETTER if _makes_a_roman_letter(char, source) else _Kind.LEFT_OUT
@@ -239,7 +260,19 @@ def _kinds(word: str, source: SourceText) -> list[_Kind]:
                 kinds[index] = _Kind.LEFT_OUT
             elif char == "@" and not first < index < last:
                 kinds[index] = _Kind.UNCLEAR  # CAL's compound joiner with nothing to join
+            elif char == "+" and kinds[index] is _Kind.MARK and index > last:
+                kinds[index] = _Kind.END  # maqaf
+            elif kinds[index] is _Kind.MARK and _opens_a_bracket(word, kinds, index - 1):
+                kinds[index] = _Kind.UNCLEAR  # `[.]` is an illegible letter, not a point
     return kinds
+
+
+def _opens_a_bracket(word: str, kinds: list[_Kind], index: int) -> bool:
+    return (
+        index >= 0
+        and kinds[index] is _Kind.LEFT_OUT
+        and (word[index] == "<" or unicodedata.category(word[index]) == "Ps")
+    )
 
 
 __all__ = [

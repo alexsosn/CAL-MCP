@@ -265,7 +265,7 @@ async def cal_convert_to_code(
 
 @mcp.tool(
     name="cal_convert_script",
-    title="Convert a word between Aramaic scripts and transliterations locally",
+    title="Convert words or running text between Aramaic scripts and transliterations locally",
     structured_output=True,
 )
 async def cal_convert_script(
@@ -283,14 +283,17 @@ async def cal_convert_script(
     either side is returned as ordered candidates per word; a reading the target cannot
     write is listed under `unconvertible`.
 
-    Signs without a form in the target (accents, punctuation, and vowels outside CAL code
-    and Hebrew) are left out. `omitted_signs` lists each kind once with the reason and the
-    count; a word's `omitted` gives their places, with `sign` as the position in that list.
-    A letter is never left out: a word with a letter that cannot be read or written has no
-    candidates and an `error`. `complete` is true if nothing was left out and every word was
-    converted; tell the user when it is false. With `strict` the call fails instead. The
-    result is a local conversion, not CAL's rendering: it carries `local_conversion: true`
-    and a notice saying so.
+    `transliteration_style` applies to the `unicode_transliteration` target only: it sets how
+    aleph and ayin are written, as in CAL's browser (the default), CAL's texts or the IPA.
+
+    Signs without a form in the target are left out: accents, quotation marks and most other
+    punctuation, and vowels outside CAL code and Hebrew. `omitted_signs` lists each kind once
+    with the reason and the count; a word's `omitted` gives their places, with `sign` as the
+    position in that list. A letter is never left out: a word with a letter that cannot be
+    read or written has no candidates and an `error`. `complete` is true if nothing was left
+    out and every word was converted; tell the user when it is false. With `strict` the call
+    fails instead. The result is a local conversion, not CAL's rendering: it carries
+    `local_conversion: true` and a notice saying so.
     """
 
     return convert_script(
