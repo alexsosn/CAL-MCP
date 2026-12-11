@@ -665,3 +665,21 @@ The already-published v0.2.0 artifact is historical and does not implement D-028
 6. Still refused: a consonantal waw with holam, a waw with dagesh and no vowel after a vowel, `C`/`P` as finals, maqaf, sof pasuq and `:A` (#421), qameṣ qaṭan.
 
 **Consequences.** CAL's pointed BA words convert both ways, except words with maqaf or sof pasuq. No CAL request at run time.
+
+## D-037 — Script conversion converts running text and reports what it leaves out; refusal is an option (#420, #421, 2026-12-10)
+
+**Context.** D-034 to D-036 refused the whole input when one sign had no rule. A verse with accents, or a sentence with a comma, gave nothing. The rule behind the refusals was that nothing is lost silently. A report keeps that rule and still gives the reader a result. The maintainer decided on 2026-12-10 that conversion is the default and refusal a strict option.
+
+**Decision.**
+1. *Convert what has a code, in both modes.* R-114 adds maqaf (`+`), sof pasuq and the Syriac end of paragraph (`%`), U+0702 (`,`), U+0703 (`;`) and syame (`:`, Syriac only). `:A` is read as ḥaṭef qameṣ; `:o` is written. Maqaf converts only in a word with a vowel code, because `+` is ṭeth in CAL's lexicon links.
+2. *Leave out and report a sign without a form in the target.* `omitted_signs` describes each kind once, with character, name, reason and count; each word's `omitted` gives the places. Repeating the description in every word made the report of ten pointed verses written to Syriac 230 KB for 3 KB of text. `complete` is the summary a client checks.
+3. *Never leave out a letter.* A word with a letter that cannot be read or written gets an `error` and no candidates; the others are converted. A sign that may stand for a letter makes the word unreadable too: an apostrophe in Roman text; `?`, `#`, `/` or a digit between letters; a parenthesis in transliteration, where a text that also has CAL code may mean `)` or `(`. A named transliteration source settles the last one if the parentheses are paired. If no word converts, the call fails.
+4. *Never join two words.* Separators and quotation marks between letters, maqaf and the final punctuation end a word. Brackets and gershayim do not, because editions write them inside words. In CAL code `.` and `:` are points, so a full stop cannot be told from a dagesh; the docs say so.
+5. *`strict=True` is the old behaviour.* The strict conversion is tried first in both modes, so a complete result is the same by construction, and word-by-word reading starts only where strict mode would refuse.
+6. *Do not guess the code.* Roman text with a word in capitals only, as ETCBC and SEDRA write, needs `source`. `&` does not make such a word CAL code unless it stands first, because it is ETCBC's maqaf. Text that may be Mandaic code needs `source` too, whatever signs stand around it, and so does text in two scripts other than Roman.
+7. *A point that Hebrew would read differently is left out, not written* (`hw.`, `kwol`), and so is the maqaf of a word that loses its only vowel that way (`wo+`). What is written reads back as the code without the reported signs.
+8. *A sign that only some candidates have is reported*, with a reason that says which: `:` in `b:nay`, read as shewa or as syame.
+
+**Rejected.** An argument that names the signs to drop: the caller would have to know them before the call. Passing unknown signs through into the output: CAL code gives `,`, `;`, `+` and `.` their own meanings.
+
+**Consequences.** This replaces the refusals in D-034 (point 6), D-035 and D-036 (point 6) in the default mode; they hold in strict mode, except for the signs in point 1. `cal_convert_to_code` and the lexicon's input are unchanged and still refuse, because a query with a lost sign would ask CAL for another word. No CAL request at run time.

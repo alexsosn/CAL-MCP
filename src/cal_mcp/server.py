@@ -170,12 +170,14 @@ mcp = CalMCPServer(
     instructions=(
         "Use cal_convert_to_code for local-only conversion of supported Aramaic Unicode or "
         "transliteration input into explicit bounded CAL-code candidates; this tool performs "
-        "no CAL request. Use cal_convert_script to convert a word locally between CAL code, "
-        "transliteration and the Hebrew, Syriac, Paleo-Hebrew, Imperial Aramaic, Palmyrene, "
-        "Nabataean, Hatran, Samaritan and Mandaic scripts (consonants, plus CAL's Jewish "
-        "Aramaic vowel codes and dagesh to and from Hebrew points; ordered candidates; no CAL "
-        "request); its output is CAL-MCP's own conversion, never CAL's "
-        "rendering, so say so when you quote it. Use cal_lexicon_lookup for bounded live CAL "
+        "no CAL request. Use cal_convert_script to convert words or running text locally between "
+        "CAL code, transliteration and the Hebrew, Syriac, Paleo-Hebrew, Imperial Aramaic, "
+        "Palmyrene, Nabataean, Hatran, Samaritan and Mandaic scripts (consonants, plus CAL's "
+        "Jewish Aramaic vowel codes and dagesh to and from Hebrew points; ordered candidates; no "
+        "CAL request). Signs the target has no form for, such as accents, are left out and "
+        "listed, and words that cannot be read have an error: if complete is false, tell the "
+        "user what is missing. Its output is CAL-MCP's own conversion, never CAL's rendering, "
+        "so say so when you quote it. Use cal_lexicon_lookup for bounded live CAL "
         "lexicon lookup; finite "
         "orthographic ambiguity is searched across all bounded CAL-code variants rather than "
         "guessed. Use cal_lexicon_browse for one CAL lexicon browse page from a one-letter "
@@ -263,7 +265,7 @@ async def cal_convert_to_code(
 
 @mcp.tool(
     name="cal_convert_script",
-    title="Convert a word between Aramaic scripts and transliterations locally",
+    title="Convert words or running text between Aramaic scripts and transliterations locally",
     structured_output=True,
 )
 async def cal_convert_script(
@@ -271,17 +273,27 @@ async def cal_convert_script(
     target: ConversionScript,
     source: ConversionScript | None = None,
     transliteration_style: TransliterationStyle | None = None,
+    strict: bool = False,
 ) -> dict[str, object]:
-    """Convert a word between CAL's scripts locally, without any CAL request.
+    """Convert words or running text between CAL's scripts locally, without any CAL request.
 
     Every input is read into CAL-code letters and written into `target`. `source` is
     detected when omitted, except CAL's Mandaic code and Mandaic transliteration
     (`mandaic_cal_code`, `mandaic_transliteration`), which must be named. Ambiguity on
     either side is returned as ordered candidates per word; a reading the target cannot
-    write is listed under `unconvertible`, and a word with no writable reading fails.
-    CAL's Jewish Aramaic vowel codes and dagesh convert to and from Hebrew points only;
-    other vowels, marks and editorial signs fail closed. The result is a local conversion,
-    not CAL's rendering: it carries `local_conversion: true` and a notice saying so.
+    write is listed under `unconvertible`.
+
+    `transliteration_style` applies to the `unicode_transliteration` target only: it sets how
+    aleph and ayin are written, as in CAL's browser (the default), CAL's texts or the IPA.
+
+    Signs without a form in the target are left out: accents, quotation marks and most other
+    punctuation, and vowels outside CAL code and Hebrew. `omitted_signs` lists each kind once
+    with the reason and the count; a word's `omitted` gives their places, with `sign` as the
+    position in that list. A letter is never left out: a word with a letter that cannot be
+    read or written has no candidates and an `error`. `complete` is true if nothing was left
+    out and every word was converted; tell the user when it is false. With `strict` the call
+    fails instead. The result is a local conversion, not CAL's rendering: it carries
+    `local_conversion: true` and a notice saying so.
     """
 
     return convert_script(
@@ -289,6 +301,7 @@ async def cal_convert_script(
         target=target,
         source=source,
         transliteration_style=transliteration_style,
+        strict=strict,
     ).to_dict()
 
 
