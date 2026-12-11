@@ -600,3 +600,15 @@ The already-published v0.2.0 artifact is historical and does not implement D-028
 8. **Requests.** Still one logical request per call. The cache key includes `cset`, so each rendering is cached separately and within the usual bounds (D-008).
 
 **Consequences.** A researcher can read the Peshitta in Syriac, a Targum or the Talmud in Hebrew, a Mandaic text in Mandaic script and any ordinary or Mandaic text in CAL's transliteration, each with the same token handles for `cal_token_analysis`. Request load does not grow, and no CAL data are stored. CPA texts stay in CAL's CPA script. This is new functionality: the CAL maintainer hears about it before it is released (D-028).
+
+## D-033 — Every aleph and ayin form, composed or not (#412, 2026-12-09)
+
+**Context.** CAL's lexicon browser writes aleph and ayin as `ˀ ˁ`, its transliterated text pages as `ʾ ʿ`, and IPA as `ʔ ʕ` (R-109). Transliteration input accepted only `ˀ ˁ`, so a word copied from a CAL text page (`ʾby`) was rejected by `cal_convert_to_code` and `cal_lexicon_lookup`. So was decomposed input such as `s` + U+030C for `š`.
+
+**Decision.**
+
+1. `unicode_transliteration` accepts `ʔ ʾ ˀ` as aleph (`)`) and `ʕ ʿ ˁ` as ayin (`(`). Detection, explicit validation and conversion compose the input (NFC) first, so composed and decomposed spellings convert alike. A word's `original` stays the caller's own spelling. Only the Latin transliteration path is composed: Hebrew and other scripts are left as typed, because NFC can reorder Hebrew points.
+2. `normalize_query`, which builds `cal_lexicon_lookup`'s request, writes transliteration the way CAL's browser documents it: composed, with `ˀ ˁ`. When that changes the input, the strategy is the new `unicode_transliteration_canonical`; otherwise it stays `pass_through`. Earlier accepted input therefore yields exactly the same request and strategy as before.
+3. The vowel letters with an aleph or ayin mark listed in R-109 (`ả ỉ ủ e͗ o͗`, `a͑ i͑ u͑ e͑ o͑`, composed or decomposed) fail closed with an error that names the form, its code points, the vowel and the mark, and how to write the consonant alone. The converter is consonantal and does not drop vowels. Similar-looking forms that no source or request names stay unsupported, such as `ẻ`, `ỏ` and the modifier apostrophes U+02BC and U+02BB.
+
+**Consequences.** Copying CAL's own transliteration into the converter or the lexicon now works, with no extra CAL request. Results for previously accepted input are unchanged. Vowel conversion, including the vowel-mark forms, is left to #414.

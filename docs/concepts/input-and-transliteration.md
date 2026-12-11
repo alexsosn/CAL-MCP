@@ -19,6 +19,8 @@ The upstream evidence was rechecked in September 2026:
 - `https://cal.huc.edu/advantages.htm`
 - `https://cal.huc.edu/prova.html`
 
+`fullbrowser.html` and `prova.html` were read again on 2026-12-09 (R-109).
+
 ## NormalizedQuery
 
 `normalize_query()` returns a `NormalizedQuery` containing:
@@ -26,7 +28,7 @@ The upstream evidence was rechecked in September 2026:
 - `original` — the caller's string exactly as supplied;
 - `normalized` — the value suitable for later endpoint-specific request construction;
 - `representation` — the detected or explicitly selected input representation;
-- `strategy` — whether the value passed through or used the limited CAL-code conversion table.
+- `strategy` — `pass_through` when the value is unchanged, `cal_code_to_unicode` when the limited CAL-code conversion table was used, or `unicode_transliteration_canonical` when Unicode transliteration was rewritten into the form CAL's browser documents (see below).
 
 Ordinary ASCII spaces at the start/end are removed from `normalized`, while `original` remains unchanged. Internal ASCII spaces are preserved because CAL uses spaces in compounds and they can be semantically meaningful. Other Unicode whitespace such as NBSP is not silently stripped; unsupported whitespace is rejected. Control/surrogate characters are rejected. The normalized result is checked again after conversion so a non-empty source string cannot turn into a blank upstream query.
 
@@ -49,7 +51,19 @@ CAL-code-specific characters disambiguate the representation. For example, `x`, 
 
 Hebrew, Syriac, Imperial Aramaic, Palmyrene, Nabataean, Hatran, Samaritan, and Mandaic are detected by Unicode script/block. The dedicated-script converter validates against an explicit researched character table rather than accepting every code point merely because it lies in the same Unicode block. Mixing supported scripts in one conversion input is rejected rather than guessed.
 
-The current automatic Unicode-transliteration alphabet is deliberately limited to the shared Roman consonants above plus the characters explicitly shown by CAL's current lexicon-browser table: `ˀ ˁ ḥ ṭ ṗ ṣ š ś`. Space and underscore are the locally supported separators. CAL's `@` connector is CAL code, not Unicode transliteration; the browser explicitly tells Unicode/browser users to enter a space for that case. Broader scholarly transliteration conventions are not inferred merely because CAL may display additional vocalized forms in results.
+The current automatic Unicode-transliteration alphabet is deliberately limited to the shared Roman consonants above plus the characters explicitly shown by CAL's current lexicon-browser table: `ˀ ˁ ḥ ṭ ṗ ṣ š ś`. It also accepts the other ways aleph and ayin are written (R-109):
+
+| Aleph (CAL `)`) | Ayin (CAL `(`) | Where it is used |
+| --- | --- | --- |
+| `ˀ` U+02C0 | `ˁ` U+02C1 | CAL's lexicon browser and lexicon pages |
+| `ʾ` U+02BE | `ʿ` U+02BF | CAL's transliterated text pages and KWIC; Unicode's recommended letters |
+| `ʔ` U+0294 | `ʕ` U+0295 | IPA |
+
+Composed and decomposed spellings are the same input: `š` may be typed as one character or as `s` plus U+030C COMBINING CARON. For a lexicon query, `normalize_query()` writes the value the way CAL's browser documents it, composed and with `ˀ ˁ`, so `mrʾ` and `mrʔ` are both sent to CAL as `mrˀ`. Its `strategy` is then `unicode_transliteration_canonical`, while input already in that form keeps `pass_through`. Hebrew and the other scripts are not recomposed, because that can reorder Hebrew points.
+
+A vowel letter carrying an aleph or ayin mark is recognized but not converted, because conversion to CAL code is consonantal and never drops a vowel. These are `ả ỉ ủ` (hook above), `e͗ o͗` (right half ring above) and `a͑ i͑ u͑ e͑ o͑` (left half ring above). The error names the form, its code points, the vowel and the mark, and how to write the consonant alone (`ʾ` or `ʿ`). Other similar marks, such as `ẻ` or the apostrophe U+02BC, are not accepted.
+
+Space and underscore are the locally supported separators. CAL's `@` connector is CAL code, not Unicode transliteration; the browser explicitly tells Unicode/browser users to enter a space for that case. Broader scholarly transliteration conventions are not inferred merely because CAL may display additional vocalized forms in results.
 
 ## CAL code and Unicode normalization
 

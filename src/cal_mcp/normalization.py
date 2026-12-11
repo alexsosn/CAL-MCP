@@ -46,6 +46,7 @@ class NormalizationStrategy(StrEnum):
 
     PASS_THROUGH = "pass_through"
     CAL_CODE_TO_UNICODE = "cal_code_to_unicode"
+    UNICODE_TRANSLITERATION_CANONICAL = "unicode_transliteration_canonical"
 
 
 class CalCodeConversionStrategy(StrEnum):
@@ -153,9 +154,17 @@ _CAL_CODE_TO_UNICODE = {
     " ": " ",
 }
 
+# Aleph and ayin forms (#412, R-109). CAL's lexicon browser writes ˀ ˁ (U+02C0, U+02C1);
+# its transliterated text pages write ʾ ʿ (U+02BE, U+02BF); IPA writes ʔ ʕ (U+0294, U+0295).
+# Unicode's NamesList calls U+02C0/U+02C1 typographical alternates of U+02BE/U+02BF.
+_ALEPH_FORMS = frozenset("\u0294\u02be\u02c0")
+_AYIN_FORMS = frozenset("\u0295\u02bf\u02c1")
+_CAL_BROWSER_ALEPH = "\u02c0"
+_CAL_BROWSER_AYIN = "\u02c1"
+
 _UNICODE_TRANSLITERATION_TO_CAL_CODE = {
-    "ˀ": ")",
-    "ˁ": "(",
+    **dict.fromkeys(_ALEPH_FORMS, ")"),
+    **dict.fromkeys(_AYIN_FORMS, "("),
     "ḥ": "x",
     "ṭ": "T",
     "ṗ": "P",
@@ -399,7 +408,28 @@ _MANDAIC_BLOCK_START = "\u0840"
 _MANDAIC_BLOCK_END = "\u085f"
 
 _SHARED_ROMAN_LETTERS = frozenset("bgdhwzyklmnspqrt")
-_UNICODE_TRANSLITERATION_SPECIAL = frozenset("ˀˁḥṭṗṣšś")
+_UNICODE_TRANSLITERATION_SPECIAL = frozenset("ḥṭṗṣšś") | _ALEPH_FORMS | _AYIN_FORMS
+
+# A vowel letter carrying an aleph or ayin mark (#412, R-109), keyed by NFC spelling.
+# Unicode cross-references U+0309 COMBINING HOOK ABOVE with U+02C0 (ˀ), and the combining
+# half rings above (U+0357, U+0351) mirror the letters ʾ (U+02BE) and ʿ (U+02BF).
+_VOWEL_MARK_FORMS = {
+    "\u1ea3": ("a", "aleph"),
+    "\u1ec9": ("i", "aleph"),
+    "\u1ee7": ("u", "aleph"),
+    "e\u0357": ("e", "aleph"),
+    "o\u0357": ("o", "aleph"),
+    "a\u0351": ("a", "ayin"),
+    "i\u0351": ("i", "ayin"),
+    "u\u0351": ("u", "ayin"),
+    "e\u0351": ("e", "ayin"),
+    "o\u0351": ("o", "ayin"),
+}
+_VOWEL_MARK_NAMES = {
+    "\u0309": "U+0309 COMBINING HOOK ABOVE",
+    "\u0357": "U+0357 COMBINING RIGHT HALF RING ABOVE",
+    "\u0351": "U+0351 COMBINING LEFT HALF RING ABOVE",
+}
 _UNICODE_SEPARATORS = frozenset(" _")
 _SCRIPT_SEPARATORS = frozenset(" _")
 _MAX_CANDIDATES_PER_WORD = 32
@@ -427,6 +457,15 @@ def normalize_query(
     if resolved is InputRepresentation.CAL_CODE and _is_simple_convertible_cal_code(candidate):
         normalized = "".join(_CAL_CODE_TO_UNICODE[char] for char in candidate)
         strategy = NormalizationStrategy.CAL_CODE_TO_UNICODE
+    elif resolved is InputRepresentation.UNICODE_TRANSLITERATION:
+        # CAL's browser documents ˀ ˁ and composed letters (#412); other aleph/ayin forms
+        # and decomposed input are rewritten to them, and the strategy says so.
+        normalized = _canonical_transliteration(candidate)
+        strategy = (
+            NormalizationStrategy.PASS_THROUGH
+            if normalized == candidate
+            else NormalizationStrategy.UNICODE_TRANSLITERATION_CANONICAL
+        )
     else:
         normalized = candidate
         strategy = NormalizationStrategy.PASS_THROUGH
@@ -550,9 +589,23 @@ def _pass_through_words(value: str) -> tuple[CalCodeWordCandidates, ...]:
     )
 
 
+def _canonical_transliteration(value: str) -> str:
+    """Compose ``value`` and write every aleph/ayin form as CAL's browser letter (#412)."""
+
+    composed = unicodedata.normalize("NFC", value)
+    return "".join(
+        _CAL_BROWSER_ALEPH
+        if char in _ALEPH_FORMS
+        else _CAL_BROWSER_AYIN
+        if char in _AYIN_FORMS
+        else char
+        for char in composed
+    )
+
+
 def _convert_unicode_transliteration_word(value: str) -> str:
     converted: list[str] = []
-    for char in value:
+    for char in unicodedata.normalize("NFC", value):
         if char in _SHARED_ROMAN_LETTERS:
             converted.append(char)
             continue
@@ -819,7 +872,9 @@ def _detect_representation(value: str) -> InputRepresentation:
     if any(ord(char) > 127 for char in value):
         if _is_unicode_transliteration(value):
             return InputRepresentation.UNICODE_TRANSLITERATION
-        raise UnsupportedQueryError("query contains unsupported Unicode transliteration characters")
+        raise _unsupported_transliteration_error(
+            value, "query contains unsupported Unicode transliteration characters"
+        )
 
     if not all(char in _CAL_CODE_ALLOWED for char in value):
         raise UnsupportedQueryError("query contains unsupported CAL/Roman characters")
@@ -888,7 +943,9 @@ def _validate_representation(value: str, representation: InputRepresentation) ->
 
     if representation is InputRepresentation.UNICODE_TRANSLITERATION:
         if not _is_unicode_transliteration(value):
-            raise UnsupportedQueryError("query is not documented unicode_transliteration input")
+            raise _unsupported_transliteration_error(
+                value, "query is not documented unicode_transliteration input"
+            )
         return
 
     if representation is InputRepresentation.CAL_CODE:
@@ -913,8 +970,31 @@ def _is_unicode_transliteration(value: str) -> bool:
         char in _SHARED_ROMAN_LETTERS
         or char in _UNICODE_TRANSLITERATION_SPECIAL
         or char in _UNICODE_SEPARATORS
-        for char in value
+        for char in unicodedata.normalize("NFC", value)
     )
+
+
+def _unsupported_transliteration_error(value: str, default: str) -> UnsupportedQueryError:
+    """Name a vowel carrying an aleph or ayin mark; otherwise return ``default`` (#412)."""
+
+    composed = unicodedata.normalize("NFC", value)
+    for index in range(len(composed)):
+        form = composed[index : index + 2]
+        if form not in _VOWEL_MARK_FORMS:
+            form = composed[index]
+        if form not in _VOWEL_MARK_FORMS:
+            continue
+        vowel, mark = _VOWEL_MARK_FORMS[form]
+        combining = unicodedata.normalize("NFD", form)[1]
+        letter = "\u02be" if mark == "aleph" else "\u02bf"
+        return UnsupportedQueryError(
+            f"Unicode transliteration contains {form} "
+            f"({' + '.join(_describe_character(char) for char in form)}): the vowel {vowel} "
+            f"with an {mark} mark ({_VOWEL_MARK_NAMES[combining]}). CAL-code conversion "
+            "covers consonants only, so the vowel cannot be converted and is never dropped. "
+            f"For a consonantal spelling, write the {mark} as {letter} without the vowel"
+        )
+    return UnsupportedQueryError(default)
 
 
 def _contains_script_letter(value: str, in_script: Callable[[str], bool]) -> bool:
