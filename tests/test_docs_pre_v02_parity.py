@@ -47,16 +47,13 @@ def test_docs_index_advertises_published_targum_example_followups() -> None:
     assert "not yet MCP-followable" not in index
     assert "[#109]" not in index
     assert "`cal_bibliography_recent()`" in index
-    assert "https://github.com/alexsosn/CAL-MCP/releases/tag/v0.2.1" in index
     assert "release candidate" not in index.lower()
 
 
 def test_getting_started_distinguishes_new_bibliography_from_published_v01() -> None:
     guide = _doc("docs/getting-started.md")
     assert "cal_bibliography_recent()" in guide
-    assert "0.2.0" in guide
     assert "0.2.0.dev0" not in guide
-    assert "cal-mcp==0.1.0" in guide
     assert "deferred to issue #39" not in guide
     assert "cal_targum_concordance_examples" in guide
     assert "cal_targum_reflex_examples" in guide
@@ -67,21 +64,22 @@ def test_getting_started_distinguishes_new_bibliography_from_published_v01() -> 
 def test_public_integration_docs_distinguish_merged_agora_from_unpublished_marketplace() -> None:
     # The README leaves Agora out: a new user installs CAL-MCP directly.
     assert "agora" not in _doc("README.md").lower()
+    # The other pages point to the handoff page, which states the merged registration and the
+    # unpublished marketplace release.
     for path in (
         "docs/index.md",
         "docs/limitations.md",
         "docs/integrations/standalone-mcp.md",
     ):
         content = _doc(path).lower()
-        assert "agora" in content, path
-        assert "merged" in content, path
-        assert "candidate v1.1" in content, path
-        if path == "docs/index.md":
-            assert "marketplace release is separate" in content, path
-        else:
-            assert "not yet published" in content or "not published" in content, path
+        assert "agora.md" in content, path
+        assert "does not need agora" in content, path
         assert "deferred to issue #16" not in content, path
         assert "optional future discovery" not in content, path
+    handoff = _doc("docs/integrations/agora.md").lower()
+    assert "merged" in handoff
+    assert "candidate v1.1" in handoff
+    assert "not yet published" in handoff
 
 
 def test_release_checklist_keeps_publication_separate_from_docs_merge() -> None:
@@ -107,11 +105,11 @@ def test_future_package_readme_does_not_repeat_stale_pypi_release_claims() -> No
     assert "active pre-release development" not in readme
     # The README is the PyPI long description, frozen at tag time: pin the release in its
     # final form and warn that releases before 0.2.2 do not follow CAL's published policy.
-    assert 'pip install "cal-mcp==0.3.0"' in readme
-    for older in ("0.1.0", "0.2.1", "0.2.2"):
+    assert 'pip install "cal-mcp==0.4.0"' in readme
+    for older in ("0.1.0", "0.2.1", "0.2.2", "0.3.0"):
         assert f'pip install "cal-mcp=={older}"' not in readme
-    assert "does not list 0.3.0 yet" not in readme
-    assert "https://github.com/alexsosn/CAL-MCP/releases/tag/v0.3.0" in readme
+    assert "does not list 0.4.0 yet" not in readme
+    assert "https://github.com/alexsosn/CAL-MCP/releases/tag/v0.4.0" in readme
     assert "releases before 0.2.2 do not fully follow CAL's Automated Access Policy" in readme
     checklist = _doc("wiki/release-checklist.md")
     assert "long description" in checklist

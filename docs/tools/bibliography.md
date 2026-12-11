@@ -1,6 +1,6 @@
 # CAL bibliography search
 
-The published **v0.2.0** and later tool sets expose five bounded bibliography operations (four in v0.1.0). v0.2.1 also enforces the maintainer-agreed six-per-minute `getlex.php` ceiling, and 0.2.2 and later follow CAL's published access policy; see [Installation](../installation.md). Each valid explicit operation submits at most one new logical CAL request to the shared client. Author-prefix discovery and exact-author retrieval are intentionally separate calls; CAL-MCP does not choose an author, follow bibliography tags, traverse the archive, or build a local index.
+CAL-MCP has five bounded bibliography operations. Each valid explicit operation submits at most one new logical CAL request to the shared client. Author-prefix discovery and exact-author retrieval are intentionally separate calls; CAL-MCP does not choose an author, follow bibliography tags, traverse the archive, or build a local index.
 
 ## Which tool to use
 
@@ -97,7 +97,7 @@ The result contains the exact `heading: "CAL Recent Bibliography"`, `records` in
 
 The operation issues one fixed logical GET to CAL's current snapshot. No additional bibliography, record, or archive links are followed. The shared client enforces its decoded-response cap (2 MiB by default), timeouts and conservative request policy. No explicit empty-result marker has been established for this surface: if the current page has no recognized records or gains a pagination selector, CAL-MCP returns parser drift rather than an empty or partial bibliography.
 
-This operation belongs to the v0.2.0 tool set; it is **not available in the immutable `cal-mcp==0.1.0` release**.
+This operation was added in 0.2.0.
 
 ## Bibliography records and links
 
@@ -151,7 +151,7 @@ Each valid explicit operation submits at most one new logical CAL request to the
 - one exact lemma result request;
 - one recent-bibliography snapshot request, without any caller-controlled selectors.
 
-There is no archive crawl, tag expansion, prefetch, background indexing, or local bibliography mirror. The recent-years snapshot remains excluded from the frozen v0.1.0 contract and is implemented in the v0.2.0 tool set (the published v0.2.0 artifact passed its full live smoke).
+There is no archive crawl, tag expansion, prefetch, background indexing, or local bibliography mirror.
 
 ### Shared cache, single-flight, and retry semantics
 

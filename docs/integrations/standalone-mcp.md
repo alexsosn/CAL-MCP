@@ -1,39 +1,13 @@
 # Standalone MCP
 
-**Version guide:** Historical `cal-mcp==0.1.0` exposes 36 tools; published v0.2.0, v0.2.1 and v0.2.2 have 37; **v0.3.0** has 38, adding `cal_token_analysis_api`, which needs your own CAL API key. v0.2.2 and later keep local stdio transport and follow CAL's published access policy; earlier versions do not fully follow it. See [Installation](../installation.md).
+CAL-MCP is designed to run as a normal local MCP server without Agora. The current release is `cal-mcp==0.4.0`, with 39 tools, and its transport is stdio. See [Installation](../installation.md).
 
-CAL-MCP is designed to run as a normal local MCP server without Agora. The v0.1 release coordinate is `cal-mcp==0.1.0`, and the required v0.1 transport is stdio.
-
-The [v0.1.0 tagged release](https://github.com/alexsosn/CAL-MCP/releases/tag/v0.1.0) was published after the [successful release workflow](https://github.com/alexsosn/CAL-MCP/actions/runs/38178217487), including the PyPI publication step. Source/development installs remain available, but can contain changes not included in the immutable release.
-
-## Process contract
-
-After installing the released package or a source checkout, launch either:
-
-```bash
-cal-mcp
-```
-
-or:
-
-```bash
-python -m cal_mcp
-```
-
-Both start the same MCP server and communicate over standard input/output according to the installed MCP framework.
-
-A client should treat CAL-MCP as a long-running local child process for the session. The server creates one bounded `CalHttpClient` for its lifespan and reuses it across tool calls, which allows process-local cache and duplicate in-flight request suppression to work across requests in that session.
-
-Starting the process does not itself send a CAL query. CAL traffic begins only when a CAL-backed tool is called.
-
-## Client configuration
-
-Exact client configuration syntax differs by MCP client and changes independently of CAL-MCP. The stable launch contract is the pinned package plus executable, arguments, and transport rather than a copied client-specific JSON schema.
+For the setup commands of common clients, see [Installation](../installation.md#add-cal-mcp-to-your-assistant). Client configuration syntax differs by client and changes independently of CAL-MCP, so the stable launch contract is the pinned package plus executable, arguments and transport.
 
 Release pin:
 
 ```text
-package: cal-mcp==0.3.0
+package: cal-mcp==0.4.0
 command: cal-mcp
 arguments: none
 transport: stdio
@@ -49,11 +23,11 @@ arguments: -m cal_mcp
 transport: stdio
 ```
 
-The client should launch the command in an environment where CAL-MCP and its dependencies are installed. Downstream metadata must pin an actually published and verified package; do not infer a release from the version string in a source checkout. The previous `cal-mcp==0.1.0` downstream coordinate remains historical until a reviewed integration upgrade.
+The client should launch the command in an environment where CAL-MCP and its dependencies are installed. Downstream metadata must pin an actually published and verified package; do not infer a release from the version string in a source checkout.
 
 ## Checking the tool inventory in a connected client
 
-When a client omits a tool, compare its advertised inventory with `tools/list` from the exact executable configured for that server. v0.2.0, v0.2.1 and v0.2.2 expose 37 tools, including `cal_text_search` and `cal_token_analysis`; v0.3.0 exposes 38, adding `cal_token_analysis_api`. The example below can list tools without contacting CAL.
+When a client omits a tool, compare its advertised inventory with `tools/list` from the exact executable configured for that server. Release 0.4.0 exposes 39 tools. The example below can list tools without contacting CAL.
 
 For a local Codex plugin, `codex mcp get cal-mcp --json` shows the effective launch command and any local tool allowlist or denylist. The [Codex plugin documentation](https://developers.openai.com/plugins/build/plugins#configure-installed-server-policy) describes plugin-scoped tool controls. When the executable exposes a tool and the current chat omits it, record both inventories and the active plugin configuration for client-side diagnosis. A permitted standalone stdio client can use the tools the installed server advertises.
 
@@ -114,9 +88,30 @@ See [Configuration](../configuration.md) and [Limitations](../limitations.md).
 
 ## Tool discovery
 
-MCP clients should use the server's executable tool schemas rather than relying on hand-maintained parameter lists. The v0.1 surface contains 36 public tools grouped in the [user documentation index](../index.md).
+MCP clients should use the server's executable tool schemas rather than relying on hand-maintained parameter lists. Release 0.4.0 has 39 tools, grouped in the [user documentation index](../index.md).
 
 CAL form field names and PHP endpoint names are not part of the MCP contract.
+
+## Contract principles
+
+The tool surface is task-oriented rather than a mirror of CAL's PHP forms. Endpoint names, form controls and HTML structure are private adapter details. Returned CAL identifiers are preserved where useful, but CAL-MCP does not decode opaque IDs into invented semantics. The local `cal_convert_to_code` and `cal_convert_script` tools are CAL-MCP's own deterministic conversions and do not claim to be CAL research endpoints.
+
+A second research step is always an explicit call: the caller passes a returned identifier to a follow-up tool. CAL-MCP never follows result links, next pages, books, dialects, sources, text information, line comments, gloss fields, Syriac groups, citation context, KWIC context or bibliography archives by itself. The follow-ups that take a returned value are:
+
+- `cal_lexicon_browse` with a returned `next_continuation`;
+- `cal_lexicon_citation_context` with a returned citation's typed `full_coordinate`;
+- `cal_text_line_comments` with a returned line coordinate;
+- `cal_kwic_full_context` with a returned hit's typed selectors.
+
+Successful CAL-backed results preserve an actual CAL source URL and retrieval timestamp. See [Provenance and citation](../concepts/provenance-and-citation.md) and [Errors and upstream drift](../concepts/errors-and-upstream-drift.md) for the cross-cutting result contract.
+
+## Follow-ups and deliberate limits
+
+Follow-ups such as the Targum concordance and Hebrew-reflex examples (`cal_targum_concordance_examples`, `cal_targum_reflex_examples`) take selectors from a previous explicit CAL-backed call; examples are never prefetched. Other CAL URLs are not automatically MCP-followable merely because they are preserved as provenance.
+
+Only `cal_token_analysis_api` needs the user's own CAL API key. `cal_convert_to_code` and `cal_convert_script` run locally and make no CAL request.
+
+CAL's text-browser **show all** presentation is deliberately **not exposed** as a separate MCP operation because it removes the page bound. Use bounded `cal_text_page(..., page=...)` calls and explicit returned page navigation instead.
 
 ## Failure handling
 
@@ -130,8 +125,8 @@ For the complete public taxonomy and fields, see [Errors and upstream drift](../
 
 When the MCP session ends, the client should close or terminate the stdio server normally. CAL-MCP closes its owned HTTP client at server shutdown; its in-memory cache is not persisted.
 
-## Release pin and Agora status
+## Release pin
 
-The v0.1 downstream coordinates are `cal-mcp==0.1.0`, `command: cal-mcp`, no arguments, and stdio transport. The tagged release workflow verifies the clean wheel and sdist, then downloads the exact built wheel into a fresh environment and tests representative live CAL operations through its installed stdio MCP server (at most 25 actual transport attempts). It checks MCP output schemas, structured errors, provenance and measured request counts before allowing publication. The fixed smoke gate has passed on the v0.1.0 release workflow, and PyPI publication succeeded. A later repository merge alone never updates this immutable release.
+Downstream coordinates are `cal-mcp==0.4.0`, `command: cal-mcp`, no arguments, and stdio transport. A release is published only after its tagged workflow has checked the exact built wheel over stdio, including bounded live CAL operations; a later repository merge never changes a published release.
 
-Agora registration **merged** through [Agora PR #268](https://github.com/alexsosn/Agora/pull/268), closing [CAL-MCP #16](https://github.com/alexsosn/CAL-MCP/issues/16) and [Agora #222](https://github.com/alexsosn/Agora/issues/222). The entry is scoped to Agora **candidate v1.1**, **not yet published** as a marketplace release. CAL-MCP does not import Agora and does not require it to operate. The generated **Codex** launch received bounded real-CAL verification; the generated **Claude** manifest has deterministic checks only and remains community status. See the [Agora handoff](agora.md) for the exact evidence and installation constraints.
+CAL-MCP does not need Agora and does not import it. For the version Agora's registry pins and how it was checked, see [Agora integration](agora.md).

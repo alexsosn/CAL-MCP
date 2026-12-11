@@ -1,8 +1,11 @@
-"""Public route documentation distinguishes resolved work from deliberate boundaries."""
+"""Public route documentation distinguishes resolved work from deliberate boundaries.
+
+The index is for researchers; these integrator boundaries live on the Standalone MCP page.
+"""
 
 from pathlib import Path
 
-_INDEX = Path("docs/index.md")
+_PAGE = Path("docs/integrations/standalone-mcp.md")
 _RESOLVED_ROUTE_ISSUES = (
     "#78",
     "#97",
@@ -20,25 +23,23 @@ _RESOLVED_ROUTE_ISSUES = (
 
 
 def _boundary_section() -> str:
-    text = _INDEX.read_text(encoding="utf-8")
-    marker = "## Release boundaries and deliberate limitations"
+    text = _PAGE.read_text(encoding="utf-8")
+    marker = "## Follow-ups and deliberate limits"
     assert marker in text
     section = text.split(marker, 1)[1]
     next_heading = section.find("\n## ")
     return section if next_heading < 0 else section[:next_heading]
 
 
-def test_public_index_recognizes_completed_followups_and_published_patch() -> None:
+def test_public_index_recognizes_completed_followups() -> None:
     section = _boundary_section().casefold()
     assert "targum" in section
     assert "cal_targum_concordance_examples" in section
     assert "cal_targum_reflex_examples" in section
-    assert "published v0.1.0" in section
-    assert "completed" in section and "#39" in section
-    assert "v0.2.0" in section
-    assert "published v0.2.1" in section
     assert "release candidate" not in section
-    assert "cal_bibliography_recent" in section
+    # Which tools need a key and which never contact CAL.
+    assert "cal_token_analysis_api" in section
+    assert "cal_convert_script" in section
 
     # Do not resurrect historical resolved routes as outstanding reachability gaps.
     for issue in _RESOLVED_ROUTE_ISSUES:

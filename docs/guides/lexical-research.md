@@ -55,7 +55,7 @@ cal_bibliography_lemma(lemma_key="cly V")
 
 For bibliography organized by author, first discover the exact author choice with `cal_bibliography_authors`, then call `cal_bibliography_author`. Use `cal_bibliography_keyword` for one exact CAL text/subject tag.
 
-The recent-years bibliography snapshot is not part of the frozen v0.1 contract and is tracked in issue #39 rather than silently queried as a background update feed.
+For CAL's list of recent publications, call `cal_bibliography_recent()`. It returns CAL's list once, when asked; CAL-MCP never checks it for updates in the background.
 
 See [Bibliography](../tools/bibliography.md).
 

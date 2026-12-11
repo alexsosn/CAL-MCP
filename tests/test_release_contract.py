@@ -60,7 +60,7 @@ def test_v01_release_metadata_and_artifacts_are_declared() -> None:
     project = tomllib.loads(PYPROJECT.read_text(encoding="utf-8"))["project"]
 
     assert project["name"] == "cal-mcp"
-    assert project["version"] == "0.3.0"
+    assert project["version"] == "0.4.0"
     assert project["requires-python"] == ">=3.11"
     assert project["scripts"]["cal-mcp"] == "cal_mcp.server:main"
 
@@ -87,8 +87,9 @@ def test_v01_release_coordinates_are_documented_without_stale_dev_version() -> N
 
     assert "0.1.0.dev0" not in installation
     assert "0.1.0.dev0" not in standalone
-    assert "cal-mcp==0.1.0" in installation
-    assert "cal-mcp==0.1.0" in standalone
+    # Agora's registry pins 0.1.0; the handoff page is the one place that says so.
+    agora = (ROOT / "docs" / "integrations" / "agora.md").read_text(encoding="utf-8")
+    assert "cal-mcp==0.1.0" in agora
     assert "command: cal-mcp" in standalone
     assert "transport: stdio" in standalone
 

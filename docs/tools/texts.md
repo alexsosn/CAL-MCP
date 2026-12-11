@@ -159,7 +159,7 @@ CAL also lists some Syriac texts under a six-digit id that is itself a file plus
 
 ### Script
 
-`script` chooses the script CAL renders the page in. CAL calls this choice `cset`. CAL-MCP passes it to CAL and does not convert any text itself (R-108, D-032). Leave `script` out to get CAL's usual rendering for the text: CAL code (`$` for shin) for ordinary texts, the Peshitta included; Mandaic transliteration for Mandaic texts; and CAL's CPA script for Christian Palestinian Aramaic texts.
+`script` chooses the script CAL renders the page in. CAL calls this choice `cset`. CAL-MCP passes it to CAL and does not convert any text itself. Leave `script` out to get CAL's usual rendering for the text: CAL code (`$` for shin) for ordinary texts, the Peshitta included; Mandaic transliteration for Mandaic texts; and CAL's CPA script for Christian Palestinian Aramaic texts.
 
 | `script` | CAL renders | CAL `cset` | Ordinary texts | Mandaic texts |
 | --- | --- | --- | --- | --- |

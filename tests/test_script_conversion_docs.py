@@ -23,6 +23,18 @@ def _table(heading: str) -> list[list[str]]:
     return [[cell.strip() for cell in row.strip("|").split("|")] for row in rows]
 
 
+def test_examples_table() -> None:
+    rows = _table("| Input | `target` | Result |")
+    assert len(rows) == 6
+    for typed, target, written in rows:
+        result = convert_script(typed.strip("`"), target=S(target.strip("`")))
+        (word,) = result.words
+        assert word.candidates == (written,), (typed, target)
+        assert word.error is None
+    # The last example's sin reading is reported, as the text under the table says.
+    assert convert_script("שלם", target=S.SYRIAC).words[0].unconvertible
+
+
 def test_json_examples() -> None:
     whole, part = re.findall(r"```json\n(.*?)```", PAGE, re.DOTALL)
     expected = json.loads(whole)
