@@ -14,7 +14,7 @@ AGORA_DOC = ROOT / "docs" / "integrations" / "agora.md"
 def test_agora_handoff_preserves_published_pin_as_source_version_advances() -> None:
     project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     assert project["project"]["name"] == "cal-mcp"
-    assert project["project"]["version"] == "0.3.0"
+    assert project["project"]["version"] == "0.4.0"
     assert project["project"]["requires-python"] == ">=3.11"
     assert project["project"]["scripts"]["cal-mcp"] == "cal_mcp.server:main"
 
@@ -50,17 +50,15 @@ def test_agora_handoff_one_call_smoke_is_existing_fixed_release_case() -> None:
     assert "60-second" in doc
 
 
-def test_released_user_documentation_no_longer_calls_v010_prerelease() -> None:
-    index = (ROOT / "docs" / "index.md").read_text(encoding="utf-8")
-    installation = (ROOT / "docs" / "installation.md").read_text(encoding="utf-8")
-    assert "v0.1.0 release" in index
-    # v0.2.1 is published (2026-12-03): link the release, no stale candidate wording.
-    assert "https://github.com/alexsosn/CAL-MCP/releases/tag/v0.2.1" in index
-    assert "release candidate" not in index.lower()
-    assert "pre-release" not in index.lower()
-    assert "https://github.com/alexsosn/CAL-MCP/releases/tag/v0.1.0" in index
-    assert "https://github.com/alexsosn/CAL-MCP/releases/tag/v0.1.0" in installation
-    assert "manual-only" in installation
+def test_released_user_documentation_names_the_published_release() -> None:
+    version = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"][
+        "version"
+    ]
+    for page in ("index.md", "installation.md"):
+        doc = (ROOT / "docs" / page).read_text(encoding="utf-8")
+        assert f"https://github.com/alexsosn/CAL-MCP/releases/tag/v{version}" in doc, page
+        assert "release candidate" not in doc.lower(), page
+        assert "pre-release" not in doc.lower(), page
 
 
 def test_agora_guide_reports_merged_integration_with_client_evidence_limits() -> None:
@@ -83,15 +81,12 @@ def test_installation_agora_status_matches_merged_candidate_registration() -> No
     """Issue #332: the end-user install guide cannot contradict the canonical handoff."""
     doc = (ROOT / "docs" / "installation.md").read_text(encoding="utf-8")
     section = doc.split("## Agora status", 1)[1].split("## Data boundary", 1)[0]
+    # The client-by-client evidence is in the handoff page (integrations/agora.md).
     for expected in (
         "https://github.com/alexsosn/Agora/pull/268",
         "merged",
         "candidate v1.1",
         "not yet published",
-        "Codex",
-        "verified",
-        "Claude",
-        "community",
         "cal-mcp==0.1.0",
         "stdio",
         "integrations/agora.md",

@@ -5,7 +5,12 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from cal_mcp.release_surface import V01_PUBLIC_TOOLS, V02_PUBLIC_TOOLS, V03_PUBLIC_TOOLS
+from cal_mcp.release_surface import (
+    V01_PUBLIC_TOOLS,
+    V02_PUBLIC_TOOLS,
+    V03_PUBLIC_TOOLS,
+    V04_PUBLIC_TOOLS,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -18,21 +23,23 @@ def test_user_facing_versioned_tool_counts_match_both_manifests() -> None:
     assert len(V01_PUBLIC_TOOLS) == 36
     assert len(V02_PUBLIC_TOOLS) == 37
     assert len(V03_PUBLIC_TOOLS) == 38
+    assert len(V04_PUBLIC_TOOLS) == 39
     assert {"cal_bibliography_recent"} == V02_PUBLIC_TOOLS - V01_PUBLIC_TOOLS
 
-    # The README states only the current count (test_docs_contract); these keep the history.
+    # The docs state the current release and its count; the changelog keeps the history.
     for path in (
         "docs/index.md",
         "docs/installation.md",
         "docs/integrations/standalone-mcp.md",
     ):
         content = _read(path)
-        # Each count must refer to its version, not an unrelated nearby number.
-        assert re.search(r"v?0\.1\.0[\s\S]{0,160}\b36\b", content, re.IGNORECASE), path
-        assert re.search(r"v?0\.2\.0[\s\S]{0,180}\b37(?:th)?\b", content, re.IGNORECASE), path
-        assert re.search(r"v?0\.3\.0[\s\S]{0,120}\b38\b", content, re.IGNORECASE), path
+        # The count must refer to the release, not an unrelated nearby number.
+        assert re.search(r"0\.4\.0[\s\S]{0,60}\b39 tools\b", content), path
 
     changelog = _read("CHANGELOG.md")
+    for version, count in (("0.4.0", "39"), ("0.3.0", "38")):
+        section = changelog.split(f"\n## {version} — ", 1)[1].split("\n## ", 1)[0]
+        assert re.search(rf"\b{count}\b", section), version
     assert "## 0.1.0" in changelog
     historical = changelog.split("## 0.1.0", 1)[1]
     assert "v0.1.0 freezes **36 public tools**" in historical

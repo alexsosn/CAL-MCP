@@ -86,7 +86,7 @@ jobs:
           python -m venv "$RUNNER_TEMP/cal-mcp-smoke-venv"
           "$RUNNER_TEMP/cal-mcp-smoke-venv/bin/python" -m pip install \
             --disable-pip-version-check --no-cache-dir "${wheels[0]}"
-      - name: Full 38-tool offline installed-wheel registry and 48-case gate
+      - name: Full 39-tool offline installed-wheel registry and 49-case gate
         shell: bash
         run: |
           set -euo pipefail
@@ -97,24 +97,27 @@ jobs:
           from cal_mcp.pre_release_smoke import BATCH_CASES
           from cal_mcp.pre_release_followup_smoke import STEPS
           from cal_mcp.keyless_api_smoke import KEYLESS_API_CASE
+          from cal_mcp.script_conversion_smoke import SCRIPT_CONVERSION_CASE
 
           base = {case.tool for case in DEFAULT_SMOKE_CASES}
           extra = {case.tool for case in BATCH_CASES}
           dependent = {step.tool for step in STEPS}
           keyless = {KEYLESS_API_CASE.tool}
+          local = {SCRIPT_CONVERSION_CASE.tool}
           names = (
               [case.name for case in DEFAULT_SMOKE_CASES]
               + [case.name for case in BATCH_CASES]
               + [step.name for step in STEPS]
-              + [KEYLESS_API_CASE.name]
+              + [KEYLESS_API_CASE.name, SCRIPT_CONVERSION_CASE.name]
           )
-          assert len(CURRENT_PUBLIC_TOOLS) == 38
+          assert len(CURRENT_PUBLIC_TOOLS) == 39
           assert (len(DEFAULT_SMOKE_CASES), len(BATCH_CASES), len(STEPS)) == (13, 13, 21)
-          assert len(names) == len(set(names)) == 48
-          assert base | extra | dependent | keyless == CURRENT_PUBLIC_TOOLS
-          assert not keyless & (base | extra | dependent)
+          assert len(names) == len(set(names)) == 49
+          assert base | extra | dependent | keyless | local == CURRENT_PUBLIC_TOOLS
+          assert not (keyless | local) & (base | extra | dependent)
+          assert not keyless & local
           assert sum(case.tool != "cal_convert_to_code" for case in DEFAULT_SMOKE_CASES) == 12
-          print("Full 38-tool preflight PASS: 48 cases; 46 CAL-backed tool invocations")
+          print("Full 39-tool preflight PASS: 49 cases; 46 CAL-backed tool invocations")
           PY
       - name: Keyless installed-wheel cal_token_analysis_api check (no CAL request)
         shell: bash
@@ -123,14 +126,21 @@ jobs:
           cd "$RUNNER_TEMP"
           "$RUNNER_TEMP/cal-mcp-smoke-venv/bin/python" -m cal_mcp.keyless_api_smoke \
             --executable "$RUNNER_TEMP/cal-mcp-smoke-venv/bin/cal-mcp"
-      - name: Full 38-tool dependent installed-wheel MCP smoke (21 scenarios)
+      - name: Installed-wheel cal_convert_script check (no CAL request)
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          "$RUNNER_TEMP/cal-mcp-smoke-venv/bin/python" -m cal_mcp.script_conversion_smoke \
+            --executable "$RUNNER_TEMP/cal-mcp-smoke-venv/bin/cal-mcp"
+      - name: Full 39-tool dependent installed-wheel MCP smoke (21 scenarios)
         shell: bash
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP"
           "$RUNNER_TEMP/cal-mcp-smoke-venv/bin/python" -m cal_mcp.pre_release_followup_smoke \
             --executable "$RUNNER_TEMP/cal-mcp-smoke-venv/bin/cal-mcp"
-      - name: Full 38-tool independent installed-wheel MCP smoke (13 scenarios)
+      - name: Full 39-tool independent installed-wheel MCP smoke (13 scenarios)
         shell: bash
         run: |
           set -euo pipefail
@@ -138,7 +148,7 @@ jobs:
           cd "$RUNNER_TEMP"
           "$RUNNER_TEMP/cal-mcp-smoke-venv/bin/python" -m cal_mcp.pre_release_smoke \
             --executable "$RUNNER_TEMP/cal-mcp-smoke-venv/bin/cal-mcp"
-      - name: Full 38-tool representative release smoke (13 scenarios)
+      - name: Full 39-tool representative release smoke (13 scenarios)
         shell: bash
         run: |
           set -euo pipefail

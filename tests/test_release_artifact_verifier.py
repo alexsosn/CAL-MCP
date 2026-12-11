@@ -17,6 +17,7 @@ from cal_mcp.release_surface import (
     V01_PUBLIC_TOOLS,
     V02_PUBLIC_TOOLS,
     V03_PUBLIC_TOOLS,
+    V04_PUBLIC_TOOLS,
 )
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -89,7 +90,8 @@ def test_release_verifier_frozen_tool_surface_matches_current_public_tools() -> 
     assert module.CURRENT_PUBLIC_TOOLS is CURRENT_PUBLIC_TOOLS
     assert len(V02_PUBLIC_TOOLS) == 37
     assert len(V03_PUBLIC_TOOLS) == 38
-    assert CURRENT_PUBLIC_TOOLS == V03_PUBLIC_TOOLS | UNRELEASED_PUBLIC_TOOLS
+    assert len(V04_PUBLIC_TOOLS) == 39
+    assert CURRENT_PUBLIC_TOOLS == V04_PUBLIC_TOOLS | UNRELEASED_PUBLIC_TOOLS
     assert len(V01_PUBLIC_TOOLS) == 36
     assert {
         "cal_convert_to_code",

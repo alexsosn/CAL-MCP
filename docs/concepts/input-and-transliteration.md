@@ -2,6 +2,8 @@
 
 CAL-MCP keeps query normalization deterministic and intentionally narrow. CAL remains the authority for what a query means linguistically; the adapter does not guess roots, restore spellings, perform morphology, or ask an LLM to reinterpret input.
 
+This page covers input for CAL's lexicon and `cal_convert_to_code`. To rewrite a word or a passage from one script or transliteration into another, see [Script conversion](../tools/script-conversion.md).
+
 ## Upstream representations
 
 The current CAL lexicon browser documents four accepted input representations:

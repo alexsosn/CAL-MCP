@@ -28,17 +28,15 @@ def _boundary_section() -> str:
     return section if next_heading < 0 else section[:next_heading]
 
 
-def test_public_index_recognizes_completed_followups_and_published_patch() -> None:
+def test_public_index_recognizes_completed_followups() -> None:
     section = _boundary_section().casefold()
     assert "targum" in section
     assert "cal_targum_concordance_examples" in section
     assert "cal_targum_reflex_examples" in section
-    assert "published v0.1.0" in section
-    assert "completed" in section and "#39" in section
-    assert "v0.2.0" in section
-    assert "published v0.2.1" in section
     assert "release candidate" not in section
-    assert "cal_bibliography_recent" in section
+    # Which tools need a key and which never contact CAL.
+    assert "cal_token_analysis_api" in section
+    assert "cal_convert_script" in section
 
     # Do not resurrect historical resolved routes as outstanding reachability gaps.
     for issue in _RESOLVED_ROUTE_ISSUES:

@@ -8,6 +8,7 @@ CAL-MCP is a [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) se
 
 - "Look up the Aramaic word בר ('son') in CAL."
 - "Look up the Syriac word ܡܠܟܐ ('king') in CAL."
+- "Write ܡܠܟܐ in Hebrew square script and in Paleo-Hebrew."
 - "Which Aramaic words does CAL gloss as 'camel'?"
 - "Find the Tel Dan inscription in CAL and show me its text."
 - "What does CAL say about the first word of that line?"
@@ -21,10 +22,10 @@ You need Python 3.11 or newer and an internet connection. The commands below use
 **1. Install CAL-MCP** from [PyPI](https://pypi.org/project/cal-mcp/).
 
 ```bash
-python -m pip install "cal-mcp==0.3.0"
+python -m pip install "cal-mcp==0.4.0"
 ```
 
-If pip refuses with an "externally managed environment" error, install it with [pipx](https://pipx.pypa.io/) instead: `pipx install "cal-mcp==0.3.0"`. Check that it worked with `cal-mcp --version`.
+If pip refuses with an "externally managed environment" error, install it with [pipx](https://pipx.pypa.io/) instead: `pipx install "cal-mcp==0.4.0"`. Check that it worked with `cal-mcp --version`.
 
 **2. Add it to your AI assistant.** CAL-MCP is a local (stdio) server started with the command `cal-mcp` and no arguments.
 
@@ -48,11 +49,11 @@ Behind a proxy or a custom certificate authority? See [Installation](https://git
 
 ## What you can do
 
-You don't need to know the tool names: your assistant picks the right ones. They are listed so that you recognise them when your assistant asks permission to use one. Version 0.3.0 has 38 tools.
+You don't need to know the tool names: your assistant picks the right ones. They are listed so that you recognise them when your assistant asks permission to use one. Version 0.4.0 has 39 tools.
 
 | Area | What you can do | Tools |
 | --- | --- | --- |
-| Typing Aramaic | Convert Aramaic typed in Hebrew, Syriac or another supported script, or in transliteration (`š`), into CAL code, the Roman letters CAL uses for its texts (`$` for shin). Rewrite words or running text from any of these scripts or transliterations into another, such as Hebrew into Syriac, Mandaic or Paleo-Hebrew, or from ETCBC's and SEDRA's ASCII codes, with every possible spelling and every sign that was left out listed (not yet released; not in 0.3.0). Runs locally, without contacting CAL. | `cal_convert_to_code`, `cal_convert_script` |
+| Scripts | Turn Aramaic typed in Hebrew, Syriac or another script, or in transliteration (`š`), into CAL code, the Roman letters CAL uses for its texts (`$` for shin). Rewrite a word or a passage from one script or transliteration into another, such as Syriac into Hebrew, Mandaic or Paleo-Hebrew. Runs on your computer, without contacting CAL. | `cal_convert_to_code`, `cal_convert_script` |
 | Lexicon | Look up a word, root or headword and read its CAL entry; browse entries alphabetically; open the full passage behind a citation. | `cal_lexicon_lookup`, `cal_lexicon_browse`, `cal_lexicon_citation_context` |
 | English search | Find Aramaic words by their English meaning, search specialised gloss fields, or search the English text of CAL's citations. | `cal_gloss_search`, `cal_gloss_field`, `cal_citation_text_search` |
 | Texts | Find texts by catalogue or by name and description, read a page (in CAL code, transliteration, or Hebrew, Syriac or Mandaic script, where CAL offers it), see a text's edition and source details, and read line comments and translations. | `cal_text_catalogue`, `cal_text_search`, `cal_text_page`, `cal_text_information`, `cal_text_line_comments` |
@@ -91,7 +92,7 @@ For Claude Code and Codex, [Configuration](https://github.com/alexsosn/CAL-MCP/b
 
 ## Versions
 
-The current version is [0.3.0](https://github.com/alexsosn/CAL-MCP/releases/tag/v0.3.0). It adds `cal_token_analysis_api`, CAL's structured word analysis with your own API key. Already using CAL-MCP? Upgrade with `python -m pip install --upgrade "cal-mcp==0.3.0"`, or `pipx install --force "cal-mcp==0.3.0"` if you installed it with pipx, then restart your assistant. This matters most for older versions: releases before 0.2.2 do not fully follow CAL's Automated Access Policy. The [changelog](https://github.com/alexsosn/CAL-MCP/blob/main/CHANGELOG.md) lists every version.
+The current version is [0.4.0](https://github.com/alexsosn/CAL-MCP/releases/tag/v0.4.0). It adds `cal_convert_script`, which rewrites Aramaic from one script or transliteration into another, and lets you read a CAL text page in another script where CAL offers one. Already using CAL-MCP? Upgrade with `python -m pip install --upgrade "cal-mcp==0.4.0"`, or `pipx install --force "cal-mcp==0.4.0"` if you installed it with pipx, then restart your assistant. This matters most for older versions: releases before 0.2.2 do not fully follow CAL's Automated Access Policy. The [changelog](https://github.com/alexsosn/CAL-MCP/blob/main/CHANGELOG.md) lists every version.
 
 ## Documentation
 

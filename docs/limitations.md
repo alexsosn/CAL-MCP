@@ -1,8 +1,6 @@
 # Limitations
 
-**Version guide:** The historical `cal-mcp==0.1.0` distribution has 36 tools; published **v0.2.0** has 37 and passed full live smoke, and **v0.2.1** added the fixed six-request `getlex.php` ceiling. Published **v0.2.2** keeps them and follows CAL's published [Automated Access Policy](https://cal.huc.edu/automated-access.html); earlier releases do not fully follow it. Published **v0.3.0** adds `cal_token_analysis_api` (38 tools), which needs your own CAL API key. See [Installation](installation.md).
-
-CAL-MCP is a thin live adapter, not a local replacement for the Comprehensive Aramaic Lexicon. These boundaries apply to published v0.1.0, v0.2.0, v0.2.1, v0.2.2 and v0.3.0 code, except where a version-specific change is explicitly identified.
+CAL-MCP is a thin live adapter, not a local replacement for the Comprehensive Aramaic Lexicon. This page describes release 0.4.0; where an older release differs, the section says so.
 
 ## CAL is a live upstream dependency
 
@@ -63,9 +61,9 @@ CAL-MCP only exposes specialist workflows that current CAL supports faithfully. 
 
 See [Targum Studies](tools/targum.md) and [Syriac Studies](tools/syriac.md) for current specialist boundaries.
 
-## Recent bibliography (0.2.0 and later)
+## Recent bibliography is one CAL snapshot
 
-The immutable v0.1.0 release implements targeted author/text-subject/lemma bibliography queries, but not the recent-years snapshot. v0.2.0 adds [`cal_bibliography_recent()`](tools/bibliography.md) for one CAL-owned ordered snapshot, with no selectable years and no computed recency boundary. CAL showed 2021–2025 in 2026. Unknown pagination or missing entries fail closed as parser drift; there is no local archive traversal.
+[`cal_bibliography_recent()`](tools/bibliography.md) (0.2.0 and later) returns one CAL-owned ordered snapshot, with no selectable years and no computed recency boundary. CAL showed 2021–2025 in 2026. Unknown pagination or missing entries fail closed as parser drift; there is no local archive traversal.
 
 ## Token analysis needs CAL's permission and is paced
 
@@ -73,7 +71,7 @@ On 2026-12-03 the CAL maintainer confirmed access for CAL-MCP within agreed limi
 
 ## CAL's JSON API needs your own key
 
-`cal_token_analysis_api`, added in v0.3.0, reads CAL's [JSON API](https://cal.huc.edu/cal-api-guide.html) only with a personal key that the user asks CAL for and sets as `CAL_API_KEY`; CAL-MCP does not come with one. Its limits:
+`cal_token_analysis_api` (0.3.0 and later) reads CAL's [JSON API](https://cal.huc.edu/cal-api-guide.html) only with a personal key that the user asks CAL for and sets as `CAL_API_KEY`; CAL-MCP does not come with one. Its limits:
 
 - **One word per call.** It reads one token with `getlex_api.php`. CAL's line endpoint (`getlex_line_api.php`) is not used, so analysing a line still takes one call per word.
 - **Same pacing as word-analysis pages.** Until CAL says which limit applies to the API, its requests share the 10-second word-analysis queue.
@@ -85,21 +83,23 @@ On 2026-12-03 the CAL maintainer confirmed access for CAL-MCP within agreed limi
 
 See [Token analysis](tools/token-analysis.md#structured-analysis-with-your-own-cal-api-key).
 
+## Script conversion is CAL-MCP's, not CAL's
+
+`cal_convert_script` (0.4.0 and later) rewrites text from one script or transliteration into another with CAL-MCP's own tables. It never contacts CAL, and its result is not CAL's rendering: to see how CAL itself writes a text in another script, use [`cal_text_page`](tools/texts.md) with `script`. It converts letters in every script, and vowels only between CAL code and Hebrew; Syriac vowels, and Syriac points other than syame, are left out and reported. A letter a script does not have, such as sin in Syriac, is never replaced by a near letter: that word is not converted. See [Script conversion](tools/script-conversion.md).
+
 ## Static/legacy CAL documents are not wrapped automatically
 
 A public CAL link does not automatically justify an MCP tool. Static bibliography addenda, front matter, help pages, and historical documents remain ordinary references unless a focused issue demonstrates a research operation that benefits from a bounded typed adapter.
 
 This avoids tool proliferation and accidental content redistribution.
 
-## Published and development installation status
+## Which release to install
 
-The standalone [v0.1.0 release](https://github.com/alexsosn/CAL-MCP/releases/tag/v0.1.0), [v0.2.0](https://github.com/alexsosn/CAL-MCP/releases/tag/v0.2.0), [v0.2.1](https://github.com/alexsosn/CAL-MCP/releases/tag/v0.2.1), [v0.2.2](https://github.com/alexsosn/CAL-MCP/releases/tag/v0.2.2) and [v0.3.0](https://github.com/alexsosn/CAL-MCP/releases/tag/v0.3.0) releases are published. Install `cal-mcp==0.3.0`. v0.2.2 follows CAL's published access policy but lacks `cal_token_analysis_api`; earlier releases do not fully follow that policy, and v0.1.0 and v0.2.0 also lack the agreed `getlex.php` ceiling. Future releases require their own strict bounded validation and publishing gates.
-
-See [Installation](installation.md).
+Install the current release, `cal-mcp==0.4.0`. Releases before 0.2.2 do not fully follow CAL's published access policy. A source checkout can contain changes that are in no release yet. See [Installation](installation.md).
 
 ## Agora is not part of the runtime
 
-CAL-MCP runs independently over local stdio. Agora registration **merged** in November 2026 through [Agora PR #268](https://github.com/alexsosn/Agora/pull/268), completing issue #16. Its registry entry is part of an Agora **candidate v1.1** marketplace release, **not yet published**; it is not required to run CAL-MCP. The generated Codex launch has bounded real CAL verification, whereas the generated Claude manifest has deterministic checks only and remains community-status. Registration does not turn CAL-MCP into a hosted service or upgrade the published `cal-mcp==0.1.0` package.
+CAL-MCP runs independently over local stdio. Agora registration **merged** in November 2026 through [Agora PR #268](https://github.com/alexsosn/Agora/pull/268). Its registry entry is part of an Agora **candidate v1.1** marketplace release, **not yet published**; it is not required to run CAL-MCP. The generated Codex launch has bounded real CAL verification, whereas the generated Claude manifest has deterministic checks only and remains community-status. Registration does not turn CAL-MCP into a hosted service or upgrade the published `cal-mcp==0.1.0` package.
 
 See [Standalone MCP](integrations/standalone-mcp.md).
 
