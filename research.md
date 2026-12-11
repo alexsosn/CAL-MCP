@@ -1938,6 +1938,21 @@ U+05B8 is "used generically or as qamats gadol", and U+05C7 QAMATS QATAN is a se
 
 **Implication.** D-035: the eleven codes convert to and from Hebrew points, one-to-one. A bare `:` keeps both its readings. Everything listed under "Not established" is refused.
 
+## R-112 — CAL's pointed text pages fix dagesh, šureq, plene holem and K M N (2026-12-09, #418)
+
+**Request.** One GET of `get_a_kwicchapter.php?file=31000&sub=4&cset=R&target=31000414` (BA Ezra 4, CAL code) on 2026-12-09, through CAL-MCP's own client with its User-Agent: HTTP 200. Reduced fixture: `kwic_full_context_ba_ezra_31000_4_cal_code_current.html` (Ezra 4:13–15), paired word by word with the existing Hebrew fixture of the same rows.
+
+**Findings.** All 65 words match under one mapping; only the 6 words ending in maqaf `+` differ, because the Hebrew page drops a word-final maqaf.
+- `.` directly after a consonant is U+05BC dagesh or mappiq, written before that consonant's vowel (`k.:(aN` כְּעַן, `b.:gaw.ah.` בְּגַוַּהּ).
+- `U` is waw with U+05BC; `O` is waw with U+05B9. A waw with dagesh and a vowel is `w.` plus the vowel.
+- `K M N` are ך ם ן. On the whole page (277 words) every word-final kaph, mem and nun is a capital, and none stands inside a word.
+- CAL's pointed Hebrew writes shin as U+FB2A (shin with shin dot); its unpointed rendering writes a bare ש (R-108).
+- `:A` gives U+05B3 once, inside the maqaf word `k.Al+ q:AbEl`.
+
+**Not established.** `C`/`P` as final tsade/pe (none on the page; prova gives `P` as emphatic p), a consonantal waw with holam, qameṣ qaṭan. *Correction, 2026-12-10:* maqaf was listed here too, but CAL's KWIC pages in the fixtures do print it (`מִנְדָּה־בְלוֹ`, `עַל־דְּנָה`) where the code has `+`. Converting it is #421.
+
+**Implication.** D-036.
+
 ## R-113 — Scripts and transliterations in other Aramaic sources (2026-12-10, #413)
 
 **Why.** CAL-MCP is used beside other plugins in the Agora ecosystem, so `cal_convert_script` was tested on text that does not come from CAL. Whole corpora were run offline, and nothing larger than a word was kept. The tests aimed to break the converter: every distinct word of each corpus, foreign ASCII codes, and random and damaged Unicode.
@@ -1986,10 +2001,27 @@ Two comparisons needed care and are not errors: BHSA writes three names as two w
 
 **Defects found and fixed in #413's change.**
 - *One-letter words.* BHSA writes proclitics as words of their own (`כְּ` + `עַן`), always with the ordinary letter. The converter wrote them with a final letter (`ך`). A Hebrew word of one letter now keeps the ordinary form.
-- *Refusals that did not name the character.* 23,012 of the 23,052 Peshitta refusals said only "not valid syriac-script CAL input". The same held for the other scripts, for NO-BREAK SPACE, and for attached punctuation. Every refusal now names the first character that stands in the way. For Syriac marks it also gives the word without them, which the reader may choose to send.
+- *Refusals that did not name the character.* 23,012 of the 23,052 Peshitta refusals said only "not valid syriac-script CAL input". The same held for the other scripts, for NO-BREAK SPACE, and for attached punctuation. Every refusal now names the first character that stands in the way. For Syriac marks it also gives the word without them, which the reader may choose to send, unless a mark carries a letter (superscript alaph, or the dot on ܖ).
 
-**Foreign ASCII read as CAL code.** A word whose letters all exist in CAL code cannot be told from CAL code. Without a `source`, this many distinct words were accepted with a wrong reading: ETCBC Peshitta 3 of 59,930, ETCBC Biblical Aramaic 3 of 1434, SEDRA 15 of 16,439. `cal_convert_to_code`, which passes CAL code through, accepts 184, 19 and 358 of them. ETCBC and SEDRA code are therefore not supported; Unicode features should be used. Named sources for both are #423.
+**Pointed words** (with #417 and #419). The whole Targum corpus and the whole of BHSA, Hebrew as well as Aramaic, were converted without accents and meteg and compared with the ETCBC code in the same way.
+
+| Corpus | Distinct words | Converted | Wrong |
+| --- | --- | --- | --- |
+| Targum, vowels and dagesh | 44,264 | 44,185 | 0 |
+| BHSA, vowels and dagesh | 38,623 | 38,522 | 0 |
+| of these, Biblical Aramaic | 1705 | 1702 | 0 |
+| Biblical Aramaic as stored, with accents and meteg | 2988 | 160 | 0 |
+
+- *Plene holem is encoded in two ways.* ETCBC puts the holam on the letter before a bare waw (`יֹומָת`): 33,571 words in BHSA and 9934 in the Targum. CAL, Sefaria and 585 Targum words put it on the waw (`יוֹמָת`). The converter read the first as `yowmAt`, where CAL writes `yOmAt`. It now gives `O` for both, which agrees with CAL's Ezra 4:13–15 (`b:lO`, `w:hOda(:nA)`, `yOmAt`) and 4:20 (`h:awO`, BHSA הֲוֹו). No word of either corpus has a consonantal waw that is bare after a holam: such a waw always carries a point of its own (101 words).
+- *Two waws.* The Targum's הוֹו (76 words of this kind) can be `hOw` or `hwO`. It is refused.
+- *Ezra 4:13–15* has 66 words in BHSA. 65 now give CAL's own code. The last is קֳבֵל: CAL writes `q:AbEl`, the converter `q:obEl` after CAL's coding page (#421).
+- *Damaged words.* 120,000 corpus words had marks and letters removed, added or swapped. Every accepted word kept all its letters and points when written back, or the writer refused it.
+- *Long words.* One word of 200,000 letters took 39 s, because the time grew with the square of the length. It now takes about 1 s.
+- *Waws that Hebrew cannot keep apart.* An independent review wrote every CAL-code string of one to five signs around waw (271,452) to Hebrew and read it back. 1179 came back as another word, all with `w.` and no vowel (`hw.` → הוּ → `hU`). That is now refused, and a repeat of the test found no difference in 30,455 written words.
+- *Waw with holam at the start of a word.* It was read as `O`, though no consonant stands before it. CAL's pages show no such `O`, BHSA has no such word, and the Targum has three forms. It is now refused.
+
+**Foreign ASCII read as CAL code.** A word whose letters all exist in CAL code cannot be told from CAL code. Without a `source`, this many distinct words were accepted with a wrong reading: ETCBC Peshitta 3 of 59,930, ETCBC Biblical Aramaic 3 of 1434, SEDRA 10 of 16,439. `cal_convert_to_code`, which passes CAL code through, accepts 184, 19 and 358 of them. The risk is far greater with the Accordance source code of the DSS corpus (feature `glypho`), which is mostly lower case: its `a` is aleph and its `o` is ayin, where CAL code has pataḥ and holem. 575 of 5915 Aramaic words were accepted with a wrong reading (`bo`, בע, as `b` with holem), and at least 1041 by `cal_convert_to_code`. Nothing in such a word tells the two codes apart. These codes are therefore not supported; Unicode features should be used. Named sources are #423.
 
 **Random and damaged input.** 60,000 random strings per run were converted: letters, marks and presentation forms of every block, controls, lone surrogates, zero-width and bidirectional characters, and decomposed forms. There was no unexpected exception. No character vanished without changing the result, and no output read back as a different word.
 
-**Implication.** D-034 is unchanged except for one-letter Hebrew words. Marks and codes that need new rules have their own issues: accents, meteg and punctuation (#420), maqaf (#421), Syriac points and vowels (#422), ETCBC and SEDRA code (#423).
+**Implication.** D-034 is unchanged except for one-letter Hebrew words. Marks and codes that need new rules have their own issues: accents, meteg and punctuation (#420), maqaf (#421), Syriac points and vowels (#422), ETCBC, SEDRA and Accordance code (#423).

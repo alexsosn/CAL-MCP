@@ -11,11 +11,12 @@ from __future__ import annotations
 
 import unicodedata
 from collections.abc import Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import StrEnum
 from itertools import product
 
 from cal_mcp.normalization import (
+    _CAL_CODE_ALLOWED,
     _MANDAIC_TO_CAL_CODE,
     _MAX_CANDIDATES_PER_WORD,
     AmbiguousQueryError,
@@ -109,8 +110,8 @@ _GENERAL_TO_MANDAIC_SPECIFIC = {
 }
 
 # CAL's Jewish Aramaic vowel codes (prova.html) and the Unicode Hebrew point of the same name
-# (R-111). Each is one-to-one; šureq `U` and plene holem `O`, which Hebrew writes with a waw,
-# are not, and fail closed.
+# (R-111). Each is one-to-one. šureq `U` and plene holem `O` stand for a waw with a point, as
+# CAL's own Hebrew renders them (R-112).
 _VOWEL_PREFIX = "vowel:"
 _VOWEL_NAMES = {
     "a": "pataḥ",
@@ -120,11 +121,23 @@ _VOWEL_NAMES = {
     "i": "ḥireq",
     "u": "qibbuṣ",
     "o": "holem",
+    "U": "šureq",
+    "O": "plene holem",
     ":": "shewa",
     ":a": "ḥaṭef pataḥ",
     ":e": "ḥaṭef seghol",
     ":o": "ḥaṭef qameṣ",
 }
+_VOWEL_LETTERS = {"U": "וּ", "O": "וֹ"}  # waw with dagesh / with holam
+_VOWEL_LETTER_TOKENS = frozenset(_VOWEL_PREFIX + code for code in _VOWEL_LETTERS)
+# CAL's text pages write word-final kaph, mem and nun as K, M, N (R-112).
+_FINAL_CAPITALS = {"K": "k", "M": "m", "N": "n"}
+_CONSONANTS = frozenset(_GENERAL_LETTERS) | frozenset(_FINAL_CAPITALS)
+_LOWERED_FINAL_CAPITALS = str.maketrans(_FINAL_CAPITALS)
+# `.` right after a consonant is dagesh or mappiq in CAL's Jewish Aramaic texts (R-112);
+# prova.html lists it among the Syriac diacritics as the supralinear point.
+_DAGESH = "jewish:dagesh"
+_SUPRALINEAR_POINT = "syriac:supralinear point"
 _HEBREW_POINTS = {
     "a": "\u05b7",  # HEBREW POINT PATAH
     "A": "\u05b8",  # HEBREW POINT QAMATS
@@ -139,23 +152,14 @@ _HEBREW_POINTS = {
     ":o": "\u05b3",  # HEBREW POINT HATAF QAMATS
 }
 _HEBREW_POINT_TO_VOWEL = {point: code for code, point in _HEBREW_POINTS.items()}
-_HEBREW_SHIN_SIN_DOTS = frozenset("\u05c1\u05c2")
-_HEBREW_MARK_RANGE = ("\u0591", "\u05c7")  # accents, points and punctuation
-_HEBREW_WAW = "\u05d5"
+_HEBREW_SHIN_SIN_DOTS = frozenset("ׁׂ")
+_HEBREW_SHIN_DOT = "ׁ"
+_HEBREW_DAGESH = "ּ"  # HEBREW POINT DAGESH OR MAPIQ
+_HEBREW_MARK_RANGE = ("֑", "ׇ")  # accents, points and punctuation
+_HEBREW_PRESENTATION_RANGE = ("יִ", "ﭏ")
+_HEBREW_WAW = "ו"
 # prova.html also lists `:` among the Syriac diacritics, as syame.
 _SYAME = "syriac:syame"
-_UNMAPPED_VOWEL_CODES = {
-    "U": (
-        "šureq",
-        "Hebrew writes šureq as waw with a dagesh, and CAL's coding page does not say "
-        "whether CAL code writes that waw as well",
-    ),
-    "O": (
-        "plene holem",
-        "Hebrew writes plene holem as waw with a holam, and CAL's coding page does not say "
-        "whether CAL code writes that waw as well",
-    ),
-}
 _SYRIAC_ONLY_DIACRITICS = {"F": "sublinear double point"}
 _MANDAIC_CAL_CODE_LETTERS = frozenset("".join(_MANDAIC_TO_CAL_CODE.values()))
 
@@ -174,6 +178,9 @@ _LETTER_NAMES = {
     "l": "lamedh",
     "m": "mem",
     "n": "nun",
+    "K": "final kaph",
+    "M": "final mem",
+    "N": "final nun",
     "s": "samekh",
     "(": "ayin",
     "p": "pe",
@@ -705,6 +712,12 @@ def _parse(
         return source, _parse_mandaic_transliteration(candidate)
     if source in {None, ConversionScript.HEBREW} and _is_pointed_hebrew(candidate):
         return ConversionScript.HEBREW, _parse_pointed_hebrew(candidate)
+    if (
+        source in {None, ConversionScript.CAL_CODE}
+        and candidate.isascii()
+        and any(char in _FINAL_CAPITALS for char in candidate)
+    ):
+        return ConversionScript.CAL_CODE, _parse_cal_code_with_final_capitals(value, candidate)
 
     representation = _SCRIPT_TO_REPRESENTATION[source] if source is not None else None
     try:
@@ -771,7 +784,16 @@ def _parsed_from_conversion(
 
 
 def _has_vowel(word: _ParsedWord) -> bool:
-    return any(_is_mark_token(token) for _code, tokens in word.readings for token in tokens)
+    return any(
+        _is_vowel_token(token) or _is_mark_token(token)
+        for _code, tokens in word.readings
+        for token in tokens
+    )
+
+
+def _vowel_label(token: str) -> str:
+    vowel = token[len(_VOWEL_PREFIX) :]
+    return f"CAL `{vowel}` ({_VOWEL_NAMES[vowel]})"
 
 
 def _is_vowel_token(token: str) -> bool:
@@ -779,35 +801,41 @@ def _is_vowel_token(token: str) -> bool:
 
 
 def _is_mark_token(token: str) -> bool:
-    return _is_vowel_token(token) or token == _SYAME
+    """A point or diacritic on a consonant. šureq and plene holem are not: they are a waw."""
+
+    return (_is_vowel_token(token) and token not in _VOWEL_LETTER_TOKENS) or token in {
+        _SYAME,
+        _DAGESH,
+        _SUPRALINEAR_POINT,
+    }
 
 
 def _tokenize_cal_code(code: str) -> tuple[tuple[tuple[str, ...], ...], tuple[str, ...]]:
-    """Return every reading of ``code`` as pivot tokens (a bare `:` is shewa or syame), and
-    why any reading was dropped."""
+    """Return the readings of ``code`` as pivot tokens, and why any reading was dropped.
+
+    A word is read with CAL's Jewish Aramaic pointing (a bare `:` is shewa, `.` is dagesh) and,
+    if it has a bare `:` or a `.`, also with CAL's Syriac diacritics (syame, supralinear point).
+    """
 
     slots: list[tuple[str, ...]] = []
     index = 0
     while index < len(code):
         char = code[index]
-        if char in _GENERAL_LETTERS or char in {_COMPOUND_JOINER, _BOUND_FORM}:
+        if char in _CONSONANTS or char in {_COMPOUND_JOINER, _BOUND_FORM}:
             slots.append((char,))
         elif char == ":" and code[index + 1 : index + 2] in {"a", "e", "o"}:
             slots.append((_VOWEL_PREFIX + code[index : index + 2],))
             index += 1
         elif char == ":":
             slots.append((_VOWEL_PREFIX + ":", _SYAME))
+        elif char == ".":
+            slots.append((_DAGESH, _SUPRALINEAR_POINT))
         elif char in _VOWEL_NAMES:
             slots.append((_VOWEL_PREFIX + char,))
         elif char in "DHS":
             raise UnsupportedQueryError(
                 f"CAL code `{char}` is one of CAL's Mandaic letters (D = ḏ, H = ẖ, S = ṣ); "
                 "to convert CAL's Mandaic code, pass source='mandaic_cal_code'"
-            )
-        elif char in _UNMAPPED_VOWEL_CODES:
-            name, reason = _UNMAPPED_VOWEL_CODES[char]
-            raise UnsupportedQueryError(
-                f"CAL vowel code `{char}` ({name}) in {code} is not converted: {reason}"
             )
         elif char in _SYRIAC_ONLY_DIACRITICS:
             raise UnsupportedQueryError(
@@ -817,8 +845,8 @@ def _tokenize_cal_code(code: str) -> tuple[tuple[tuple[str, ...], ...], tuple[st
         else:
             raise UnsupportedQueryError(
                 f"CAL diacritic, punctuation or editorial sign `{char}` in {code} is not "
-                "converted: script conversion converts consonants and CAL's Jewish Aramaic "
-                "vowel codes only"
+                "converted: script conversion converts consonants, CAL's Jewish Aramaic "
+                "vowel codes and dagesh only"
             )
         index += 1
     letters = [slot[0] for slot in slots]
@@ -830,10 +858,19 @@ def _tokenize_cal_code(code: str) -> tuple[tuple[tuple[str, ...], ...], tuple[st
         raise UnsupportedQueryError(
             f"CAL's compound joiner `@` in {code} must stand between two parts of a compound"
         )
+    jewish = tuple(slot[0] for slot in slots)
+    syriac = tuple(slot[-1] for slot in slots)
+    for token, last in zip(jewish, _last_letters(jewish), strict=True):
+        if token in _FINAL_CAPITALS and not last:
+            raise UnsupportedQueryError(
+                f"CAL `{token}` ({_LETTER_NAMES[token]}) in {code} stands inside a word: CAL's "
+                "text pages write it at the end of a word, and how CAL renders it inside one "
+                "is not known, so it is not converted"
+            )
     readings: list[tuple[str, ...]] = []
     errors: list[str] = []
-    for tokens in _bounded_product(tuple(slots)):
-        error = _vowel_placement_error(tokens, code)
+    for tokens in dict.fromkeys((jewish, syriac)):
+        error = _pointing_error(tokens, code)
         if error is None:
             readings.append(tokens)
         elif error not in errors:
@@ -843,19 +880,39 @@ def _tokenize_cal_code(code: str) -> tuple[tuple[tuple[str, ...], ...], tuple[st
     return tuple(readings), tuple(errors)
 
 
-def _vowel_placement_error(tokens: tuple[str, ...], code: str) -> str | None:
-    """A Hebrew vowel point sits on a consonant, one per consonant."""
+def _pointing_error(tokens: tuple[str, ...], code: str) -> str | None:
+    """Jewish Aramaic pointing: a consonant, its dagesh, then at most one vowel code.
 
-    previous: str | None = None
+    šureq `U` and plene holem `O` are a waw after a consonant without a vowel. Only `U` also
+    stands at the start of a word.
+    """
+
+    previous = "start"  # start, consonant, dagesh, vowel, vowel letter or other
     for token in tokens:
-        if _is_vowel_token(token):
+        if token in {_SYAME, _SUPRALINEAR_POINT}:
+            continue
+        if token == _DAGESH:
+            if previous != "consonant":
+                return f"CAL `.` in {code}, read as dagesh, does not directly follow a consonant"
+            previous = "dagesh"
+        elif token in _VOWEL_LETTER_TOKENS:
             vowel = token[len(_VOWEL_PREFIX) :]
-            if previous is None or previous not in _GENERAL_LETTERS:
-                if previous is not None and _is_vowel_token(previous):
-                    return f"{code} has more than one vowel code on one consonant (`{vowel}`)"
+            if previous in {"vowel", "vowel letter"}:
+                return f"CAL vowel code `{vowel}` ({_VOWEL_NAMES[vowel]}) in {code} follows a vowel"
+            if vowel == "O" and previous not in {"consonant", "dagesh"}:
+                return f"{_vowel_label(token)} in {code} does not follow a consonant"
+            previous = "vowel letter"
+        elif _is_vowel_token(token):
+            vowel = token[len(_VOWEL_PREFIX) :]
+            if previous == "vowel":
+                return f"{code} has more than one vowel code on one consonant (`{vowel}`)"
+            if previous not in {"consonant", "dagesh"}:
                 return f"CAL vowel code `{vowel}` in {code} does not follow a consonant"
-        if token != _SYAME:
-            previous = token
+            previous = "vowel"
+        elif token in _CONSONANTS:
+            previous = "consonant"
+        else:
+            previous = "other"
     return None
 
 
@@ -876,6 +933,27 @@ def _tokenize_mandaic_cal_code(code: str) -> tuple[str, ...]:
 
 def _split_words(value: str) -> tuple[str, ...]:
     return tuple(part for part in value.split(" ") if part)
+
+
+def _parse_cal_code_with_final_capitals(value: str, candidate: str) -> tuple[_ParsedWord, ...]:
+    """CAL code with CAL's capital final letters, which cal_convert_to_code does not take."""
+
+    for word in _split_words(candidate):
+        for char in word:
+            if char not in _CAL_CODE_ALLOWED and char not in _FINAL_CAPITALS:
+                raise UnsupportedQueryError(
+                    f"query is not valid cal_code input: {_describe_character(char)} in {word}"
+                )
+    lowered = candidate.translate(_LOWERED_FINAL_CAPITALS)
+    try:
+        conversion = convert_to_cal_code(lowered, representation=InputRepresentation.CAL_CODE)
+    except AmbiguousQueryError as exc:
+        raise UnsupportedQueryError(str(exc)) from exc
+    words = tuple(
+        replace(word, original=original, candidates=(original,))
+        for word, original in zip(conversion.words, _split_words(candidate), strict=True)
+    )
+    return _parsed_from_conversion(replace(conversion, original=value, words=words), mandaic=False)
 
 
 def _parse_mandaic_cal_code(value: str) -> tuple[_ParsedWord, ...]:
@@ -904,6 +982,19 @@ def _parse_mandaic_transliteration(value: str) -> tuple[_ParsedWord, ...]:
     return tuple(words)
 
 
+def _hebrew_chars(word: str) -> list[tuple[int, str]]:
+    """The characters of ``word`` with their index; a presentation form (as CAL's own Hebrew
+    writes shin, U+FB2A) by its canonical decomposition."""
+
+    chars: list[tuple[int, str]] = []
+    for index, char in enumerate(word):
+        if _HEBREW_PRESENTATION_RANGE[0] <= char <= _HEBREW_PRESENTATION_RANGE[1]:
+            chars.extend((index, part) for part in unicodedata.normalize("NFD", char))
+        else:
+            chars.append((index, char))
+    return chars
+
+
 def _has_hebrew_marks(value: str) -> bool:
     return any(
         _HEBREW_MARK_RANGE[0] <= char <= _HEBREW_MARK_RANGE[1] and char not in _HEBREW_SHIN_SIN_DOTS
@@ -912,71 +1003,142 @@ def _has_hebrew_marks(value: str) -> bool:
 
 
 def _is_pointed_hebrew(value: str) -> bool:
-    """Hebrew marks on Hebrew letters; marks alone on other scripts are left to the reader."""
+    """Hebrew marks or presentation forms on Hebrew letters; marks alone on other scripts are
+    left to the reader."""
 
-    return _has_hebrew_marks(value) and any("\u05d0" <= char <= "\u05ea" for char in value)
+    decomposed = "".join(char for _index, char in _hebrew_chars(value))
+    return (_has_hebrew_marks(decomposed) or decomposed != value) and any(
+        "א" <= char <= "ת" for char in decomposed
+    )
 
 
-_HEBREW_PUNCTUATION = frozenset("\u05be\u05c0\u05c3\u05c6")
+_HEBREW_PUNCTUATION = frozenset("־׀׃׆")
 
 
 def _hebrew_mark_refusal(char: str, word: str) -> str:
     described = f"{_describe_character(char)} in {word} is not converted"
-    if char == "\u05bc":
-        return (
-            f"{described}: CAL's coding page gives no code for dagesh or mapiq, and šureq "
-            "(waw with this dot) has no one-to-one CAL code"
-        )
-    if char == "\u05c7":
+    if char == "ׇ":
         return (
             f"{described}: CAL's coding page names only qameṣ (`A`) and does not say how CAL "
             "codes qameṣ qaṭan"
         )
-    if char == "\u05ba":
-        return f"{described}: CAL's coding page has no code for it"
+    if char == "ֺ":
+        return f"{described}: CAL's pages show no code for a consonantal waw with holam"
     if char in _HEBREW_PUNCTUATION:
         return (
             f"{described}: Hebrew punctuation is not converted; write words joined by maqaf "
             "as separate words"
         )
-    return f"{described}: only the Hebrew vowel points named on CAL's coding page are converted"
+    return (
+        f"{described}: only dagesh and the Hebrew vowel points named on CAL's coding page are "
+        "converted"
+    )
+
+
+def _move_holam_to_bare_waw(
+    word: str, bases: list[str], vowels: list[str | None], dageshes: list[bool]
+) -> list[str | None]:
+    """ETCBC writes plene holem as a holam on the letter before a bare waw (`yo` + `w`), CAL as a
+    holam on the waw (`yOmAt`). Give the holam to the waw, as CAL does (R-113)."""
+
+    moved = list(vowels)
+    for index in range(1, len(bases)):
+        bare_waw = bases[index] == _HEBREW_WAW and vowels[index] is None and not dageshes[index]
+        if not bare_waw or vowels[index - 1] != "o":
+            continue
+        waw_before = bases[index - 1] == _HEBREW_WAW
+        if waw_before and index == 1:
+            continue  # refused below: a word-initial waw with holam
+        if waw_before and vowels[index - 2] is None:
+            raise UnsupportedQueryError(
+                f"waw with holam before another waw in {word} can be read two ways, as plene holem "
+                "and waw (CAL `Ow`) or as waw and plene holem (CAL `wO`); it is not converted"
+            )
+        moved[index - 1], moved[index] = None, "o"
+    return moved
+
+
+def _hebrew_vowel_letters(
+    word: str, bases: list[str], vowels: list[str | None], dageshes: list[bool]
+) -> list[str | None]:
+    """Per letter, CAL's `U` (waw with dagesh and no vowel) or `O` (waw with holam), as CAL's
+    own Hebrew renders them (R-112); None for any other letter."""
+
+    units: list[str | None] = []
+    after_vowel = False
+    for base, vowel, dagesh in zip(bases, vowels, dageshes, strict=True):
+        unit: str | None = None
+        if base == _HEBREW_WAW and vowel == "o":
+            if not units:
+                raise UnsupportedQueryError(
+                    f"waw with holam at the start of {word} has no consonant before it, so it is "
+                    "not plene holem (CAL `O`); a consonantal waw with holam is not converted"
+                )
+            if dagesh or after_vowel:
+                raise UnsupportedQueryError(
+                    f"waw with holam in {word} is a consonantal waw, not plene holem (CAL `O`), "
+                    "and a consonantal waw with holam is not converted: CAL's pages show no "
+                    "case of it"
+                )
+            unit = "O"
+        elif base == _HEBREW_WAW and dagesh and vowel is None:
+            if after_vowel:
+                raise UnsupportedQueryError(
+                    f"waw with dagesh in {word} has no vowel and follows a vowel, so it is "
+                    "not šureq (CAL `U`); it is not converted"
+                )
+            unit = "U"
+        units.append(unit)
+        after_vowel = vowel is not None or unit is not None
+    return units
 
 
 def _parse_pointed_hebrew(value: str) -> tuple[_ParsedWord, ...]:
-    """Read pointed Hebrew: consonants through convert_to_cal_code, points through prova."""
+    """Read pointed Hebrew: consonants through convert_to_cal_code, points through prova and
+    CAL's own Hebrew rendering (R-111, R-112)."""
 
     words: list[_ParsedWord] = []
     for word in _split_words(value):
         skeleton: list[str] = []
         positions: list[int] = []  # index in ``word`` of each skeleton character
         vowels: list[str | None] = []  # one entry per letter
-        for index, char in enumerate(word):
-            if char in _HEBREW_POINT_TO_VOWEL:
+        dageshes: list[bool] = []  # one entry per letter
+        for index, char in _hebrew_chars(word):
+            if char in _HEBREW_POINT_TO_VOWEL or char == _HEBREW_DAGESH:
                 if not vowels:
                     raise UnsupportedQueryError(
                         f"{_describe_character(char)} in {word} has no letter before it"
                     )
-                if vowels[-1] is not None:
+                if char == _HEBREW_DAGESH:
+                    if dageshes[-1]:
+                        raise UnsupportedQueryError(
+                            f"{word} has more than one dagesh on one letter"
+                        )
+                    dageshes[-1] = True
+                elif vowels[-1] is not None:
                     raise UnsupportedQueryError(
                         f"{word} has more than one vowel point on one letter"
                     )
-                vowels[-1] = _HEBREW_POINT_TO_VOWEL[char]
+                else:
+                    vowels[-1] = _HEBREW_POINT_TO_VOWEL[char]
             elif char in _HEBREW_SHIN_SIN_DOTS:
                 skeleton.append(char)
                 positions.append(index)
             elif _HEBREW_MARK_RANGE[0] <= char <= _HEBREW_MARK_RANGE[1]:
                 raise UnsupportedQueryError(_hebrew_mark_refusal(char, word))
+            elif not "א" <= char <= "ת":
+                raise UnsupportedQueryError(
+                    f"{_describe_character(char)} in {word} is not converted: pointed Hebrew is "
+                    "read as Hebrew letters, vowel points and dagesh"
+                )
             else:
                 skeleton.append(char)
                 positions.append(index)
                 vowels.append(None)
+                dageshes.append(False)
         bases = [char for char in skeleton if char not in _HEBREW_SHIN_SIN_DOTS]
-        for base, vowel in zip(bases, vowels, strict=True):
-            if base == _HEBREW_WAW and vowel == "o":
-                raise UnsupportedQueryError(
-                    f"waw with holam in {word} is not converted: it may be plene holem (CAL "
-                    f"`O`), which is not converted ({_UNMAPPED_VOWEL_CODES['O'][1]})"
-                )
+        vowels = _move_holam_to_bare_waw(word, bases, vowels, dageshes)
+        units = _hebrew_vowel_letters(word, bases, vowels, dageshes)
         try:
             conversion = convert_to_cal_code(
                 "".join(skeleton), representation=InputRepresentation.HEBREW
@@ -992,9 +1154,16 @@ def _parse_pointed_hebrew(value: str) -> tuple[_ParsedWord, ...]:
                 )
             code: list[str] = []
             tokens: list[str] = []
-            for letter, vowel in zip(candidate, vowels, strict=True):
+            for letter, vowel, dagesh, unit in zip(candidate, vowels, dageshes, units, strict=True):
+                if unit is not None:
+                    code.append(unit)
+                    tokens.append(_VOWEL_PREFIX + unit)
+                    continue
                 code.append(letter)
                 tokens.append(letter)
+                if dagesh:
+                    code.append(".")
+                    tokens.append(_DAGESH)
                 if vowel is not None:
                     code.append(vowel)
                     tokens.append(_VOWEL_PREFIX + vowel)
@@ -1007,7 +1176,7 @@ def _parse_pointed_hebrew(value: str) -> tuple[_ParsedWord, ...]:
                 tuple(
                     CalCodeAmbiguity(
                         index=positions[ambiguity.index],
-                        input=ambiguity.input,
+                        input=word[positions[ambiguity.index]],  # as typed, such as U+FB49
                         cal_codes=ambiguity.cal_codes,
                     )
                     for ambiguity in consonants.ambiguities
@@ -1098,7 +1267,7 @@ def _render_word(
     if not outputs:
         reasons = "; ".join(
             [f"{item.cal_code}: {item.reason}" for item in unconvertible]
-            + [f"read with shewa, {note}" for note in word.notes]
+            + [f"read with Jewish Aramaic pointing, {note}" for note in word.notes]
         )
         raise UnsupportedQueryError(
             f"{word.original} cannot be written in {_SCRIPT_DISPLAY_NAMES[target]}: {reasons}"
@@ -1128,6 +1297,8 @@ def _bounded_product(slots: tuple[tuple[str, ...], ...]) -> Iterator[tuple[str, 
 def _cal_code_of(letter: str) -> str:
     if letter == _SYAME:
         return ":"
+    if letter in {_DAGESH, _SUPRALINEAR_POINT}:
+        return "."
     return letter.split(":", 1)[-1]
 
 
@@ -1137,6 +1308,7 @@ def _render_letters(
     """Return (letter index, alternatives) per output slot, or raise _NoTargetLetterError."""
 
     slots: list[tuple[int, tuple[str, ...]]] = []
+    pointed = any(letter == _DAGESH or _is_vowel_token(letter) for letter in letters)
     last = _last_letters(letters)
     index = 0
     while index < len(letters):
@@ -1151,15 +1323,13 @@ def _render_letters(
             slots.append((index, (_MANDAIC["k"] + _MANDAIC[_M_DUSHENNA], _MANDAIC_KAD)))
             index += 2
             continue
-        if (
-            target is ConversionScript.HEBREW
-            and letter == _VOWEL_PREFIX + "o"
-            and index > 0
-            and letters[index - 1] == "w"
-        ):
-            raise _NoTargetLetterError(
-                "holem on waw would be read as plene holem (CAL `O`), which is not converted"
-            )
+        if target is ConversionScript.HEBREW:
+            _check_hebrew_reads_back(letters, index)
+        if target is ConversionScript.HEBREW and letter == "$" and pointed:
+            # CAL's pointed Hebrew writes shin with its dot (U+FB2A, R-112).
+            slots.append((index, (_HEBREW["$"] + _HEBREW_SHIN_DOT,)))
+            index += 1
+            continue
         final = last[index]
         if target is ConversionScript.HEBREW and (
             index == 0 or letters[index - 1] == _COMPOUND_JOINER
@@ -1170,6 +1340,40 @@ def _render_letters(
         slots.append((index, _render_letter(letter, target, style, final=final)))
         index += 1
     return slots
+
+
+def _check_hebrew_reads_back(letters: tuple[str, ...], index: int) -> None:
+    """Refuse the waws that Hebrew would turn into another vowel letter when read again."""
+
+    letter = letters[index]
+    following = letters[index + 1] if index + 1 < len(letters) else None
+    after_next = letters[index + 2] if index + 2 < len(letters) else None
+    if (
+        letter == "w"
+        and following == _DAGESH
+        and not (after_next is not None and _is_mark_token(after_next))
+    ):
+        raise _NoTargetLetterError(
+            "a waw with dagesh and no vowel (CAL `w.`) is not written: Hebrew would read it as "
+            "šureq (CAL `U`)"
+        )
+    if letter == _VOWEL_PREFIX + "o" and (
+        letters[index - 1] == "w"
+        or (letters[index - 1] == _DAGESH and index > 1 and letters[index - 2] == "w")
+    ):
+        raise _NoTargetLetterError(
+            "holem on a consonantal waw is not written: Hebrew waw with holam reads as plene "
+            "holem (CAL `O`), and CAL's pages show no other spelling"
+        )
+    if (
+        letter in {_VOWEL_PREFIX + "o", _VOWEL_PREFIX + "O"}
+        and following == "w"
+        and not (after_next is not None and _is_mark_token(after_next))
+    ):
+        raise _NoTargetLetterError(
+            f"{_vowel_label(letter)} before a waw without a vowel is not written: the Hebrew "
+            "would read as plene holem on that waw (CAL `O`)"
+        )
 
 
 def _last_letters(letters: tuple[str, ...]) -> list[bool]:
@@ -1198,7 +1402,7 @@ def _render_letter(
     if _is_vowel_token(letter):
         vowel = letter[len(_VOWEL_PREFIX) :]
         if target is ConversionScript.HEBREW:
-            return (_HEBREW_POINTS[vowel],)
+            return (_VOWEL_LETTERS.get(vowel) or _HEBREW_POINTS[vowel],)
         raise _NoTargetLetterError(
             f"CAL vowel code `{vowel}` ({_VOWEL_NAMES[vowel]}) has no form in "
             f"{_SCRIPT_DISPLAY_NAMES[target]}: vowels are converted only between CAL code and "
@@ -1209,6 +1413,20 @@ def _render_letter(
             "CAL `:` read as the Syriac syame of CAL's coding page has no form in "
             f"{_SCRIPT_DISPLAY_NAMES[target]}"
         )
+    if letter == _SUPRALINEAR_POINT:
+        raise _NoTargetLetterError(
+            "CAL `.` read as the Syriac supralinear point of CAL's coding page has no form in "
+            f"{_SCRIPT_DISPLAY_NAMES[target]}"
+        )
+    if letter == _DAGESH:
+        if target is ConversionScript.HEBREW:
+            return (_HEBREW_DAGESH,)
+        raise _NoTargetLetterError(
+            f"CAL `.` read as dagesh has no form in {_SCRIPT_DISPLAY_NAMES[target]}: dagesh is "
+            "converted only between CAL code and Hebrew"
+        )
+    if letter in _FINAL_CAPITALS:
+        letter, final = _FINAL_CAPITALS[letter], True
     if target is ConversionScript.UNICODE_TRANSLITERATION:
         if letter == _COMPOUND_JOINER:
             return (" ",)

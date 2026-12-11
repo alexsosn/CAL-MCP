@@ -264,11 +264,11 @@ def test_default_transliteration_style_is_cal_browser() -> None:
 @pytest.mark.parametrize(
     ("value", "message"),
     [
-        ("mUlk", "šureq"),
+        ("q:AbEl", "more than one vowel"),
         ("m$abamarai", "mandaic_cal_code"),
         ("Dhiia", "Mandaic letters"),
         ("mlk[", "editorial"),
-        ("שָׁלוֹם", "plene holem"),
+        ("מִצְוֹת", "consonantal waw"),
         ("ܡܰܠܟܳܐ", "Syriac"),
     ],
 )
@@ -435,6 +435,9 @@ def test_compound_joiner_must_join_two_parts(value: str) -> None:
 
 def test_syriac_diacritics_are_not_called_editorial_signs() -> None:
     with pytest.raises(UnsupportedQueryError, match="diacritic, punctuation or editorial sign"):
+        convert_script("ml~k", target=S.SYRIAC)
+    # `.` is named for both its readings (#418).
+    with pytest.raises(UnsupportedQueryError, match="supralinear point"):
         convert_script("ml.k", target=S.SYRIAC)
 
 

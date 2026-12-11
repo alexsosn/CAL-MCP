@@ -96,8 +96,6 @@ def test_bare_shin_with_vowel_keeps_both_readings_and_points_at_the_letter() -> 
 @pytest.mark.parametrize(
     ("value", "message"),
     [
-        ("kUl", "šureq"),
-        ("kOl", "plene holem"),
         ("kFl", "sublinear double point"),
         ("ak", "does not follow a consonant"),
         ("kaAl", "more than one vowel"),
@@ -111,11 +109,8 @@ def test_unmapped_or_malformed_cal_code_vowels_fail_closed(value: str, message: 
 @pytest.mark.parametrize(
     ("value", "message"),
     [
-        ("כּל", "DAGESH"),  # dagesh, and šureq in וּ
-        ("וּ", "DAGESH"),
         ("כׇל", "QAMATS QATAN"),
         ("וֺ", "HOLAM HASER"),
-        ("כוֹל", "plene holem"),  # holam on waw
         ("כ֑ל", "ETNAHTA"),  # cantillation
         ("כַָל", "more than one vowel"),
         ("ַכ", "no letter"),
@@ -127,6 +122,7 @@ def test_unmapped_hebrew_marks_fail_closed(value: str, message: str) -> None:
 
 
 def test_holem_on_waw_is_not_written_either() -> None:
+    # A consonantal waw with holam would read back as plene holem (CAL `O`).
     with pytest.raises(UnsupportedQueryError, match="plene holem"):
         convert_script("kwol", target=S.HEBREW, source=S.CAL_CODE)
 
@@ -192,7 +188,7 @@ async def test_mcp_tool_returns_vowels_and_refusals() -> None:
     async with Client(mcp, raise_exceptions=True) as client:
         ok = await client.call_tool("cal_convert_script", {"value": "mlk:", "target": "hebrew"})
         refused = await client.call_tool(
-            "cal_convert_script", {"value": "כּל", "target": "cal_code"}
+            "cal_convert_script", {"value": "כׇל", "target": "cal_code"}
         )
     assert ok.is_error is False
     assert ok.structured_content is not None
@@ -202,7 +198,7 @@ async def test_mcp_tool_returns_vowels_and_refusals() -> None:
     assert refused.is_error is True
     assert refused.structured_content is not None
     assert refused.structured_content["error"]["kind"] == "invalid_input"
-    assert "DAGESH" in refused.structured_content["error"]["message"]
+    assert "QAMATS QATAN" in refused.structured_content["error"]["message"]
 
 
 # --- Text from outside CAL (R-113) ---------------------------------------------------------
@@ -221,7 +217,7 @@ def test_last_letter_of_each_part_is_found_past_its_marks() -> None:
     assert [last[index] for index in (0, 2, 5)] == [False, True, True]
 
 
-@pytest.mark.parametrize("value", ["b" * 100_000, "בַ" * 50_000])
+@pytest.mark.parametrize("value", ["b" * 100_000, "בַ" * 50_000], ids=["code", "pointed"])
 def test_long_word_takes_linear_time(value: str) -> None:
     # 200,000 letters took 39 s when the time grew with the square of the length. The limit is
     # far above the linear time (under a second) and far below the quadratic one.

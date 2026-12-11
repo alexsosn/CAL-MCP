@@ -651,3 +651,17 @@ The already-published v0.2.0 artifact is historical and does not implement D-028
 6. *Compatibility.* `cal_convert_to_code` and lexicon input are unchanged; `cal_convert_to_code` still refuses pointed Hebrew. Consonant-only conversion gives the same results as before.
 
 **Consequences.** Vocalized CAL code and pointed Hebrew convert into each other locally, with no CAL request. Whatever the sources do not fix is refused, with a message that says why. Syriac and transliteration vowels need evidence that CAL-MCP does not have yet.
+
+## D-036 — Dagesh, šureq, plene holem and CAL's final letters (#418, 2026-12-09)
+
+**Context.** After D-035 most fully pointed words still failed: dagesh, `U`, `O`, CAL's `K M N` and the precomposed shin of CAL's own Hebrew were refused. R-112 pairs CAL's code and Hebrew for the same verses.
+
+**Decision.**
+1. `.` after a consonant is dagesh (U+05BC), between CAL code and Hebrew only. `U` and `O` are waw with dagesh and waw with holam, after a consonant without a vowel. `U` also stands at a word's start; CAL's pages show no `O` there (R-112), so it is refused in both directions.
+2. A CAL-code word has two readings, not one per sign: Jewish Aramaic pointing throughout (shewa, dagesh) and Syriac diacritics throughout (syame, supralinear point). This replaces D-035's per-sign product and keeps its results.
+3. `K M N` are read at the end of a word or compound part as `k m n`; CAL-code output keeps the capital it was given, output from other scripts is lower case. A capital inside a word fails. `cal_convert_to_code` is unchanged, because proper-noun lexicon keys keep CAL's capitals.
+4. Pointed Hebrew output writes shin with its dot, as CAL's pointed Hebrew does; Hebrew presentation forms are read by canonical decomposition.
+5. A holam on the letter before a bare waw is plene holem too, because ETCBC's texts encode it so (R-113). Both spellings read as `O`; Hebrew output uses CAL's. הוֹו, which has two readings, is refused. Hebrew output is written only if it reads back as the same code: `ow` and `Ow` before a bare waw would become `O`, and `w.` without a vowel would become `U`, so they are refused.
+6. Still refused: a consonantal waw with holam, a waw with dagesh and no vowel after a vowel, `C`/`P` as finals, maqaf, sof pasuq and `:A` (#421), qameṣ qaṭan.
+
+**Consequences.** CAL's pointed BA words convert both ways, except words with maqaf or sof pasuq. No CAL request at run time.
