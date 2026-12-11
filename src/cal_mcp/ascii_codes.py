@@ -66,7 +66,7 @@ _LETTER_SIZE = "it marks a large, small or suspended letter"
 ETCBC_HEBREW = AsciiCode(
     name="ETCBC's transcription of Hebrew",
     # A row of dots is an ellipsis, as in ETCBC's Targum corpus, and not a dagesh.
-    pattern=re.compile(r":[AE@]|\.\.+(?![.cf])|\.[cf]|[0-9][0-9]|.", re.DOTALL),
+    pattern=re.compile(r":[AE@]|\.\.+(?![cf])|\.[cf]|[0-9][0-9]|.", re.DOTALL),
     signs={
         **dict(zip(_ETCBC_LETTERS, "אבגדהוזחטיכלמנסעפצקרת", strict=True)),
         **{"k": "ך", "m": "ם", "n": "ן", "p": "ף", "y": "ץ"},

@@ -6,6 +6,8 @@ the corpus's own Unicode text beside its ASCII code. Nothing here contacts CAL.
 
 from __future__ import annotations
 
+import unicodedata
+
 import pytest
 from mcp.client import Client
 
@@ -14,6 +16,7 @@ from cal_mcp.script_conversion import (
     SOURCE_ONLY_SCRIPTS,
     ConversionScript,
     ScriptWordConversion,
+    TransliterationStyle,
     convert_script,
 )
 
@@ -134,7 +137,120 @@ def test_codes_are_written_to_any_target() -> None:
     assert _word("MAL:K.@63>", S.ETCBC_HEBREW, S.HEBREW).candidates == ("מַלְכָּא",)
     assert _word("MLK>", S.ETCBC_HEBREW, S.SYRIAC).candidates == ("ܡܠܟܐ",)
     assert _word("CTBA", S.SEDRA_ASCII, S.HEBREW).candidates == ("כתבא",)
+    latin = convert_script(
+        ">B",
+        target=S.UNICODE_TRANSLITERATION,
+        source=S.ETCBC_SYRIAC,
+        transliteration_style=TransliterationStyle.CAL_TEXT,
+    )
+    assert latin.words[0].candidates == ("ʾb",)
+    assert latin.transliteration_style is TransliterationStyle.CAL_TEXT
     assert _word('MLK">', S.ETCBC_SYRIAC, S.SYRIAC).candidates == ("ܡܠܟ̈ܐ",)
+
+
+# The signs that CAL code has no code for, with the names of the characters that Text-Fabric
+# 13.1.1 (tf/writing/transcription.py) gives them.
+SIGNS_WITHOUT_CAL_CODE = {
+    S.ETCBC_HEBREW: {
+        "92": "HEBREW ACCENT ETNAHTA",
+        "01": "HEBREW ACCENT SEGOL",
+        "65": "HEBREW ACCENT SHALSHELET",
+        "80": "HEBREW ACCENT ZAQEF QATAN",
+        "85": "HEBREW ACCENT ZAQEF GADOL",
+        "73": "HEBREW ACCENT TIPEHA",
+        "81": "HEBREW ACCENT REVIA",
+        "82": "HEBREW ACCENT ZARQA",
+        "03": "HEBREW ACCENT PASHTA",
+        "10": "HEBREW ACCENT YETIV",
+        "91": "HEBREW ACCENT TEVIR",
+        "61": "HEBREW ACCENT GERESH",
+        "11": "HEBREW ACCENT GERESH MUQDAM",
+        "62": "HEBREW ACCENT GERSHAYIM",
+        "84": "HEBREW ACCENT QARNEY PARA",
+        "14": "HEBREW ACCENT TELISHA GEDOLA",
+        "44": "HEBREW ACCENT TELISHA GEDOLA",
+        "83": "HEBREW ACCENT PAZER",
+        "74": "HEBREW ACCENT MUNAH",
+        "70": "HEBREW ACCENT MAHAPAKH",
+        "71": "HEBREW ACCENT MERKHA",
+        "72": "HEBREW ACCENT MERKHA KEFULA",
+        "94": "HEBREW ACCENT DARGA",
+        "63": "HEBREW ACCENT QADMA",
+        "33": "HEBREW ACCENT QADMA",
+        "04": "HEBREW ACCENT TELISHA QETANA",
+        "24": "HEBREW ACCENT TELISHA QETANA",
+        "93": "HEBREW ACCENT YERAH BEN YOMO",
+        "60": "HEBREW ACCENT OLE",
+        "64": "HEBREW ACCENT ILUY",
+        "13": "HEBREW ACCENT DEHI",
+        "02": "HEBREW ACCENT ZINOR",
+        "*": "HEBREW MARK MASORA CIRCLE",
+        "25": "HEBREW POINT METEG",
+        "45": "HEBREW POINT METEG",
+        "35": "HEBREW POINT METEG",
+        "75": "HEBREW POINT METEG",
+        "95": "HEBREW POINT METEG",
+        "&": "HEBREW PUNCTUATION MAQAF",
+        ",": "HEBREW POINT RAFE",
+        "05": "HEBREW PUNCTUATION PASEQ",
+        ".c": "HEBREW POINT SHIN DOT",
+        ".f": "HEBREW POINT SIN DOT",
+        "52": "HEBREW MARK UPPER DOT",
+        "53": "HEBREW MARK LOWER DOT",
+        "ñ": "HEBREW PUNCTUATION NUN HAFUKHA",
+        "Ñ": "HEBREW PUNCTUATION NUN HAFUKHA",
+        "'": "HEBREW PUNCTUATION GERESH",
+        '"': "HEBREW PUNCTUATION GERSHAYIM",
+    },
+    S.ETCBC_SYRIAC: {
+        "#": "COMBINING DOT BELOW",
+        "^": "COMBINING DOT ABOVE",
+        "^!": "SYRIAC TWO VERTICAL DOTS ABOVE",
+        "A": "SYRIAC ZQAPHA ABOVE",
+        "A1": "SYRIAC ZQAPHA BELOW",
+        "A2": "SYRIAC ZQAPHA DOTTED",
+        "O": "SYRIAC RWAHA",
+        "@": "SYRIAC PTHAHA ABOVE",
+        "@1": "SYRIAC PTHAHA BELOW",
+        "@2": "SYRIAC PTHAHA DOTTED",
+        "E": "SYRIAC RBASA ABOVE",
+        "E1": "SYRIAC RBASA BELOW",
+        "E2": "SYRIAC DOTTED ZLAMA HORIZONTAL",
+        "I": "SYRIAC HBASA ABOVE",
+        "I1": "SYRIAC HBASA BELOW",
+        "U": "SYRIAC ESASA ABOVE",
+        "U1": "SYRIAC ESASA BELOW",
+        "#\\": "SYRIAC SUBLINEAR COLON SKEWED RIGHT",
+        "=.": "FULL STOP",
+        "=#": "SYRIAC COLON SKEWED RIGHT",
+        "=:": "COLON",
+        "=^": "SYRIAC COLON SKEWED LEFT",
+        "=/": "SYRIAC COLON SKEWED RIGHT",
+        "=\\": "SYRIAC COLON SKEWED LEFT",
+        "^\\": "SYRIAC SUPRALINEAR COLON SKEWED LEFT",
+        ".": "MIDDLE DOT",
+        "_": "EM DASH",
+        "o": "BULLET",
+    },
+}
+
+
+@pytest.mark.parametrize(
+    ("source", "sign", "name"),
+    [(source, *item) for source, signs in SIGNS_WITHOUT_CAL_CODE.items() for item in signs.items()],
+)
+def test_every_other_sign_is_left_out_by_its_name(
+    source: ConversionScript, sign: str, name: str
+) -> None:
+    words = convert_script(f"B{sign}B", target=S.CAL_CODE, source=source).words
+    assert [letter for word in words for code in word.candidates for letter in code] == ["b", "b"]
+    assert "".join(word.original for word in words) == f"B{sign}B"
+    # Punctuation ends the word that it stands after.
+    (item,) = words[0].omitted
+    assert (item.index, item.character) == (1, sign)
+    assert item.name == f"U+{ord(unicodedata.lookup(name)):04X} {name}"
+    with pytest.raises(UnsupportedQueryError):
+        convert_script(f"B{sign}B", target=S.CAL_CODE, source=source, strict=True)
 
 
 # --- Places refer to the text as typed -----------------------------------------------------------
@@ -151,6 +267,15 @@ def test_places_and_names_of_omitted_signs() -> None:
     assert [(item.index, item.character) for item in word.omitted] == [(1, "."), (2, ":")]
     word = _word("X:ALO", S.ETCBC_HEBREW, S.SYRIAC)
     assert [(item.index, item.character) for item in word.omitted] == [(1, ":A"), (4, "O")]
+
+
+def test_places_count_from_the_start_of_their_word() -> None:
+    result = convert_script("  B.@R73 #M75/", target=S.CAL_CODE, source=S.ETCBC_HEBREW)
+    first, second = result.words
+    assert (first.original, second.original) == ("B.@R73", "#M75/")
+    assert [(item.index, item.character) for item in first.omitted] == [(4, "73")]
+    assert [(item.index, item.character) for item in second.omitted] == [(2, "75"), (4, "/")]
+    assert [(item.index, item.input) for item in second.source_ambiguities] == [(0, "#")]
 
 
 def test_words_keep_their_typed_text() -> None:
@@ -218,11 +343,31 @@ def test_etcbc_markers_are_left_out_and_reported(
         convert_script(value, target=S.CAL_CODE, source=S.ETCBC_HEBREW, strict=True)
 
 
-def test_lexeme_marker_is_explained() -> None:
-    (marker,) = _word("MLK/", S.ETCBC_HEBREW).omitted
-    assert "lexeme" in marker.reason
-    with pytest.raises(UnsupportedQueryError, match="`/` in MLK/ .*lexeme"):
-        convert_script("MLK/", target=S.CAL_CODE, source=S.ETCBC_HEBREW, strict=True)
+@pytest.mark.parametrize(
+    ("sign", "reason"),
+    [
+        *(
+            (sign, "it marks the part of speech or a homograph in an ETCBC lexeme")
+            for sign in "/[="
+        ),
+        *((code, "it marks a large, small or suspended letter") for code in ("55", "56", "57")),
+    ],
+)
+def test_signs_without_a_character_are_explained(sign: str, reason: str) -> None:
+    (item,) = _word(f"MLK{sign}", S.ETCBC_HEBREW).omitted
+    assert item.reason == reason
+    assert item.name == f"`{sign}` in ETCBC's transcription of Hebrew"
+    with pytest.raises(UnsupportedQueryError) as refusal:
+        convert_script(f"BR MLK{sign} >B", target=S.CAL_CODE, source=S.ETCBC_HEBREW, strict=True)
+    assert str(refusal.value) == f"`{sign}` in MLK{sign} is not converted: {reason}"
+
+
+def test_typed_invisible_character_is_reported_as_itself() -> None:
+    # CAL-MCP uses U+034F inside, for signs without a character. Here it was typed.
+    joiner, marker = _word("M\u034fLK/", S.ETCBC_HEBREW).omitted
+    assert (joiner.index, joiner.character) == (1, "\u034f")
+    assert "U+034F" in joiner.name
+    assert (marker.index, marker.character) == (4, "/")
 
 
 @pytest.mark.parametrize(
@@ -275,7 +420,7 @@ def test_messages_say_how_the_text_was_read() -> None:
 @pytest.mark.parametrize("code", CODES)
 def test_ascii_codes_are_sources_only(code: ConversionScript) -> None:
     assert code in SOURCE_ONLY_SCRIPTS
-    with pytest.raises(UnsupportedQueryError, match="source only"):
+    with pytest.raises(UnsupportedQueryError, match="source only: it is read, not written"):
         convert_script("מלכא", target=code)
 
 

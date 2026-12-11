@@ -14,7 +14,7 @@ cal_convert_script(value, target, source=None, transliteration_style=None, stric
 
 - `value` — one or more words, or a piece of text with its vowels, accents and punctuation (see [Running text](#running-text)).
 - `target` — the script or transliteration to write.
-- `source` — what `value` is written in. Leave it out to detect it, except for CAL's Mandaic code and Mandaic transliteration, which must be named (see [Mandaic](#mandaic)).
+- `source` — what `value` is written in. Leave it out to detect it. CAL's Mandaic code and Mandaic transliteration (see [Mandaic](#mandaic)) and the ASCII codes of ETCBC and SEDRA (see [ETCBC and SEDRA codes](#etcbc-and-sedra-codes)) are not detected and must be named.
 - `transliteration_style` — how the `unicode_transliteration` target writes aleph and ayin (see [Transliteration styles](#transliteration-styles)). Any other target refuses it.
 - `strict` — by default everything that can be converted is converted, and the rest is reported. With `strict=True` the call fails at the first sign or word that cannot be converted.
 
@@ -37,6 +37,9 @@ cal_convert_script(value, target, source=None, transliteration_style=None, stric
 | `mandaic` | yes | yes | Mandaic U+0840– | see [Mandaic](#mandaic) |
 | `mandaic_cal_code` | yes | no | ASCII | CAL's code for Mandaic texts; source only |
 | `mandaic_transliteration` | yes | no | Latin | CAL's Mandaic transliteration; source only |
+| `etcbc_hebrew` | yes | no | ASCII | ETCBC's code for Hebrew script, `MAL:K.@63>`; source only |
+| `etcbc_syriac` | yes | no | ASCII | ETCBC's code for Syriac script, `MLK">`; source only |
+| `sedra_ascii` | yes | no | ASCII | the letters of SEDRA 3, `MLCA`; source only |
 
 Hebrew, Syriac, Imperial Aramaic, Palmyrene, Nabataean, Hatran, Samaritan and Mandaic are read with the same tables as [`cal_convert_to_code`](../concepts/input-and-transliteration.md), so the two tools accept the same input in those scripts.
 
@@ -196,7 +199,7 @@ The correspondences in the last column follow the standard Mandaic tables (halqa
 
 ## Text from other sources
 
-The converter was tested on whole corpora of other Aramaic and Hebrew sources (R-113, R-114). Use their **Unicode** text; the tool does not read their ASCII codes.
+The converter was tested on whole corpora of other Aramaic and Hebrew sources (R-113, R-114, R-115). Pass their Unicode text without a `source`, or an ASCII code with its name (see [ETCBC and SEDRA codes](#etcbc-and-sedra-codes)).
 
 | Source | What converts | What is left out or not converted |
 | --- | --- | --- |
@@ -205,14 +208,35 @@ The converter was tested on whole corpora of other Aramaic and Hebrew sources (R
 | SEDRA | the letters of `syriac` and `western` | the Syriac vowels and points of `western` |
 | SIMTHO | letters, syame and final punctuation | the other points and punctuation |
 
-Their ASCII transcriptions are different codes with the same characters, so they must not be passed as CAL code:
+The tool does not recognise other languages. Roman letters without a named `source` are taken for CAL code where they fit, so `king` in an English sentence is converted too. Give it the Aramaic words only.
 
-- **ETCBC** (`MLK>`) and **SEDRA** (`MLCA`) write every letter as a capital. When `source` is left out, Roman text with a word in capitals only fails with a message that says so. A single capital `K`, `M` or `N` is read as CAL code.
-- **The scrolls' source code** (`glypho` in the DSS corpus) is lower case like CAL code, and many of its words are read wrongly without a warning: its `bo` is בע, but CAL's `bo` is `b` with holem. Use `glyph`.
+Syriac vowels and points are planned in #422.
 
-The tool does not recognise other languages either. Roman letters without a named `source` are taken for CAL code where they fit, so `king` in an English sentence is converted too. Give it the Aramaic words only.
+### ETCBC and SEDRA codes
 
-Syriac vowels and points are planned in #422, and these codes in #423.
+ETCBC's corpora and SEDRA write the same letters with other ASCII characters than CAL, so the same word needs its `source`:
+
+| | מלכא | תפת | aleph | ayin | ḥeth | ṭeth | yodh | ṣade | shin | waw |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `cal_code` | `mlk)` | `tpt` | `)` | `(` | `x` | `T` | `y` | `c` | `$` | `w` |
+| `etcbc_hebrew`, `etcbc_syriac` | `MLK>` | `TPT` | `>` | `<` | `X` | `V` | `J` | `Y` | `C` | `W` |
+| `sedra_ascii` | `MLCA` | `TIT` | `A` | `E` | `K` | `Y` | `;` | `/` | `W` | `O` |
+
+The text is first written in Unicode with ETCBC's own table and then read like Hebrew or Syriac text, so everything on this page holds for it. `original` and every `index` refer to the ASCII text as typed: for `MAL:K.@63>` the result is `mal:k.A)`, and the accent `63` is reported with `index` 7 and the name `U+05A8 HEBREW ACCENT QADMA`. Messages about a word that cannot be read show it in Unicode.
+
+- **`etcbc_hebrew`** is the code of BHSA (`g_cons`, `g_word`, `lex`, `voc_lex`, `qere`, `trailer`), the Targum corpus (`voc`) and the Samaritan Pentateuch (`g_cons_raw`). Vowels and dagesh convert. `&` is maqaf, `00` sof pasuq, `-` joins the parts of a written word, and `_` is a space. Left out and reported are accents and meteg (two digits), the lexeme markers `/`, `[` and `=`, the ketiv sign `*`, and a row of dots, which is an ellipsis. `#` is shin or sin.
+- **`etcbc_syriac`** is the code of the Peshitta (`word_etcbc`, `trailer_etcbc`), SyrNT (`word_etcbc`) and the ETCBC Syriac corpus (`g_word`, `g_cons`). `"` is syame. Vowels and other points are left out and reported, as in Syriac script.
+- **`sedra_ascii`** is SEDRA 3's code for consonants, as in SyrNT's `word_sedra`, `lexeme_sedra` and `root_sedra`. It has no sin. Signs for vowels and points are not read.
+
+Take care with these:
+
+- `etcbc_hebrew` and `etcbc_syriac` have the same letters and different points: `"` is gershayim in one and syame in the other, `A` is pataḥ or zqapha. The result does not show that the wrong one was named.
+- The Samaritan Pentateuch corpus writes `C` for sin as well as shin. The tool reads `C` as shin, so use the corpus's Unicode text (`g_cons_utf8`) where the difference matters.
+- The letters after a verse in BHSA's `trailer` (`00_S`, `00_P`, `00_N`) mark paragraphs. They are read as words of one letter.
+- When `source` is left out, Roman text with a word in capitals only fails with a message that names these three values. A single capital `K`, `M` or `N` is read as CAL code.
+- **The scrolls' source code** (`glypho` in the DSS corpus) has no `source` value. It is lower case like CAL code, and many of its words are read wrongly without a warning: its `bo` is בע, but CAL's `bo` is `b` with holem. Use `glyph`, the same text in Unicode.
+
+`cal_convert_to_code` and the lexicon lookup do not read these codes. Convert the word first.
 
 ## Transliteration styles
 
@@ -274,7 +298,8 @@ The call fails with an `invalid_input` error, and nothing is guessed, when:
 
 - no word of the input can be converted. The message names the first word and the letter or sign;
 - `source` is left out and the input mixes scripts, or could be another code: CAL's Mandaic code, or ETCBC's and SEDRA's capitals;
-- `target` is `mandaic_cal_code` or `mandaic_transliteration`;
+- `target` is one of the values that are only read: `mandaic_cal_code`, `mandaic_transliteration`, `etcbc_hebrew`, `etcbc_syriac`, `sedra_ascii`;
+- `source` is one of ETCBC's or SEDRA's codes and the text has Hebrew or Syriac characters, or `source` is `sedra_ascii` and the text has ETCBC's `>` or `<`;
 - `transliteration_style` is given for a target other than `unicode_transliteration`;
 - `strict` is true and any word or sign cannot be converted.
 

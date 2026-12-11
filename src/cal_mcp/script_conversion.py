@@ -944,7 +944,7 @@ def _words_as_typed(
         for sign in word.omitted:
             at, to = own[sign.index]
             typed, name, reason = value[at:to], sign.name, sign.reason
-            if sign.character == ascii_codes.LEFT_OUT and typed in code.left_out:
+            if typed in code.left_out:
                 name, reason = f"`{typed}` in {code.name}", code.left_out[typed]
             omitted.setdefault(at, OmittedSign(at - start, typed, name, reason))
         yield replace(

@@ -2078,3 +2078,45 @@ Each word was checked three ways. Every character is in the output or in the rep
 **Random input.** 1,260,000 random strings were converted in both modes, and the modes agree wherever the result is complete. Another 450,000 were converted alone and beside a sign that is left out, and gave the same words. Every CAL-code string of one to five signs around waw (579,194) was tried, and the Hebrew of the 107,335 that could be written as one word was read back. It gives the code without the reported signs, except that a maqaf is left out where its word lost its only vowel (104 strings). These tests found defects that are now fixed: a compound joiner before final punctuation was read (`mlk@%`), a sign that was in the output could be reported as left out (`w.b.`), and a transliteration letter typed with a combining mark (`h` and U+0323) was refused in a text with punctuation.
 
 **Implication.** D-037. Syriac points and vowels stay in #422. In vocalized Syriac, CAL's `:a`, `:e`, `:A` and `:o` may be syame and a vowel.
+
+## R-115 — ETCBC's and SEDRA's ASCII codes as sources (2026-12-11, #423)
+
+**Why.** Context-Fabric often returns a word in ETCBC's transcription (`g_cons`, `g_word`, `lex`), and SyrNT also in SEDRA's. `cal_convert_script` refused them without a `source` (R-114) and had no name for them.
+
+**Requests.** None to CAL. Two files from GitHub (`ETCBC/syrnt`, `programs/`), one documentation page (`ETCBC/bhsa`, `docs/features/lex.md`); the corpora are the local copies of R-113.
+
+**Tables.**
+
+- *ETCBC, Hebrew and Syriac*: `hebrew_mapping` and `syriac_mapping` in Text-Fabric 13.1.1, `tf/writing/transcription.py`. The two agree on the letters and not on the points: `A` is pataḥ and zqapha, `@` qameṣ and pthaha, `"` gershayim and syame, `#` an undotted shin and a dot below, `.` dagesh and a middle dot.
+- *SEDRA 3*: `tosyr` in `ETCBC/syrnt` `programs/constants.py`, commit `dae3eb6f`: `ABGDHOZKY;CLMNSEI/XRWT` for the 22 letters in alphabetical order. It drops `,`. SyrNT has no vowels, and no source for SEDRA's vowel signs was looked for.
+- *Lexemes*: BHSA's documentation of [`lex`](https://github.com/ETCBC/bhsa/blob/master/docs/features/lex.md): `/` ends a noun, `[` a verb, and `=` separates homographs.
+
+CAL-MCP's tables were compared with Text-Fabric's by program: every sign, and every pair of signs after a letter. They differ in three places, on purpose:
+
+- `97` is not in Text-Fabric's table. All 195 words of BHSA 2021 that have it have U+05A2 in the corpus's Unicode text (`g_word_utf8`), so it is read as that accent.
+- `55`, `56`, `57` mark a large, small or suspended letter. Text-Fabric writes a note into the text; CAL-MCP leaves them out and reports them.
+- Two or more dots are an ellipsis in the Targum corpus (`ZKWRN...`, 584 words, most of them dots alone). Read sign by sign, the first would be a dagesh.
+
+**Against the corpora's Unicode text**, offline. Every distinct word was converted to CAL code twice, from the ASCII code and from the Unicode text beside it:
+
+| Feature | Pairs | Same CAL code | Different |
+| --- | --- | --- | --- |
+| BHSA `g_word` | 92,756 | 92,753 | 0; 3 have no letter |
+| BHSA `g_cons` | 24,438 | 24,438 | 0 |
+| BHSA `lex` | 15,784 | 15,784 | 0 |
+| BHSA `voc_lex` | 8091 | 8091 | 0 |
+| BHSA `qere` | 1261 | 1260 | 0; the Unicode of one word has the digits `97` in it, and only the ASCII converts |
+| Targum `voc` | 44,268 | 44,246 | 0; 22 have no letter |
+| Samaritan Pentateuch `g_cons_raw` | 7994 | 7629 | 365, all because `C` is sin as well as shin |
+| Peshitta `word_etcbc` | 59,930 | 59,919 | 0; 11 have no letter |
+| ETCBC Syriac `g_cons` | 14,648 | 14,648 | 0 |
+| SyrNT `word_etcbc` and `word_sedra` | 16,439 each | all | 0 |
+| SyrNT `lexeme_sedra` | 3038 | 3038 | 0 |
+
+As running text, with the trailers: 23,206 of BHSA's 23,213 verses give the same words, and the other 7 end in `00_N`, where `N` is an inverted nun in Unicode and the letter nun in ASCII. 31,340 of the Peshitta's 31,341 verses give the same words; the last has no letter. The pointed ETCBC Syriac words (`g_word`, 21,913) all convert; that corpus has no pointed Unicode text to compare with.
+
+**Random and damaged input.** 1,000,000 strings of the codes' signs mixed with foreign characters, in both modes and to every target. Checked: nothing but a documented error is raised, each place in the result holds the sign it names, every typed character is in some word's `original`, the modes agree when the result is complete, and the words are those of the Unicode text. One oddity remains: an ETCBC `-` or `_` that stands alone between spaces stays in the `original` of the word before it. Of 59 mutations of the new code the tests notice all but 4, which do not change behaviour.
+
+These tests found defects that are now fixed: code `97` and the ellipsis; an internal character in messages; and `MLK>` with `source='sedra_ascii'`, which was read as `mlx` with the `>` left out. ETCBC's `>` and `<` do not exist in SEDRA's code, so such a text is now refused.
+
+**Implication.** D-038. Syriac vowels written in ETCBC's code wait for #422, like those in Syriac script.
