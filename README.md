@@ -6,7 +6,8 @@ CAL-MCP is a [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) se
 
 ## Questions to try
 
-- "Look up the Aramaic word *br* in CAL."
+- "Look up the Aramaic word בר ('son') in CAL."
+- "Look up the Syriac word ܡܠܟܐ ('king') in CAL."
 - "Which Aramaic words does CAL gloss as 'camel'?"
 - "Find the Tel Dan inscription in CAL and show me its text."
 - "What does CAL say about the first word of that line?"
