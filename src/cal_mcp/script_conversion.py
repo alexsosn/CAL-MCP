@@ -19,6 +19,7 @@ from dataclasses import dataclass, replace
 from enum import StrEnum
 from itertools import product
 
+from cal_mcp import ascii_codes
 from cal_mcp.normalization import (
     _CAL_CODE_ALLOWED,
     _CAL_CODE_LETTERS,
@@ -66,12 +67,22 @@ class ConversionScript(StrEnum):
     HATRAN = "hatran"
     SAMARITAN = "samaritan"
     MANDAIC = "mandaic"
+    ETCBC_HEBREW = "etcbc_hebrew"
+    ETCBC_SYRIAC = "etcbc_syriac"
+    SEDRA_ASCII = "sedra_ascii"
 
 
-# Read only: CAL's Mandaic code and transliteration are never auto-detected, and a Mandaic
-# word written to `cal_code` or `unicode_transliteration` already uses CAL's Mandaic letters.
+# ASCII codes of other projects, and the script that each one transcribes (R-115).
+_ASCII_CODES = {
+    ConversionScript.ETCBC_HEBREW: (ascii_codes.ETCBC_HEBREW, ConversionScript.HEBREW),
+    ConversionScript.ETCBC_SYRIAC: (ascii_codes.ETCBC_SYRIAC, ConversionScript.SYRIAC),
+    ConversionScript.SEDRA_ASCII: (ascii_codes.SEDRA_ASCII, ConversionScript.SYRIAC),
+}
+
+# Read only and never auto-detected. A Mandaic word written to `cal_code` or
+# `unicode_transliteration` already uses CAL's Mandaic letters.
 SOURCE_ONLY_SCRIPTS = frozenset(
-    {ConversionScript.MANDAIC_CAL_CODE, ConversionScript.MANDAIC_TRANSLITERATION}
+    {ConversionScript.MANDAIC_CAL_CODE, ConversionScript.MANDAIC_TRANSLITERATION, *_ASCII_CODES}
 )
 
 
@@ -849,6 +860,8 @@ def convert_script(
     """
 
     target = _as_script(target, "target")
+    if target in _ASCII_CODES:
+        raise UnsupportedQueryError(f"{target.value} is a source only: it is read, not written")
     if target in SOURCE_ONLY_SCRIPTS:
         raise UnsupportedQueryError(
             f"{target.value} is a source only: a Mandaic word written to cal_code or "
@@ -870,6 +883,22 @@ def convert_script(
         transliteration_style = TransliterationStyle.CAL_BROWSER
     if source is not None:
         source = _as_script(source, "source")
+    if source in _ASCII_CODES:
+        code, script = _ASCII_CODES[source]
+        transcription = ascii_codes.transcribe(value, code, strict=strict)
+        try:
+            converted = convert_script(
+                transcription.text,
+                target=target,
+                source=script,
+                transliteration_style=transliteration_style,
+                strict=strict,
+            )
+        except NormalizationError as refusal:
+            reason = str(refusal).replace(ascii_codes.LEFT_OUT, "")
+            raise type(refusal)(f"{code.name} is read as Unicode text: {reason}") from None
+        words = tuple(_words_as_typed(value, transcription, code, converted.words))
+        return replace(converted, original=value, source=source, words=words)
 
     style = transliteration_style or TransliterationStyle.CAL_BROWSER
     try:
@@ -888,6 +917,54 @@ def convert_script(
         transliteration_style=transliteration_style,
         words=words,
     )
+
+
+def _words_as_typed(
+    value: str,
+    transcription: ascii_codes.Transcription,
+    code: ascii_codes.AsciiCode,
+    words: tuple[ScriptWordConversion, ...],
+) -> Iterator[ScriptWordConversion]:
+    """Put the typed text and its places back into ``words``, which were read from Unicode."""
+
+    # The words hold every character of the text but white space, in order.
+    places = [
+        place
+        for char, place in zip(transcription.text, transcription.places, strict=True)
+        if not char.isspace()
+    ]
+    start = len(value) - len(value.lstrip())
+    done = 0
+    for word in words:
+        own = places[done : done + len(word.original)]
+        done += len(word.original)
+        end = places[done][0] if done < len(places) else len(value)
+        original = value[start:end].rstrip()
+        omitted: dict[int, OmittedSign] = {}  # two characters can come from one typed sign
+        for sign in word.omitted:
+            at, to = own[sign.index]
+            typed, name, reason = value[at:to], sign.name, sign.reason
+            if sign.character == ascii_codes.LEFT_OUT and typed in code.left_out:
+                name, reason = f"`{typed}` in {code.name}", code.left_out[typed]
+            omitted.setdefault(at, OmittedSign(at - start, typed, name, reason))
+        yield replace(
+            word,
+            original=original,
+            source_ambiguities=tuple(
+                replace(
+                    ambiguity,
+                    index=own[ambiguity.index][0] - start,
+                    input=value[slice(*own[ambiguity.index])],
+                )
+                for ambiguity in word.source_ambiguities
+            ),
+            omitted=tuple(omitted.values()),
+            error=word.error
+            and f"{original} is read as {word.original}: {word.error}".replace(
+                ascii_codes.LEFT_OUT, ""
+            ),
+        )
+        start = end
 
 
 def _convert_word_by_word(
@@ -1007,8 +1084,9 @@ def _refuse_capitals_only_words(words: Iterable[str]) -> None:
             and (len(letters) > 1 or any(char in "<>/;" for char in word))
         ):
             raise _AmbiguousSourceError(
-                f"{word} has capital letters only, as in ETCBC's and SEDRA's transcriptions, "
-                "which this tool does not read; if it is CAL code, pass source='cal_code'"
+                f"{word} has capital letters only, as in ETCBC's and SEDRA's ASCII codes; pass "
+                + ", ".join(f"source='{code.value}'" for code in _ASCII_CODES)
+                + ", or source='cal_code' if it is CAL code"
             )
 
 
