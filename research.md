@@ -2112,11 +2112,14 @@ CAL-MCP's tables were compared with Text-Fabric's by program: every sign, and ev
 | ETCBC Syriac `g_cons` | 14,648 | 14,648 | 0 |
 | SyrNT `word_etcbc` and `word_sedra` | 16,439 each | all | 0 |
 | SyrNT `lexeme_sedra` | 3038 | 3038 | 0 |
+| SyrNT `root_sedra` | 1800 | 1800 | 0 |
 
 As running text, with the trailers: 23,206 of BHSA's 23,213 verses give the same words, and the other 7 end in `00_N`, where `N` is an inverted nun in Unicode and the letter nun in ASCII. 31,340 of the Peshitta's 31,341 verses give the same words; the last has no letter. The pointed ETCBC Syriac words (`g_word`, 21,913) all convert; that corpus has no pointed Unicode text to compare with.
 
-**Random and damaged input.** 1,000,000 strings of the codes' signs mixed with foreign characters, in both modes and to every target. Checked: nothing but a documented error is raised, each place in the result holds the sign it names, every typed character is in some word's `original`, the modes agree when the result is complete, and the words are those of the Unicode text. One oddity remains: an ETCBC `-` or `_` that stands alone between spaces stays in the `original` of the word before it. Of 59 mutations of the new code the tests notice all but 4, which do not change behaviour.
+**Random and damaged input.** 1,000,000 strings of the codes' signs mixed with foreign characters, in both modes and to every target. Checked: nothing but a documented error is raised, each place in the result holds the sign it names, every typed character is in some word's `original`, the modes agree when the result is complete, and the words are those of the Unicode text. One oddity remains: an ETCBC `-` or `_` that stands alone between spaces stays in the `original` of the word before it. Of 72 mutations of the new code the tests notice all but 4, which do not change behaviour.
 
-These tests found defects that are now fixed: code `97` and the ellipsis; an internal character in messages; and `MLK>` with `source='sedra_ascii'`, which was read as `mlx` with the `>` left out. ETCBC's `>` and `<` do not exist in SEDRA's code, so such a text is now refused.
+**Without a `source`.** Every distinct word of the three corpora was passed alone. The refusal names the three values for 92,599 of 92,756 BHSA words, 59,915 of 59,930 Peshitta words and all 16,439 SyrNT words in SEDRA's code. 23 are read as CAL code: a lone `K` or `M` with its points, which is the same letter in both codes. The others are refused with another message, such as a lone `H`, which CAL has in its Mandaic code. Before this change 75 BHSA words were read, among them `>;T` (אֵת): `;` ends a word in CAL code, so it was split and its `T` read as ṭeth.
+
+These tests found defects that are now fixed: the one just named; code `97` and the ellipsis; an internal character in messages; and `MLK>` with `source='sedra_ascii'`, which was read as `mlx` with the `>` left out. ETCBC's `>` and `<` do not exist in SEDRA's code, so such a text is now refused.
 
 **Implication.** D-038. Syriac vowels written in ETCBC's code wait for #422, like those in Syriac script.

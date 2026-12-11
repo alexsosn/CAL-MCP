@@ -233,7 +233,7 @@ Take care with these:
 - `etcbc_hebrew` and `etcbc_syriac` have the same letters and different points: `"` is gershayim in one and syame in the other, `A` is pataḥ or zqapha. The result does not show that the wrong one was named.
 - The Samaritan Pentateuch corpus writes `C` for sin as well as shin. The tool reads `C` as shin, so use the corpus's Unicode text (`g_cons_utf8`) where the difference matters.
 - The letters after a verse in BHSA's `trailer` (`00_S`, `00_P`, `00_N`) mark paragraphs. They are read as words of one letter.
-- When `source` is left out, Roman text with a word in capitals only fails with a message that names these three values. A single capital `K`, `M` or `N` is read as CAL code.
+- When `source` is left out, Roman text with a word in capitals only fails with a message that names these three values. A single `K`, `M`, `N`, `T` or `P` is read as CAL code. Name the `source` for single letters too: CAL's `T` is ṭeth, but ETCBC's and SEDRA's is taw, and SEDRA's `K` is ḥeth.
 - **The scrolls' source code** (`glypho` in the DSS corpus) has no `source` value. It is lower case like CAL code, and many of its words are read wrongly without a warning: its `bo` is בע, but CAL's `bo` is `b` with holem. Use `glyph`, the same text in Unicode.
 
 `cal_convert_to_code` and the lexicon lookup do not read these codes. Convert the word first.

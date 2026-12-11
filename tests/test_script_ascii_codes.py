@@ -424,12 +424,27 @@ def test_ascii_codes_are_sources_only(code: ConversionScript) -> None:
         convert_script("מלכא", target=code)
 
 
-@pytest.mark.parametrize("value", ["MLK>", "TPT", "CTBA", "D;WOE"])
+@pytest.mark.parametrize(
+    "value",
+    # `;` ends a word in CAL code, but >;T is אֵת. The last three have one letter each, not CAL's.
+    ["MLK>", "TPT", "CTBA", "D;WOE", ">;T", "“>;T”", "<;74T", "W", "B.:-", "W L"],
+)
 def test_capitals_without_a_source_name_the_three_values(value: str) -> None:
     with pytest.raises(UnsupportedQueryError) as refusal:
         convert_script(value, target=S.HEBREW)
     for code in CODES:
         assert code.value in str(refusal.value)
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [("K", [("K",)]), ("M N", [("M",), ("N",)]), ("B mlk)", [(), ("mlk)",)])],
+)
+def test_single_capitals_that_can_be_cal_code_are_read(
+    value: str, expected: list[tuple[str, ...]]
+) -> None:
+    result = convert_script(value, target=S.CAL_CODE)
+    assert [word.candidates for word in result.words] == expected
 
 
 def test_the_same_word_in_three_codes() -> None:

@@ -689,7 +689,7 @@ The already-published v0.2.0 artifact is historical and does not implement D-028
 
 **Decision.**
 1. *Three values of `source`*: `etcbc_hebrew`, `etcbc_syriac`, `sedra_ascii`. ETCBC's code has two because its points mean different things in Hebrew and Syriac.
-2. *Named, never detected, never written.* `TPT` is a word in CAL code and in ETCBC's code, and nothing in the text decides. The refusal of capitals names the three values.
+2. *Named, never detected, never written.* `TPT` is a word in CAL code and in ETCBC's code, and nothing in the text decides. The refusal of capitals names the three values. It now also covers words split by `;` and text of single capitals that CAL code does not have.
 3. *Read through Unicode.* The code is transcribed with the corpus's own table, and the existing readers of Hebrew and Syriac text do the rest. So there is one set of rules for vowels, maqaf, omitted signs and strict mode, and the corpora's Unicode text is a complete test.
 4. *The result speaks of the typed text.* `original` and every `index` refer to the ASCII code, and an omitted sign is shown as typed, with its Unicode name.
 5. *A sign that shows another code refuses the whole text*: Hebrew or Syriac characters, and ETCBC's `>` and `<` in SEDRA's code.

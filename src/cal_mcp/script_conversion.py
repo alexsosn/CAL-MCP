@@ -18,6 +18,7 @@ from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass, replace
 from enum import StrEnum
 from itertools import product
+from string import ascii_uppercase
 
 from cal_mcp import ascii_codes
 from cal_mcp.normalization import (
@@ -982,7 +983,8 @@ def _convert_word_by_word(
     text = _source_text(resolved, named=source is not None)
     parts = [part for word in split_words(value) for part in split_at_separators(word, text)]
     if source is None and resolved is ConversionScript.CAL_CODE:
-        _refuse_unnamed_code(parts, text)
+        _refuse_capitals_only_words([*value.split(), *parts])
+        _refuse_unnamed_mandaic_code(parts, text)
     words: list[ScriptWordConversion] = []
     first_error: NormalizationError | None = None
     for part in parts:
@@ -1059,10 +1061,9 @@ def _script_of_text(value: str) -> ConversionScript | None:
     return None
 
 
-def _refuse_unnamed_code(parts: list[str], text: SourceText) -> None:
-    """Ask for ``source`` where the words, without the signs around them, may be another code."""
+def _refuse_unnamed_mandaic_code(parts: list[str], text: SourceText) -> None:
+    """Ask for ``source`` where the words, without the signs around them, may be Mandaic code."""
 
-    _refuse_capitals_only_words(parts)
     code = " ".join(
         "".join(char for char in part if text.is_letter(char) or char in text.marks)
         for part in parts
@@ -1071,17 +1072,30 @@ def _refuse_unnamed_code(parts: list[str], text: SourceText) -> None:
         raise _mandaic_or_vowels(code)
 
 
+# With the capitals of CAL's Mandaic code, which has its own message.
+_CAPITALS_IN_CAL_CODE = "KMNTPDHS"
+
+
 def _refuse_capitals_only_words(words: Iterable[str]) -> None:
     """ETCBC and SEDRA write every letter as a capital, and some words then look like CAL code:
     ETCBC `TPT` is תפת, not the CAL code of טפט with emphatic p (R-113)."""
 
+    words = tuple(words)
+    only_capitals = not any(
+        char.isalpha() and char not in ascii_uppercase for word in words for char in word
+    )
     for word in words:
         letters = [char for char in word if char.isalpha()]
         if (
             letters
-            and all("A" <= char <= "Z" for char in letters)
+            and all(char in ascii_uppercase for char in letters)
             and not any(char in ")($&" for char in word)
-            and (len(letters) > 1 or any(char in "<>/;" for char in word))
+            and (
+                len(letters) > 1
+                or any(char in "<>/;" for char in word)
+                # A single letter: CAL code has some of them as capitals (K, M, N, T, P).
+                or (only_capitals and letters[0] not in _CAPITALS_IN_CAL_CODE)
+            )
         ):
             raise _AmbiguousSourceError(
                 f"{word} has capital letters only, as in ETCBC's and SEDRA's ASCII codes; pass "
@@ -1113,7 +1127,8 @@ def _parse(
     if not value.split():
         raise UnsupportedQueryError("conversion input is empty after trimming surrounding spaces")
     if source is None and value.isascii():
-        _refuse_capitals_only_words(split_words(value))
+        # `;` ends a word in CAL code and is a vowel or a letter in the other codes.
+        _refuse_capitals_only_words([*value.split(), *split_words(value)])
     candidate = " ".join(split_words(value))
     left_out = left_out or _LeftOut(strict=True)
 
