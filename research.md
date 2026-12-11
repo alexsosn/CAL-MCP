@@ -2134,7 +2134,7 @@ As running text, with the trailers: 23,206 of BHSA's 23,213 verses give the same
 | SyrNT `word_sedra` | 16,439 | 16,439 | 0 | 0 |
 
 - All but one of those read are a lone `K` or `M` with its points, the same letter in both codes. ETCBC's qameṣ `@` is left out there and reported.
-- `qere` writes final letters in lower case, so its words are not in capitals only. 64 of the 231 messages name ETCBC's two values. One word is read in part: `<;74y` gives `y`.
+- `qere` writes final letters in lower case, so its words are not in capitals only. 69 of the 231 messages name ETCBC's two values. One word is read in part: `<;74y` gives `y`.
 - Before this change 75 words of `g_word` were read, among them `>;T` (אֵת): `;` ends a word in CAL code, so it was split and its `T` read as ṭeth.
 
 These tests found defects that are now fixed: the one just named; code `97` and the ellipsis; an internal character in messages; and `MLK>` with `source='sedra_ascii'`, which was read as `mlx` with the `>` left out. ETCBC's `>` and `<` do not exist in SEDRA's code, so such a text is now refused.
