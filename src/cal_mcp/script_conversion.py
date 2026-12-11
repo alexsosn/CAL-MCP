@@ -1137,7 +1137,7 @@ def _refuse_capitals_only_words(words: Iterable[str]) -> None:
             letters
             and all(char in ascii_uppercase for char in letters)
             and not any(char in ")($" for char in word)
-            and not word.startswith("&")
+            and not _starts_with_cal_sin(word)
             and (
                 len(letters) > 1
                 or any(char in "<>/;&" for char in word)
@@ -1150,6 +1150,12 @@ def _refuse_capitals_only_words(words: Iterable[str]) -> None:
                 + ", ".join(f"source='{code.value}'" for code in _ASCII_CODES)
                 + ", or source='cal_code' if it is CAL code"
             )
+
+
+def _starts_with_cal_sin(word: str) -> bool:
+    """Whether `&` stands before the letters, as in `“&AM”`, whatever signs stand before it."""
+
+    return next((char for char in word if char.isalpha() or char == "&"), "") == "&"
 
 
 def _may_be_mandaic_code(value: str) -> bool:
