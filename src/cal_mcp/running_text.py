@@ -93,7 +93,7 @@ class _Kind(Enum):
     SEPARATOR = auto()
     LEFT_OUT = auto()
     UNCLEAR = auto()  # left out at the edge of a word, refused between two letters
-    REFUSED = auto()
+    REFUSED = auto()  # may be a letter wherever it stands
 
 
 def split_words(value: str) -> tuple[str, ...]:
@@ -149,6 +149,8 @@ def clean_word(word: str, source: SourceText) -> CleanWord:
 
     if _Kind.LETTER not in kinds:
         for index, kind in enumerate(kinds):
+            if kind is _Kind.REFUSED:
+                raise UnsupportedQueryError(_refusal(word[index], word))
             in_a_word = kind in {_Kind.MARK, _Kind.END}
             leave_out(index, _NO_LETTER_BEFORE if in_a_word else None)
         return CleanWord("", (), tuple(omitted))

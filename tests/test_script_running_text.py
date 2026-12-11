@@ -673,6 +673,18 @@ def test_parenthesis_in_transliteration_may_be_an_aleph_or_ayin(
     assert second.candidates
 
 
+@pytest.mark.parametrize(
+    ("value", "sign"), [("šlm ) mlk", ")"), ("šlm ( mlk", "("), ("mr ' br", "'"), ("mr > br", ">")]
+)
+def test_sign_that_may_be_a_letter_is_not_left_out_when_it_stands_alone(
+    value: str, sign: str
+) -> None:
+    first, alone, last = convert_script(value, target=S.HEBREW).words
+    assert first.candidates and last.candidates
+    assert alone.original == sign
+    assert alone.omitted == () and "aleph or ayin" in (alone.error or "")
+
+
 def test_parentheses_in_named_transliteration_are_brackets() -> None:
     result = convert_script("ml(k)ʾ (šlm br)", target=S.CAL_CODE, source=S.UNICODE_TRANSLITERATION)
     assert [word.candidates for word in result.words] == [("mlk)",), ("$lm",), ("br",)]
