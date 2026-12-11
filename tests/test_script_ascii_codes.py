@@ -45,7 +45,7 @@ def _word(
         ("MAL:K.@63>", "מַלְכָּ֨א", "mal:k.A)"),
         ("PIC:R;73H.", "פִשְׁרֵ֖הּ", "pi$:rEh."),
         ("JOWM@73T", "יֹומָ֖ת", "yOmAt"),
-        ("DIJ&", "דִּי־", "diy+"),
+        ("D.IJ&", "דִּי־", "d.iy+"),
         ("T.:HAN:ZI75Q00", "תְּהַנְזִֽק׃", "t.:han:ziq%"),
     ],
 )
@@ -54,8 +54,7 @@ def test_etcbc_hebrew_reads_as_its_unicode_text(
 ) -> None:
     word = _word(ascii_code, S.ETCBC_HEBREW)
     assert expected in word.candidates
-    if "&" not in ascii_code:
-        assert word.candidates == _word(unicode_text, S.HEBREW).candidates
+    assert word.candidates == _word(unicode_text, S.HEBREW).candidates
 
 
 @pytest.mark.parametrize(
@@ -149,7 +148,7 @@ def test_codes_are_written_to_any_target() -> None:
 
 
 # The signs that CAL code has no code for, with the names of the characters that Text-Fabric
-# 13.1.1 (tf/writing/transcription.py) gives them.
+# 13.1.2 (tf/writing/transcription.py) gives them.
 SIGNS_WITHOUT_CAL_CODE = {
     S.ETCBC_HEBREW: {
         "92": "HEBREW ACCENT ETNAHTA",
@@ -184,7 +183,7 @@ SIGNS_WITHOUT_CAL_CODE = {
         "64": "HEBREW ACCENT ILUY",
         "13": "HEBREW ACCENT DEHI",
         "02": "HEBREW ACCENT ZINOR",
-        "*": "HEBREW MARK MASORA CIRCLE",
+        "97": "HEBREW ACCENT ATNAH HAFUKH",
         "25": "HEBREW POINT METEG",
         "45": "HEBREW POINT METEG",
         "35": "HEBREW POINT METEG",
@@ -280,11 +279,11 @@ def test_places_count_from_the_start_of_their_word() -> None:
 
 def test_words_keep_their_typed_text() -> None:
     # Ezra 4:16 and Genesis 1:1 in ETCBC's running text: `-` joins, `&` is maqaf, `_` a space.
-    value = "<AL&D.:NFH  B.:-R;>CI73JT TWBL_QJN 00"
+    value = "<AL&D.:N@80H  B.:-R;>CI73JT TWBL_QJN 00"
     result = convert_script(value, target=S.CAL_CODE, source=S.ETCBC_HEBREW)
     assert [word.original for word in result.words] == [
         "<AL&",
-        "D.:NFH",
+        "D.:N@80H",
         "B.:-R;>CI73JT",
         "TWBL_",
         "QJN",
@@ -292,7 +291,7 @@ def test_words_keep_their_typed_text() -> None:
     ]
     assert [word.candidates for word in result.words] == [
         ("(al+",),
-        ("d.:n&h",),
+        ("d.:nAh",),
         ("b.:rE)$iyt",),
         ("twbl",),
         ("qyn",),
@@ -306,6 +305,16 @@ def test_hyphen_joins_in_etcbc_and_is_complete() -> None:
     result = convert_script("B.:-R;>CIJT", target=S.CAL_CODE, source=S.ETCBC_HEBREW, strict=True)
     assert result.complete is True
     assert result.words[0].candidates == ("b.:rE)$iyt",)
+
+
+def test_signs_at_the_start_of_a_word_stay_with_it() -> None:
+    value = "MLK -BR\tMLK_\u00a0_BR - 73BR"
+    result = convert_script(value, target=S.CAL_CODE, source=S.ETCBC_HEBREW)
+    # A sign that stands alone has no word of its own and stays with the one before it.
+    assert [word.original for word in result.words] == ["MLK", "-BR", "MLK_", "_BR -", "73BR"]
+    assert [word.candidates for word in result.words] == [("mlk",), ("br",)] * 2 + [("br",)]
+    (accent,) = result.words[-1].omitted
+    assert (accent.index, accent.character) == (0, "73")
 
 
 def test_hyphen_separates_in_sedra() -> None:
@@ -326,7 +335,6 @@ def test_hyphen_separates_in_sedra() -> None:
         ("RMWN==/", "rmwn", [(4, "="), (5, "="), (6, "/")]),
         ("*HWY>", "hwc)", [(0, "*")]),  # g_word: a ketiv
         ("B55R", "br", [(1, "55")]),  # a large letter
-        # 97 is in BHSA but not in Text-Fabric's table; its Unicode text has U+05A2 there.
         ("<:AYA97T", "(:acat", [(5, "97")]),
         # ETCBC Targum Corpus 0.1 (CC BY-NC 4.0), voc: an ellipsis, not a dagesh.
         ("ZKWRN...", "zkwrn", [(5, "...")]),
@@ -341,6 +349,65 @@ def test_etcbc_markers_are_left_out_and_reported(
     assert all("\u034f" not in item.name + item.reason for item in word.omitted)
     with pytest.raises(UnsupportedQueryError):
         convert_script(value, target=S.CAL_CODE, source=S.ETCBC_HEBREW, strict=True)
+
+
+@pytest.mark.parametrize("value", ["MLK/BR/", "M=LK", "KTB[MLK", "MLK==BR"])
+def test_lexeme_marker_before_a_letter_does_not_join_two_words(value: str) -> None:
+    # A lexeme marker stands at the end of every lexeme of BHSA that has one.
+    first, second = convert_script(f"{value} BR", target=S.CAL_CODE, source=S.ETCBC_HEBREW).words
+    assert first.original == value
+    assert first.candidates == () and "stands between two letters" in (first.error or "")
+    assert second.candidates == ("br",)
+
+
+@pytest.mark.parametrize(
+    ("value", "source", "name", "reason"),
+    [
+        (
+            "*HWY>",
+            S.ETCBC_HEBREW,
+            "`*` in ETCBC's transcription of Hebrew",
+            "it marks a ketiv, a word as written where another is read",
+        ),
+        (
+            "MLK>:",
+            S.ETCBC_SYRIAC,
+            "`:` in ETCBC's transcription of Syriac",
+            "it is ETCBC's shewa, which has no Syriac sign",
+        ),
+    ],
+)
+def test_sign_that_the_unicode_text_lacks_is_explained(
+    value: str, source: ConversionScript, name: str, reason: str
+) -> None:
+    (sign,) = _word(value, source).omitted
+    assert (sign.name, sign.reason) == (name, reason)
+
+
+def test_typed_group_outside_the_table_is_not_named_by_its_first_character() -> None:
+    names = {"12": S.ETCBC_HEBREW, "...": S.ETCBC_HEBREW, "#:": S.ETCBC_SYRIAC}
+    for typed, source in names.items():
+        (sign, *_rest) = _word(f"BR{typed}", source).omitted
+        assert (sign.character, sign.name) == (typed, f"`{typed}`")
+
+
+@pytest.mark.parametrize(
+    ("value", "source", "expected", "left_out"),
+    [
+        ("MLK>*", S.ETCBC_SYRIAC, "mlk)%", []),
+        ("MLK>^:", S.ETCBC_SYRIAC, "mlk);", []),
+        ("MLK>:", S.ETCBC_SYRIAC, "mlk)", [":"]),
+        ("CTB,A", S.SEDRA_ASCII, "ktb)", [","]),
+        ("CTBA*", S.SEDRA_ASCII, "ktb)", ["*"]),
+        ("CTB'A", S.SEDRA_ASCII, "ktb)", ["'"]),
+    ],
+)
+def test_syriac_punctuation_and_points(
+    value: str, source: ConversionScript, expected: str, left_out: list[str]
+) -> None:
+    word = _word(value, source)
+    assert word.candidates == (expected,)
+    assert [sign.character for sign in word.omitted] == left_out
 
 
 @pytest.mark.parametrize(
@@ -406,11 +473,11 @@ def test_messages_say_how_the_text_was_read() -> None:
         convert_script("MLKa/", target=S.CAL_CODE, source=S.ETCBC_HEBREW)
     assert str(refusal.value) == (
         "ETCBC's transcription of Hebrew is read as Unicode text: "
-        "U+0061 LATIN SMALL LETTER A in מלכa is not a Hebrew letter"
+        "U+0061 LATIN SMALL LETTER A in מלכa/ is not a Hebrew letter"
     )
     first, _ = convert_script("MLKa/ BR", target=S.CAL_CODE, source=S.ETCBC_HEBREW).words
     assert first.error == (
-        "MLKa/ is read as מלכa: U+0061 LATIN SMALL LETTER A in מלכa is not a Hebrew letter"
+        "MLKa/ is read as מלכa/: U+0061 LATIN SMALL LETTER A in מלכa/ is not a Hebrew letter"
     )
 
 
@@ -427,24 +494,57 @@ def test_ascii_codes_are_sources_only(code: ConversionScript) -> None:
 @pytest.mark.parametrize(
     "value",
     # `;` ends a word in CAL code, but >;T is אֵת. The last three have one letter each, not CAL's.
-    ["MLK>", "TPT", "CTBA", "D;WOE", ">;T", "“>;T”", "<;74T", "W", "B.:-", "W L"],
+    [
+        *("MLK>", "TPT", "CTBA", "D;WOE", ">;T", "“>;T”", "<;74T", "W", "B.:-", "W L", "“W”"),
+        # `&` is ETCBC's maqaf as well as CAL's sin.
+        *("TT&", "PT&", ">;T&", "<AL&", "KL&QBL", "BEN&ZOWX;75T", "<AL&D.:N@80H"),
+    ],
 )
-def test_capitals_without_a_source_name_the_three_values(value: str) -> None:
+@pytest.mark.parametrize("strict", [True, False])
+def test_capitals_without_a_source_name_the_three_values(value: str, strict: bool) -> None:
     with pytest.raises(UnsupportedQueryError) as refusal:
-        convert_script(value, target=S.HEBREW)
+        convert_script(value, target=S.HEBREW, strict=strict)
     for code in CODES:
         assert code.value in str(refusal.value)
 
 
+@pytest.mark.parametrize("value", [">:ASW.RI81Jm", "MLk> BR!", "<m!"])
+def test_etcbc_letters_name_the_source_to_pass(value: str) -> None:
+    # With ETCBC's small final letters a word is not in capitals only.
+    with pytest.raises(UnsupportedQueryError, match="source='etcbc_hebrew'"):
+        convert_script(value, target=S.HEBREW)
+
+
+@pytest.mark.parametrize("value", ["br—MLK é", ">;T é"])  # é: no ASCII code has it
+def test_capitals_in_a_text_with_other_letters_name_the_three_values(value: str) -> None:
+    with pytest.raises(UnsupportedQueryError, match="etcbc_syriac"):
+        convert_script(value, target=S.HEBREW)
+
+
 @pytest.mark.parametrize(
     ("value", "expected"),
-    [("K", [("K",)]), ("M N", [("M",), ("N",)]), ("B mlk)", [(), ("mlk)",)])],
+    [
+        ("K", [("K",)]),
+        ("M N", [("M",), ("N",)]),
+        ("T", [("T",)]),
+        ("P", [("P",)]),
+        ("U", [("U",)]),  # šureq, the one vowel code that starts a word
+        ("U%", [("U%",)]),
+        ("&M", [("&M",)]),
+        ("B mlk)", [(), ("mlk)",)]),
+    ],
 )
 def test_single_capitals_that_can_be_cal_code_are_read(
     value: str, expected: list[tuple[str, ...]]
 ) -> None:
     result = convert_script(value, target=S.CAL_CODE)
     assert [word.candidates for word in result.words] == expected
+
+
+@pytest.mark.parametrize("value", ["D", "H", "S"])
+def test_single_capitals_of_mandaic_code_have_their_own_message(value: str) -> None:
+    with pytest.raises(UnsupportedQueryError, match="source='mandaic_cal_code'"):
+        convert_script(value, target=S.HEBREW)
 
 
 def test_the_same_word_in_three_codes() -> None:

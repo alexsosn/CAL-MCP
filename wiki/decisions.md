@@ -673,11 +673,12 @@ The already-published v0.2.0 artifact is historical and does not implement D-028
 **Decision.**
 1. *Convert what has a code, in both modes.* R-114 adds maqaf (`+`), sof pasuq and the Syriac end of paragraph (`%`), U+0702 (`,`), U+0703 (`;`) and syame (`:`, Syriac only). `:A` is read as ḥaṭef qameṣ; `:o` is written. Maqaf converts only in a word with a vowel code, because `+` is ṭeth in CAL's lexicon links.
 2. *Leave out and report a sign without a form in the target.* `omitted_signs` describes each kind once, with character, name, reason and count; each word's `omitted` gives the places. Repeating the description in every word made the report of ten pointed verses written to Syriac 230 KB for 3 KB of text. `complete` is the summary a client checks.
-3. *Never leave out a letter.* A word with a letter that cannot be read or written gets an `error` and no candidates; the others are converted. A sign that may stand for a letter (an apostrophe in Roman text, `?`, `#`, `/` or a digit between letters) makes the word unreadable too. If no word converts, the call fails.
-4. *Never join two words.* Separators between letters, maqaf and the final punctuation end a word.
+3. *Never leave out a letter.* A word with a letter that cannot be read or written gets an `error` and no candidates; the others are converted. A sign that may stand for a letter makes the word unreadable too: an apostrophe in Roman text; `?`, `#`, `/` or a digit between letters; a parenthesis in transliteration, where a text that also has CAL code may mean `)` or `(`. A named transliteration source settles the last one if the parentheses are paired. If no word converts, the call fails.
+4. *Never join two words.* Separators and quotation marks between letters, maqaf and the final punctuation end a word. Brackets and gershayim do not, because editions write them inside words. In CAL code `.` and `:` are points, so a full stop cannot be told from a dagesh; the docs say so.
 5. *`strict=True` is the old behaviour.* The strict conversion is tried first in both modes, so a complete result is the same by construction, and word-by-word reading starts only where strict mode would refuse.
-6. *Do not guess the code.* Roman text with a word in capitals only, as ETCBC and SEDRA write, needs `source`. So does text that may be Mandaic code or that mixes scripts.
-7. *A point that Hebrew would read differently is left out, not written* (`hw.`, `kwol`). What is written reads back as the code without the reported signs.
+6. *Do not guess the code.* Roman text with a word in capitals only, as ETCBC and SEDRA write, needs `source`. `&` does not make such a word CAL code unless it stands first, because it is ETCBC's maqaf. Text that may be Mandaic code needs `source` too, whatever signs stand around it, and so does text in two scripts other than Roman.
+7. *A point that Hebrew would read differently is left out, not written* (`hw.`, `kwol`), and so is the maqaf of a word that loses its only vowel that way (`wo+`). What is written reads back as the code without the reported signs.
+8. *A sign that only some candidates have is reported*, with a reason that says which: `:` in `b:nay`, read as shewa or as syame.
 
 **Rejected.** An argument that names the signs to drop: the caller would have to know them before the call. Passing unknown signs through into the output: CAL code gives `,`, `;`, `+` and `.` their own meanings.
 
@@ -689,9 +690,9 @@ The already-published v0.2.0 artifact is historical and does not implement D-028
 
 **Decision.**
 1. *Three values of `source`*: `etcbc_hebrew`, `etcbc_syriac`, `sedra_ascii`. ETCBC's code has two because its points mean different things in Hebrew and Syriac.
-2. *Named, never detected, never written.* `TPT` is a word in CAL code and in ETCBC's code, and nothing in the text decides. The refusal of capitals names the three values. It now also covers words split by `;` and text of single capitals that CAL code does not have.
+2. *Named, never detected, never written.* `TPT` is a word in CAL code and in ETCBC's code, and nothing in the text decides. The refusal of capitals names the three values. It now also covers words split by `;`, words with ETCBC's maqaf `&`, and text of single capitals that CAL code does not have.
 3. *Read through Unicode.* The code is transcribed with the corpus's own table, and the existing readers of Hebrew and Syriac text do the rest. So there is one set of rules for vowels, maqaf, omitted signs and strict mode, and the corpora's Unicode text is a complete test.
-4. *The result speaks of the typed text.* `original` and every `index` refer to the ASCII code, and an omitted sign is shown as typed, with its Unicode name.
+4. *The result speaks of the typed text.* `original` and every `index` refer to the ASCII code, and an omitted sign is shown as typed, with its Unicode name. A sign that the corpus's Unicode text lacks is named as a sign of the code. The markers that end a lexeme are refused before a letter, because two words would be joined.
 5. *A sign that shows another code refuses the whole text*: Hebrew or Syriac characters, and ETCBC's `>` and `<` in SEDRA's code.
 6. *`cal_convert_to_code` and the lexicon lookup do not read these codes.* Their input is CAL code, and a guess there would ask CAL for another word.
 

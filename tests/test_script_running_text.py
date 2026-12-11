@@ -262,6 +262,12 @@ def test_shewa_and_vowels_have_their_own_reasons() -> None:
     word = _word("mal:kA)", S.SYRIAC, source=S.CAL_CODE)
     assert [item.reason for item in word.omitted] == [
         "it has no form in Syriac",
+        "read as shewa, it has no form in Syriac; another candidate has it as syame",
+        "it has no form in Syriac",
+    ]
+    pointed = _word("מַלְכָא", S.SYRIAC)  # Hebrew points have no reading as syame
+    assert [item.reason for item in pointed.omitted] == [
+        "it has no form in Syriac",
         "read as shewa, it has no form in Syriac",
         "it has no form in Syriac",
     ]
@@ -641,3 +647,272 @@ async def test_mcp_tool_converts_by_default_and_refuses_when_strict() -> None:
     ]
     assert second["candidates"] == [] and "LATIN SMALL LETTER A" in second["error"]
     assert strict.is_error is True
+
+
+# --- Found by independent review of #420 ----------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("value", "source"),
+    [
+        ("mlk) šlm", None),  # CAL code beside transliteration: `)` is CAL's aleph
+        ("b(l šlm", None),
+        ("(lm) ʿlmʾ", None),  # both parentheses are letters of CAL's `(lm)`
+        ("mr) qšyšʾ", None),
+        ("(lm šlm", S.UNICODE_TRANSLITERATION),  # no pair of brackets
+        ("mlk)( šlm", S.UNICODE_TRANSLITERATION),
+        ("b(uSrai malka", S.MANDAIC_TRANSLITERATION),
+    ],
+)
+def test_parenthesis_in_transliteration_may_be_an_aleph_or_ayin(
+    value: str, source: ConversionScript | None
+) -> None:
+    result = convert_script(value, target=S.MANDAIC if "S" in value else S.HEBREW, source=source)
+    first, second = result.words
+    assert first.candidates == () and "read as a bracket if the source" in (first.error or "")
+    assert second.candidates
+
+
+def test_parentheses_in_named_transliteration_are_brackets() -> None:
+    result = convert_script("ml(k)ʾ (šlm br)", target=S.CAL_CODE, source=S.UNICODE_TRANSLITERATION)
+    assert [word.candidates for word in result.words] == [("mlk)",), ("$lm",), ("br",)]
+    assert _left_out(result) == ["(", ")", "(", ")"]
+    assert all("bracket" in sign.reason for word in result.words for sign in word.omitted)
+
+
+@pytest.mark.parametrize(
+    ("value", "target", "source", "index"),
+    [
+        ("מִן", S.PALMYRENE, None, 2),
+        ("מַלְכָּא", S.NABATAEAN, None, 7),
+        ("ḥ_l", S.NABATAEAN, S.UNICODE_TRANSLITERATION, 2),
+        ("k.Ul", S.NABATAEAN, S.CAL_CODE, 3),
+        ("l:A)", S.NABATAEAN, S.CAL_CODE, 3),
+    ],
+)
+def test_target_ambiguity_points_into_the_whole_cal_code(
+    value: str, target: ConversionScript, source: ConversionScript | None, index: int
+) -> None:
+    word = _word(value, target, source=source)
+    (ambiguity,) = word.target_ambiguities
+    assert ambiguity.cal_code_index == index
+    (code,) = word.cal_code_candidates
+    assert code[index:] == ambiguity.cal_code
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "malka_1",
+        "“malka_1”",
+        ".malka",
+        "...malka",
+        "gabra .malka.",
+        "malka @",
+        "malka _",
+        "malka +",
+    ],
+)
+def test_a_sign_beside_mandaic_code_does_not_make_it_cal_code(value: str) -> None:
+    with pytest.raises(UnsupportedQueryError, match="source='mandaic_cal_code'"):
+        convert_script(value, target=S.HEBREW)
+
+
+def test_mandaic_refusal_names_one_word() -> None:
+    with pytest.raises(UnsupportedQueryError) as refusal:
+        convert_script("br " * 500 + "malka", target=S.HEBREW)
+    assert str(refusal.value).startswith("malka is either CAL code")
+
+
+@pytest.mark.parametrize("value", ["a͑", "a͑ br", "ả br"])
+def test_vowel_with_an_aleph_or_ayin_mark_is_named(value: str) -> None:
+    for strict in (False, True):
+        try:
+            message = convert_script(value, target=S.CAL_CODE, strict=strict).words[0].error
+        except UnsupportedQueryError as error:
+            message = str(error)
+        assert re.search("the vowel a with an (aleph|ayin) mark", message or "")
+
+
+@pytest.mark.parametrize("code", [":mlk", "byt@:mlk", "_:mlk"])
+def test_syame_needs_a_letter(code: str) -> None:
+    with pytest.raises(UnsupportedQueryError):
+        convert_script(code, target=S.SYRIAC, source=S.CAL_CODE, strict=True)
+
+
+def test_colon_before_the_first_letter_is_left_out() -> None:
+    word = _word(":mlk", S.SYRIAC, source=S.CAL_CODE)
+    assert word.candidates == ("ܡܠܟ",)
+    assert [(sign.character, sign.reason) for sign in word.omitted] == [
+        (":", "it has no letter before it")
+    ]
+
+
+def test_colon_that_one_candidate_has_is_reported_for_the_other() -> None:
+    word = _word("b:nay", S.SYRIAC, source=S.CAL_CODE)
+    assert word.candidates == ("ܒܢܝ", "ܒ̈ܢܝ")
+    colon, vowel = word.omitted
+    assert (colon.character, vowel.character) == (":", "a")
+    assert colon.reason == (
+        "read as shewa, it has no form in Syriac; another candidate has it as syame"
+    )
+
+
+@pytest.mark.parametrize(
+    ("value", "source", "reason"),
+    [
+        ("ܡܠܟܐ ܀", None, "it has no letter before it"),
+        ("מַלְכָּא ׃", None, "it has no letter before it"),
+        ("דִּי ־", None, "it has no letter before it"),
+        ("דִּי־׃", None, "another sign already ends the word"),
+        ("מַלְכָּא ָ", None, "it has no letter before it"),
+        ("ܡܠܟܐ׃", None, "it is not a sign of Syriac"),
+        ("מלכא܀", None, "it is not a sign of Hebrew"),
+        ("mlk) %", S.CAL_CODE, "it has no letter before it"),
+        ("mlk)׃", S.CAL_CODE, "it is not a sign of CAL code"),
+        ("d.iy+%", S.CAL_CODE, "another sign already ends the word"),
+        ("d.iy+.", S.CAL_CODE, "another sign already ends the word"),
+        ("ܡܠܟ܏ܐ", None, "it is the Syriac abbreviation mark, which CAL-MCP does not convert"),
+    ],
+)
+def test_reason_is_true_for_a_sign_that_has_a_cal_code(
+    value: str, source: ConversionScript | None, reason: str
+) -> None:
+    result = convert_script(value, target=S.CAL_CODE, source=source)
+    assert [sign.reason for word in result.words for sign in word.omitted] == [reason]
+
+
+@pytest.mark.parametrize("value", ["מלכא“רבא”", "מלכא«רבא»", "מלכא„רבא“"])
+def test_quotation_mark_stands_between_two_words(value: str) -> None:
+    result = convert_script(value, target=S.CAL_CODE)
+    assert [word.candidates for word in result.words] == [("mlk)",), ("rb)",)]
+    assert [word.original for word in result.words] == ["מלכא", value[4:]]
+
+
+def test_every_dash_ends_a_word() -> None:
+    result = convert_script("מלכא—רבא—בר", target=S.CAL_CODE)
+    assert [word.original for word in result.words] == ["מלכא—", "רבא—", "בר"]
+
+
+def test_one_cut_between_two_words_with_several_signs() -> None:
+    result = convert_script("מלכא»—«רבא “מלכא“—רבא מלכא!“„רבא", target=S.CAL_CODE)
+    assert [word.original for word in result.words] == [
+        "מלכא»—",
+        "«רבא",
+        "“מלכא",
+        "“—רבא",
+        "מלכא!",
+        "“„רבא",
+    ]
+
+
+@pytest.mark.parametrize("sign", ['"', "”", "״", "″"])
+def test_gershayim_stay_inside_a_hebrew_word_only(sign: str) -> None:
+    assert _word(f"רמב{sign}ם").candidates == ("rmbm",)
+    first, _second = convert_script(f"mlk){sign}br br", target=S.HEBREW, source=S.CAL_CODE).words
+    assert "separate two words" in (first.error or "")
+
+
+def test_dot_in_brackets_is_not_a_dagesh() -> None:
+    first, second = convert_script("m[.]lk) m[l].k)", target=S.HEBREW, source=S.CAL_CODE).words
+    assert first.candidates == () and "stands between two letters" in (first.error or "")
+    assert second.cal_code_candidates == ("ml.k)",)
+    assert _word("[.]mlk)", S.HEBREW, source=S.CAL_CODE).candidates == ("מלכא",)
+    first, _second = convert_script("m<.>lk) br", target=S.HEBREW, source=S.CAL_CODE).words
+    assert "stands between two letters" in (first.error or "")
+    # After CAL's ayin, which is no bracket, the dot is a dagesh.
+    assert _word("m(.k", S.HEBREW, source=S.CAL_CODE).candidates == ("מעּך",)
+    assert _word("[m(.k]", S.HEBREW, source=S.CAL_CODE).candidates == ("מעּך",)
+
+
+@pytest.mark.parametrize(("code", "syriac", "sign"), [("kUl", "ܟܘܠ", "U"), ("lOt", "ܠܘܬ", "O")])
+def test_vowel_letter_keeps_its_waw(code: str, syriac: str, sign: str) -> None:
+    word = _word(code, S.SYRIAC, source=S.CAL_CODE)
+    assert word.candidates == (syriac,)
+    ((character, reason),) = [(item.character, item.reason) for item in word.omitted]
+    assert character == sign
+    assert reason == "only its waw is written: the point has no form in Syriac"
+    (from_hebrew,) = _word(_one(code, S.HEBREW, source=S.CAL_CODE), S.SYRIAC).omitted
+    assert from_hebrew.reason == "it has no form in Syriac"  # Hebrew types the point by itself
+
+
+@pytest.mark.parametrize("mark", ["᾽", "᾿", "῾"])
+def test_greek_breathing_may_be_an_aleph_or_ayin(mark: str) -> None:
+    first, second = convert_script(f"{mark}mr mlk", target=S.HEBREW).words
+    assert first.candidates == () and "aleph or ayin" in (first.error or "")
+    assert second.candidates == ("מלך",)
+
+
+@pytest.mark.parametrize(
+    ("code", "hebrew", "left_out"),
+    [
+        ("kow+", "כו", ["o", "+"]),
+        ("wo+", "ו", ["o", "+"]),
+        ("b:kow+", "בְכו", ["o", "+"]),  # a shewa alone does not make a pointed word
+        ("be@kow+", "בֶ כו", ["o", "+"]),
+        ("d.iy+%", "דִּי־", ["%"]),
+    ],
+)
+def test_maqaf_is_written_only_after_a_vowel_that_is_written(
+    code: str, hebrew: str, left_out: list[str]
+) -> None:
+    word = _word(code, S.HEBREW, source=S.CAL_CODE)
+    assert word.candidates == (hebrew,)
+    assert _left_out(word) == left_out
+    back = convert_script(hebrew, target=S.CAL_CODE)
+    assert back.complete
+
+
+def test_maqaf_needs_a_vowel_in_its_own_part_of_a_compound() -> None:
+    with pytest.raises(UnsupportedQueryError, match="maqaf in pointed words only"):
+        convert_script("be@mlk+", target=S.HEBREW, source=S.CAL_CODE)
+    assert _word("mlk@be+", S.HEBREW, source=S.CAL_CODE, strict=True).candidates == ("מלך בֶ־",)
+
+
+def test_every_part_of_a_compound_needs_a_letter() -> None:
+    first, _second = convert_script("b@.@b mlk)", target=S.HEBREW, source=S.CAL_CODE).words
+    assert "compound joiner" in (first.error or "")
+
+
+@pytest.mark.parametrize("value", ["מלכא SURROGATE", "mlk) SURROGATE", "SURROGATE"])
+def test_surrogate_fails_the_call(value: str) -> None:
+    # A result with a lone surrogate could not be sent as JSON.
+    with pytest.raises(UnsupportedQueryError, match="U\\+D800"):
+        convert_script(value.replace("SURROGATE", chr(0xD800)), target=S.CAL_CODE)
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        *("KL&QBL", "<AL&D.:N@80H", "BEN&ZOWX;75T", "TT&", "PT&", ">;T&", "mlk) TT&", "N&"),
+        *("“BR”", "BR…", "“MLK>”", "“TPT”", "BR" + chr(0x200F)),
+    ],
+)
+def test_capitals_are_not_cal_code_whatever_stands_beside_them(value: str) -> None:
+    for strict in (False, True):
+        with pytest.raises(UnsupportedQueryError, match="capital letters only"):
+            convert_script(value, target=S.CAL_CODE, strict=strict)
+
+
+def test_cal_sin_before_capitals_is_cal_code() -> None:
+    assert _word("&M", S.HEBREW).candidates == ("שׂם",)
+    assert _word("&AM", S.HEBREW).candidates == ("שָׂם",)
+
+
+def test_dot_that_follows_no_consonant_is_not_a_dagesh() -> None:
+    (sign,) = _word("ma.k", S.HEBREW, source=S.CAL_CODE).omitted
+    assert sign.reason == "read as the Syriac supralinear point, it has no form in Hebrew"
+
+
+@pytest.mark.anyio
+async def test_mcp_tool_names_a_surrogate() -> None:
+    from cal_mcp.server import mcp
+
+    async with Client(mcp, raise_exceptions=True) as client:
+        for source in (None, "hebrew"):
+            result = await client.call_tool(
+                "cal_convert_script",
+                {"value": "מלכא " + chr(0xD800), "target": "cal_code", "source": source},
+            )
+            assert result.is_error is True
+            assert "U+D800" in result.content[0].text  # type: ignore[union-attr]
