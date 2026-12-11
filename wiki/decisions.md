@@ -683,3 +683,19 @@ The already-published v0.2.0 artifact is historical and does not implement D-028
 **Rejected.** An argument that names the signs to drop: the caller would have to know them before the call. Passing unknown signs through into the output: CAL code gives `,`, `;`, `+` and `.` their own meanings.
 
 **Consequences.** This replaces the refusals in D-034 (point 6), D-035 and D-036 (point 6) in the default mode; they hold in strict mode, except for the signs in point 1. `cal_convert_to_code` and the lexicon's input are unchanged and still refuse, because a query with a lost sign would ask CAL for another word. No CAL request at run time.
+
+## D-038 — ETCBC's and SEDRA's ASCII codes are named sources, read through Unicode (#423, 2026-12-11)
+
+**Context.** Researchers get words from ETCBC's corpora in an ASCII code whose characters also exist in CAL code with other values. D-037 refuses such text and offers nothing in its place. R-115 has the tables and the comparison with the corpora.
+
+**Decision.**
+1. *Three values of `source`*: `etcbc_hebrew`, `etcbc_syriac`, `sedra_ascii`. ETCBC's code has two because its points mean different things in Hebrew and Syriac.
+2. *Named, never detected, never written.* `TPT` is a word in CAL code and in ETCBC's code, and nothing in the text decides. The refusal of capitals names the three values. It now also covers words split by `;`, words with ETCBC's maqaf `&`, and text of single capitals that CAL code does not have.
+3. *Read through Unicode.* The code is transcribed with the corpus's own table, and the existing readers of Hebrew and Syriac text do the rest. So there is one set of rules for vowels, maqaf, omitted signs and strict mode, and the corpora's Unicode text is a complete test.
+4. *The result speaks of the typed text.* `original` and every `index` refer to the ASCII code, and an omitted sign is shown as typed, with its Unicode name. A sign that the corpus's Unicode text lacks is named as a sign of the code. The markers that end a lexeme are refused before a letter, because two words would be joined.
+5. *A sign that shows another code refuses the whole text*: Hebrew or Syriac characters, and ETCBC's `>` and `<` in SEDRA's code.
+6. *`cal_convert_to_code` and the lexicon lookup do not read these codes.* Their input is CAL code, and a guess there would ask CAL for another word.
+
+**Rejected.** One `etcbc` value that looks for a sign only one table has: most words have none. A `source` for the scrolls' `glypho` code: the DSS corpus has the same text in Unicode (`glyph`), and no need was shown. Direct tables from each code to CAL code: they would repeat the rules for vowels and punctuation.
+
+**Consequences.** The result cannot show that the wrong one of the two ETCBC values was named; the tool page says so. No CAL request at run time. The tables are facts about the codes; no corpus text is kept beyond single words in tests.

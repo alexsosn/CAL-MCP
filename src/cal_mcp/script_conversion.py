@@ -18,7 +18,9 @@ from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass, replace
 from enum import StrEnum
 from itertools import product
+from string import ascii_uppercase
 
+from cal_mcp import ascii_codes
 from cal_mcp.normalization import (
     _CAL_CODE_ALLOWED,
     _CAL_CODE_LETTERS,
@@ -67,12 +69,22 @@ class ConversionScript(StrEnum):
     HATRAN = "hatran"
     SAMARITAN = "samaritan"
     MANDAIC = "mandaic"
+    ETCBC_HEBREW = "etcbc_hebrew"
+    ETCBC_SYRIAC = "etcbc_syriac"
+    SEDRA_ASCII = "sedra_ascii"
 
 
-# Read only: CAL's Mandaic code and transliteration are never auto-detected, and a Mandaic
-# word written to `cal_code` or `unicode_transliteration` already uses CAL's Mandaic letters.
+# ASCII codes of other projects, and the script that each one transcribes (R-115).
+_ASCII_CODES = {
+    ConversionScript.ETCBC_HEBREW: (ascii_codes.ETCBC_HEBREW, ConversionScript.HEBREW),
+    ConversionScript.ETCBC_SYRIAC: (ascii_codes.ETCBC_SYRIAC, ConversionScript.SYRIAC),
+    ConversionScript.SEDRA_ASCII: (ascii_codes.SEDRA_ASCII, ConversionScript.SYRIAC),
+}
+
+# Read only and never auto-detected. A Mandaic word written to `cal_code` or
+# `unicode_transliteration` already uses CAL's Mandaic letters.
 SOURCE_ONLY_SCRIPTS = frozenset(
-    {ConversionScript.MANDAIC_CAL_CODE, ConversionScript.MANDAIC_TRANSLITERATION}
+    {ConversionScript.MANDAIC_CAL_CODE, ConversionScript.MANDAIC_TRANSLITERATION, *_ASCII_CODES}
 )
 
 
@@ -876,6 +888,8 @@ def convert_script(
                 f"the text contains a surrogate character: U+{ord(char):04X}"
             )
     target = _as_script(target, "target")
+    if target in _ASCII_CODES:
+        raise UnsupportedQueryError(f"{target.value} is a source only: it is read, not written")
     if target in SOURCE_ONLY_SCRIPTS:
         raise UnsupportedQueryError(
             f"{target.value} is a source only: a Mandaic word written to cal_code or "
@@ -897,6 +911,22 @@ def convert_script(
         transliteration_style = TransliterationStyle.CAL_BROWSER
     if source is not None:
         source = _as_script(source, "source")
+    if source in _ASCII_CODES:
+        code, script = _ASCII_CODES[source]
+        transcription = ascii_codes.transcribe(value, code, strict=strict)
+        try:
+            converted = convert_script(
+                transcription.text,
+                target=target,
+                source=script,
+                transliteration_style=transliteration_style,
+                strict=strict,
+            )
+        except NormalizationError as refusal:
+            reason = str(refusal).replace(ascii_codes.LEFT_OUT, "")
+            raise type(refusal)(f"{code.name} is read as Unicode text: {reason}") from None
+        words = tuple(_words_as_typed(value, transcription, code, converted.words))
+        return replace(converted, original=value, source=source, words=words)
 
     style = transliteration_style or TransliterationStyle.CAL_BROWSER
     try:
@@ -917,6 +947,64 @@ def convert_script(
     )
 
 
+def _words_as_typed(
+    value: str,
+    transcription: ascii_codes.Transcription,
+    code: ascii_codes.AsciiCode,
+    words: tuple[ScriptWordConversion, ...],
+) -> Iterator[ScriptWordConversion]:
+    """Put the typed text and its places back into ``words``, which were read from Unicode."""
+
+    # The words hold every character of the text but white space, in order.
+    places = [
+        place
+        for char, place in zip(transcription.text, transcription.places, strict=True)
+        if not char.isspace()
+    ]
+    start = len(value) - len(value.lstrip())
+    done = 0
+    for word in words:
+        own = places[done : done + len(word.original)]
+        done += len(word.original)
+        end = _end_of_word(value, own[-1][1], places[done][0]) if done < len(places) else len(value)
+        original = value[start:end].rstrip()
+        omitted: dict[int, OmittedSign] = {}  # two characters can come from one typed sign
+        for sign in word.omitted:
+            at, to = own[sign.index]
+            typed, name, reason = value[at:to], sign.name, sign.reason
+            if typed in code.left_out:
+                name, reason = f"`{typed}` in {code.name}", code.left_out[typed]
+            elif to - at > 1 and typed not in code.signs:
+                name = f"`{typed}`"  # an ellipsis, or digits that are no accent
+            omitted.setdefault(at, OmittedSign(at - start, typed, name, reason))
+        yield replace(
+            word,
+            original=original,
+            source_ambiguities=tuple(
+                replace(
+                    ambiguity,
+                    index=own[ambiguity.index][0] - start,
+                    input=value[slice(*own[ambiguity.index])],
+                )
+                for ambiguity in word.source_ambiguities
+            ),
+            omitted=tuple(omitted.values()),
+            error=word.error
+            and f"{original} is read as {word.original}: {word.error}".replace(
+                ascii_codes.LEFT_OUT, ""
+            ),
+        )
+        start = end
+
+
+def _end_of_word(value: str, after: int, before: int) -> int:
+    """Where the next word starts. Between ``after`` and ``before`` are only spaces and signs that
+    became no character, such as ETCBC's `-`. Those after the last space belong to the next word."""
+
+    spaces = [index for index in range(after, before) if value[index].isspace()]
+    return spaces[-1] + 1 if spaces else before
+
+
 def _convert_word_by_word(
     value: str,
     source: ConversionScript | None,
@@ -932,7 +1020,8 @@ def _convert_word_by_word(
     text = _source_text(resolved, value, named=source is not None)
     parts = [part for word in split_words(value) for part in split_at_separators(word, text)]
     if source is None and resolved is ConversionScript.CAL_CODE:
-        _refuse_unnamed_code(parts, text)
+        _refuse_capitals_only_words([*value.split(), *parts])
+        _refuse_unnamed_mandaic_code(parts, text)
     words: list[ScriptWordConversion] = []
     first_error: NormalizationError | None = None
     for part in parts:
@@ -1011,10 +1100,9 @@ def _script_of_text(value: str) -> ConversionScript | None:
     return None
 
 
-def _refuse_unnamed_code(parts: list[str], text: SourceText) -> None:
-    """Ask for ``source`` where the words, without the signs around them, may be another code."""
+def _refuse_unnamed_mandaic_code(parts: list[str], text: SourceText) -> None:
+    """Ask for ``source`` where the words, without the signs around them, may be Mandaic code."""
 
-    _refuse_capitals_only_words(parts)
     code = " ".join(_code_alone(part, text) for part in parts)
     if _may_be_mandaic_code(code) and any(char in _MANDAIC_VOWELS for char in code):
         raise _mandaic_or_vowels(code)
@@ -1029,24 +1117,45 @@ def _code_alone(part: str, text: SourceText) -> str:
         return "".join(char for char in part if text.is_letter(char) or char in text.marks)
 
 
+# The capitals that can stand alone: K M N (finals), T, P, šureq, and the letters of CAL's Mandaic
+# code, which have their own message.
+_CAPITALS_IN_CAL_CODE = "KMNTPUDHS"
+
+
 def _refuse_capitals_only_words(words: Iterable[str]) -> None:
     """ETCBC and SEDRA write every letter as a capital, and some words then look like CAL code:
     ETCBC `TPT` is תפת, not the CAL code of טפט with emphatic p (R-113). `&` is ETCBC's maqaf,
     which no word starts with, and CAL's sin (`&AM`)."""
 
+    words = tuple(words)
+    only_capitals = not any(
+        char.isalpha() and char not in ascii_uppercase for word in words for char in word
+    )
     for word in words:
         letters = [char for char in word if char.isalpha()]
         if (
             letters
-            and all("A" <= char <= "Z" for char in letters)
+            and all(char in ascii_uppercase for char in letters)
             and not any(char in ")($" for char in word)
-            and not word.startswith("&")
-            and (len(letters) > 1 or any(char in "<>/;&" for char in word))
+            and not _starts_with_cal_sin(word)
+            and (
+                len(letters) > 1
+                or any(char in "<>/;&" for char in word)
+                # A single letter: CAL code has some of them as capitals.
+                or (only_capitals and letters[0] not in _CAPITALS_IN_CAL_CODE)
+            )
         ):
             raise _AmbiguousSourceError(
-                f"{word} has capital letters only, as in ETCBC's and SEDRA's transcriptions, "
-                "which this tool does not read; if it is CAL code, pass source='cal_code'"
+                f"{word} has capital letters only, as in ETCBC's and SEDRA's ASCII codes; pass "
+                + ", ".join(f"source='{code.value}'" for code in _ASCII_CODES)
+                + ", or source='cal_code' if it is CAL code"
             )
+
+
+def _starts_with_cal_sin(word: str) -> bool:
+    """Whether `&` stands before the letters, as in `“&AM”`, whatever signs stand before it."""
+
+    return next((char for char in word if char.isalpha() or char == "&"), "") == "&"
 
 
 def _may_be_mandaic_code(value: str) -> bool:
@@ -1073,7 +1182,8 @@ def _parse(
     if not value.split():
         raise UnsupportedQueryError("conversion input is empty after trimming surrounding spaces")
     if source is None and all(char.isascii() or not char.isalpha() for char in value):
-        _refuse_capitals_only_words(split_words(value))
+        # `;` ends a word in CAL code and is a vowel or a letter in the other codes.
+        _refuse_capitals_only_words([*value.split(), *split_words(value)])
     candidate = " ".join(split_words(value))
     left_out = left_out or _LeftOut(strict=True)
 

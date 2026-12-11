@@ -911,6 +911,21 @@ def test_cal_sin_before_capitals_is_cal_code() -> None:
     assert _word("&AM", S.HEBREW).candidates == ("שָׂם",)
 
 
+@pytest.mark.parametrize("value", ["“&AM”", '"&AM"', "«&AM»", "[&AM]", "—&AM", "mlk, “&AM”"])
+def test_cal_sin_before_capitals_is_cal_code_beside_punctuation(value: str) -> None:
+    result = convert_script(value, target=S.HEBREW)
+    assert result.source is S.CAL_CODE
+    assert result.words[-1].candidates == ("שָׂם",)
+
+
+def test_joiner_at_the_edge_of_a_word_is_reported_as_a_joiner() -> None:
+    (sign,) = _word("kU+@", S.HEBREW, source=S.CAL_CODE).omitted
+    assert (sign.character, sign.reason) == (
+        "@",
+        "it is CAL's compound joiner, and it has no part to join on this side",
+    )
+
+
 def test_dot_that_follows_no_consonant_is_not_a_dagesh() -> None:
     (sign,) = _word("ma.k", S.HEBREW, source=S.CAL_CODE).omitted
     assert sign.reason == "read as the Syriac supralinear point, it has no form in Hebrew"

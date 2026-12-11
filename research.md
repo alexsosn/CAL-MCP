@@ -2080,3 +2080,65 @@ Each word was checked three ways. Every character is in the output or in the rep
 **Independent review (2026-12-11).** Two reviewers read the code and the docs and tried to break them. The main defects, all fixed: `)` and `(` of a CAL-code word beside transliteration were left out as brackets (`mlk) šlm`); `target_ambiguities` gave a wrong place in every word with a sign left out; a sign beside possible Mandaic code (`malka_1`) made it pass as CAL code; ETCBC words in capitals with `&` were not recognised, and `TT&` was read as CAL code. Old and new code were then compared on 513,763 conversions of words from BHSA, the Peshitta, the Targum and ETCBC Syriac. No candidate changed. The place of a letter changed in 11,013 results, and it is now right in all 32,876.
 
 **Implication.** D-037. Syriac points and vowels stay in #422. In vocalized Syriac, CAL's `:a`, `:e`, `:A` and `:o` may be syame and a vowel.
+
+## R-115 — ETCBC's and SEDRA's ASCII codes as sources (2026-12-11, #423)
+
+**Why.** Context-Fabric often returns a word in ETCBC's transcription (`g_cons`, `g_word`, `lex`), and SyrNT also in SEDRA's. `cal_convert_script` refused them without a `source` (R-114) and had no name for them.
+
+**Requests.** None to CAL. Two files from GitHub (`ETCBC/syrnt`, `programs/`), one documentation page (`ETCBC/bhsa`, `docs/features/lex.md`); the corpora are the local copies of R-113.
+
+**Tables.**
+
+- *ETCBC, Hebrew and Syriac*: `hebrew_mapping` and `syriac_mapping` in Text-Fabric 13.1.1 and 13.1.2, `tf/writing/transcription.py`. The only difference between the two versions is that 13.1.2 adds `97`. The two agree on the letters and not on the points: `A` is pataḥ and zqapha, `@` qameṣ and pthaha, `"` gershayim and syame, `#` an undotted shin and a dot below, `.` dagesh and a middle dot.
+- *SEDRA 3*: `tosyr` in `ETCBC/syrnt` `programs/constants.py`, commit `dae3eb6f`: `ABGDHOZKY;CLMNSEI/XRWT` for the 22 letters in alphabetical order. It drops `,`. SyrNT has no vowels, and no source for SEDRA's vowel signs was looked for.
+- *Lexemes*: BHSA's documentation of [`lex`](https://github.com/ETCBC/bhsa/blob/master/docs/features/lex.md): `/` ends a noun, `[` a verb, and `=` separates homographs.
+
+CAL-MCP's tables were compared with Text-Fabric's by program: every sign, and every pair of signs after a letter. `97` was first taken from the corpus: all 195 words of BHSA 2021 that have it have U+05A2 in the Unicode text (`g_word_utf8`). Text-Fabric 13.1.2 gives it the same value. They differ on purpose in these places, and only in signs that are left out:
+
+- Text-Fabric drops the lexeme markers `/`, `[`, `=` and the Syriac shewa `:`. CAL-MCP reports them, and refuses a word with a letter after a marker (no lexeme of BHSA has one).
+- `*` is U+05AF in the table, but the corpus's Unicode text leaves it out of all 1892 words that have it, each of them a ketiv. It is reported as the sign of a ketiv.
+- `ñ` (inverted nun) gets an upper dot in Text-Fabric; CAL-MCP reads the nun alone.
+- `55`, `56`, `57` mark a large, small or suspended letter. Text-Fabric writes a note into the text; CAL-MCP leaves them out and reports them.
+- Two or more dots are an ellipsis in the Targum corpus (`ZKWRN...`, 584 words, most of them dots alone). Read sign by sign, the first would be a dagesh.
+
+**Against the corpora's Unicode text**, offline. Every distinct word was converted to CAL code twice, from the ASCII code and from the Unicode text beside it:
+
+| Feature | Pairs | Same CAL code | Different |
+| --- | --- | --- | --- |
+| BHSA `g_word` | 92,756 | 92,753 | 0; 3 have no letter |
+| BHSA `g_cons` | 24,438 | 24,438 | 0 |
+| BHSA `lex` | 15,784 | 15,784 | 0 |
+| BHSA `voc_lex` | 8091 | 8091 | 0 |
+| BHSA `qere` | 1261 | 1260 | 0; the Unicode of one word has the digits `97` in it, and only the ASCII converts |
+| Targum `voc` | 44,268 | 44,246 | 0; 22 have no letter |
+| Samaritan Pentateuch `g_cons_raw` | 7994 | 7629 | 365, all because `C` is sin as well as shin |
+| Peshitta `word_etcbc` | 59,930 | 59,919 | 0; 11 have no letter |
+| ETCBC Syriac `g_cons` | 14,648 | 14,648 | 0 |
+| SyrNT `word_etcbc` and `word_sedra` | 16,439 each | all | 0 |
+| SyrNT `lexeme_sedra` | 3038 | 3038 | 0 |
+| SyrNT `root_sedra` | 1800 | 1800 | 0 |
+
+As running text, with the trailers: 23,206 of BHSA's 23,213 verses give the same words, and the other 7 end in `00_N`, where `N` is an inverted nun in Unicode and the letter nun in ASCII. 31,340 of the Peshitta's 31,341 verses give the same words; the last has no letter. The pointed ETCBC Syriac words (`g_word`, 21,913) all convert; that corpus has no pointed Unicode text to compare with.
+
+**Random and damaged input.** 1,000,000 strings of the codes' signs mixed with foreign characters, in both modes and to every target. Checked: nothing but a documented error is raised, each place in the result holds the sign it names, every typed character is in some word's `original`, the modes agree when the result is complete, and the words are those of the Unicode text. One oddity remains: an ETCBC `-` or `_` that stands alone between spaces stays in the `original` of the word before it.
+
+**Without a `source`.** Text was passed as it would be copied, each distinct piece alone. "Named" is a refusal that names the three values:
+
+| Text | Pieces | Named | Read as CAL code | Other message |
+| --- | --- | --- | --- | --- |
+| BHSA `g_word` | 92,756 | 92,710 | 21 | 25 |
+| BHSA `g_word` joined at maqaf | 127,086 | 127,082 | 0 | 4 |
+| BHSA `g_cons` joined at maqaf | 45,205 | 45,200 | 2 | 3 |
+| BHSA `qere` | 1261 | 1026 | 4 | 231 |
+| Peshitta `word_etcbc` | 59,930 | 59,915 | 1 | 14 |
+| SyrNT `word_sedra` | 16,439 | 16,439 | 0 | 0 |
+
+- All but one of those read are a lone `K` or `M` with its points, the same letter in both codes. ETCBC's qameṣ `@` is left out there and reported.
+- `qere` writes final letters in lower case, so its words are not in capitals only. 69 of the 231 messages name ETCBC's two values. One word is read in part: `<;74y` gives `y`.
+- Before this change 75 words of `g_word` were read, among them `>;T` (אֵת): `;` ends a word in CAL code, so it was split and its `T` read as ṭeth.
+
+These tests found defects that are now fixed: the one just named; code `97` and the ellipsis; an internal character in messages; and `MLK>` with `source='sedra_ascii'`, which was read as `mlx` with the `>` left out. ETCBC's `>` and `<` do not exist in SEDRA's code, so such a text is now refused.
+
+**Independent review (2026-12-11).** Two reviewers checked the code and the docs, with their own comparison against the corpora, and found no wrong CAL code for text with the right `source`. They found that `&`, CAL's sin and ETCBC's maqaf, switched off the refusal of capitals: `TT&` (תת־) was read as CAL code, and 14,848 of the 127,086 pieces above got another message. Also fixed: `U` alone, CAL's šureq, was refused; a lexeme marker before a letter joined two words (`MLK/BR/`); and a `-` at the start of a word was shown with the word before it.
+
+**Implication.** D-038. Syriac vowels written in ETCBC's code wait for #422, like those in Syriac script.

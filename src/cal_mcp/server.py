@@ -174,7 +174,8 @@ mcp = CalMCPServer(
         "CAL code, transliteration and the Hebrew, Syriac, Paleo-Hebrew, Imperial Aramaic, "
         "Palmyrene, Nabataean, Hatran, Samaritan and Mandaic scripts (consonants, plus CAL's "
         "Jewish Aramaic vowel codes and dagesh to and from Hebrew points; ordered candidates; no "
-        "CAL request). Signs the target has no form for, such as accents, are left out and "
+        "CAL request). For the ASCII codes of ETCBC's corpora and SEDRA, name the source. "
+        "Signs the target has no form for, such as accents, are left out and "
         "listed, and words that cannot be read have an error: if complete is false, tell the "
         "user what is missing. Its output is CAL-MCP's own conversion, never CAL's rendering, "
         "so say so when you quote it. Use cal_lexicon_lookup for bounded live CAL "
@@ -279,9 +280,12 @@ async def cal_convert_script(
 
     Every input is read into CAL-code letters and written into `target`. `source` is
     detected when omitted, except CAL's Mandaic code and Mandaic transliteration
-    (`mandaic_cal_code`, `mandaic_transliteration`), which must be named. Ambiguity on
-    either side is returned as ordered candidates per word; a reading the target cannot
-    write is listed under `unconvertible`.
+    (`mandaic_cal_code`, `mandaic_transliteration`) and the ASCII codes of ETCBC's corpora
+    (`etcbc_hebrew` for BHSA and the Targum, `etcbc_syriac` for the Peshitta and SyrNT) and
+    of SEDRA (`sedra_ascii`), which must be named and are never written. The `glypho` text of
+    the Dead Sea Scrolls corpus looks like CAL code but is not: pass its `glyph` text.
+    Ambiguity on either side is returned as ordered candidates per word; a reading the
+    target cannot write is listed under `unconvertible`.
 
     `transliteration_style` applies to the `unicode_transliteration` target only: it sets how
     aleph and ayin are written, as in CAL's browser (the default), CAL's texts or the IPA.

@@ -41,6 +41,7 @@ _APOSTROPHES = frozenset("'`´‘’‛′᾽᾿῾")
 _PARENTHESES = frozenset("()")
 _NO_LETTER_BEFORE = "it has no letter before it"
 _WORD_HAS_ENDED = "another sign already ends the word"
+_NOTHING_TO_JOIN = "it is CAL's compound joiner, and it has no part to join on this side"
 
 
 @dataclass(frozen=True, slots=True)
@@ -178,6 +179,8 @@ def clean_word(word: str, source: SourceText) -> CleanWord:
             kept.append(index)
         elif kind in {_Kind.MARK, _Kind.END}:
             leave_out(index, _WORD_HAS_ENDED if end_signs else _NO_LETTER_BEFORE)
+        elif char == "@" and char in source.marks:
+            leave_out(index, _NOTHING_TO_JOIN)
         else:
             leave_out(index)
     return CleanWord("".join(word[index] for index in kept), tuple(kept), tuple(omitted))
@@ -209,7 +212,7 @@ def _refusal(char: str, word: str) -> str:
         )
     return (
         f"{described} may stand for aleph or ayin, as in ETCBC's transcription, so it is not "
-        "left out"
+        "left out; to read that code pass source='etcbc_hebrew' or source='etcbc_syriac'"
     )
 
 
