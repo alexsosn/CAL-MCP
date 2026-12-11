@@ -29,8 +29,9 @@ def test_release_version_adds_one_tool_without_mutating_historical_surfaces() ->
     assert len(V03_PUBLIC_TOOLS) == 38
     assert V01_PUBLIC_TOOLS <= V02_PUBLIC_TOOLS <= V03_PUBLIC_TOOLS
     assert {"cal_token_analysis_api"} == V03_PUBLIC_TOOLS - V02_PUBLIC_TOOLS
-    assert CURRENT_PUBLIC_TOOLS == V03_PUBLIC_TOOLS
-    assert not UNRELEASED_PUBLIC_TOOLS
+    # Tools on main after 0.3.0 are listed apart and are not part of the 0.3.0 surface.
+    assert CURRENT_PUBLIC_TOOLS == V03_PUBLIC_TOOLS | UNRELEASED_PUBLIC_TOOLS
+    assert not V03_PUBLIC_TOOLS & UNRELEASED_PUBLIC_TOOLS
 
 
 def test_documentation_describes_the_current_release() -> None:

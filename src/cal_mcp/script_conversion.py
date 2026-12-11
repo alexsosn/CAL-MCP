@@ -1,0 +1,955 @@
+"""Local, deterministic conversion between CAL's scripts and transliterations (#413, D-034).
+
+Every source is parsed into CAL-code letters by the evidence-backed tables of
+``convert_to_cal_code`` (plus Paleo-Hebrew and CAL's Mandaic code and transliteration),
+and every target is written by one explicit renderer table. A renderer only writes a
+character whose own parse gives back the same letter, so no conversion invents a
+correspondence that the input tables do not already make. Nothing here contacts CAL.
+"""
+
+from __future__ import annotations
+
+import unicodedata
+from collections.abc import Iterator
+from dataclasses import dataclass
+from enum import StrEnum
+from itertools import product
+
+from cal_mcp.normalization import (
+    _MANDAIC_TO_CAL_CODE,
+    _MAX_CANDIDATES_PER_WORD,
+    AmbiguousQueryError,
+    CalCodeAmbiguity,
+    CalCodeConversion,
+    ConversionExpansionError,
+    InputRepresentation,
+    UnsupportedQueryError,
+    _describe_character,
+    convert_to_cal_code,
+)
+
+LOCAL_CONVERSION_NOTICE = (
+    "Local conversion by CAL-MCP from its own character tables; this is not CAL's rendering "
+    "and no CAL request was made. CAL remains the authority for its texts and lexicon."
+)
+
+
+class ConversionScript(StrEnum):
+    """Scripts and transliterations that ``cal_convert_script`` reads or writes."""
+
+    CAL_CODE = "cal_code"
+    MANDAIC_CAL_CODE = "mandaic_cal_code"
+    UNICODE_TRANSLITERATION = "unicode_transliteration"
+    MANDAIC_TRANSLITERATION = "mandaic_transliteration"
+    HEBREW = "hebrew"
+    SYRIAC = "syriac"
+    PALEO_HEBREW = "paleo_hebrew"
+    IMPERIAL_ARAMAIC = "imperial_aramaic"
+    PALMYRENE = "palmyrene"
+    NABATAEAN = "nabataean"
+    HATRAN = "hatran"
+    SAMARITAN = "samaritan"
+    MANDAIC = "mandaic"
+
+
+# Read only: CAL's Mandaic code and transliteration are never auto-detected, and a Mandaic
+# word written to `cal_code` or `unicode_transliteration` already uses CAL's Mandaic letters.
+SOURCE_ONLY_SCRIPTS = frozenset(
+    {ConversionScript.MANDAIC_CAL_CODE, ConversionScript.MANDAIC_TRANSLITERATION}
+)
+
+
+class TransliterationStyle(StrEnum):
+    """How `unicode_transliteration` output writes aleph and ayin (R-109)."""
+
+    CAL_BROWSER = "cal_browser"  # ˀ ˁ, CAL's lexicon browser table
+    CAL_TEXT = "cal_text"  # ʾ ʿ, CAL's transliterated text pages
+    IPA = "ipa"  # ʔ ʕ
+
+
+_STYLE_ALEPH_AYIN = {
+    TransliterationStyle.CAL_BROWSER: ("ˀ", "ˁ"),
+    TransliterationStyle.CAL_TEXT: ("ʾ", "ʿ"),
+    TransliterationStyle.IPA: ("ʔ", "ʕ"),
+}
+
+# Pivot letters are CAL-code consonants. CAL codes six Mandaic letters with their own
+# symbols (prova.html: D = ḏ, H = ẖ, S = ṣ; a, u, i as letters; R-109), so they get
+# their own identities instead of being merged into the general letters.
+_GENERAL_LETTERS = ")bgdhwzxTyklmns(pPcqr$&t"
+_COMPOUND_JOINER = "@"  # CAL's connector inside a compound; space in every other script
+_BOUND_FORM = "_"  # CAL's bound-form marker (w_, b_); CAL code and transliteration only
+_M_HALQA = "mandaic:a"
+_M_USHENNA = "mandaic:u"
+_M_AKSA = "mandaic:i"
+_M_IT = "mandaic:H"
+_M_ASZ = "mandaic:S"
+_M_DUSHENNA = "mandaic:D"
+_MANDAIC_SPECIFIC = {
+    "a": _M_HALQA,
+    "u": _M_USHENNA,
+    "i": _M_AKSA,
+    "H": _M_IT,
+    "S": _M_ASZ,
+    "D": _M_DUSHENNA,
+}
+# Letter correspondences of Wikipedia's Mandaic alphabet table (its Hebrew and Syriac
+# columns): halqa = א/ܐ, ushenna = ו/ܘ, aksa = י/ܝ, it = ח/ܚ, asz = צ/ܨ. Dushenna has no
+# letter of its own in other scripts.
+_MANDAIC_TO_GENERAL: dict[str, str | None] = {
+    _M_HALQA: ")",
+    _M_USHENNA: "w",
+    _M_AKSA: "y",
+    _M_IT: "x",
+    _M_ASZ: "c",
+    _M_DUSHENNA: None,
+}
+_GENERAL_TO_MANDAIC_SPECIFIC = {
+    general: mandaic for mandaic, general in _MANDAIC_TO_GENERAL.items() if general
+}
+
+_CAL_VOWEL_CODES = frozenset("aAeEiuUoOF:")
+_MANDAIC_CAL_CODE_LETTERS = frozenset("".join(_MANDAIC_TO_CAL_CODE.values()))
+
+_LETTER_NAMES = {
+    ")": "aleph",
+    "b": "beth",
+    "g": "gimel",
+    "d": "daleth",
+    "h": "he",
+    "w": "waw",
+    "z": "zayin",
+    "x": "heth",
+    "T": "teth",
+    "y": "yodh",
+    "k": "kaph",
+    "l": "lamedh",
+    "m": "mem",
+    "n": "nun",
+    "s": "samekh",
+    "(": "ayin",
+    "p": "pe",
+    "P": "emphatic p",
+    "c": "tsade",
+    "q": "qoph",
+    "r": "resh",
+    "$": "shin",
+    "&": "sin",
+    "t": "taw",
+    _M_HALQA: "Mandaic halqa",
+    _M_USHENNA: "Mandaic ushenna",
+    _M_AKSA: "Mandaic aksa",
+    _M_IT: "Mandaic it",
+    _M_ASZ: "Mandaic asz",
+    _M_DUSHENNA: "Mandaic dushenna",
+}
+
+
+def _letter_label(letter: str) -> str:
+    code = letter.split(":", 1)[-1]
+    return f"CAL `{code}` ({_LETTER_NAMES[letter]})"
+
+
+# Renderer tables: letter -> (ordinary form, word-final alternative or None).
+_HEBREW = {
+    ")": "א",
+    "b": "ב",
+    "g": "ג",
+    "d": "ד",
+    "h": "ה",
+    "w": "ו",
+    "z": "ז",
+    "x": "ח",
+    "T": "ט",
+    "y": "י",
+    "k": "כ",
+    "l": "ל",
+    "m": "מ",
+    "n": "נ",
+    "s": "ס",
+    "(": "ע",
+    "p": "פ",
+    "c": "צ",
+    "q": "ק",
+    "r": "ר",
+    # CAL's browser table writes shin bare and sin with the sin dot (R-109); CAL's own
+    # Hebrew rendering writes shin bare too (`wy$kb` -> וישכב, R-108).
+    "$": "ש",
+    "&": "שׂ",
+    "t": "ת",
+}
+# Hebrew final letters are written at the end of a word, as CAL's Hebrew rendering does
+# (`mlk` -> מלך, `yhk` -> יהך; R-108).
+_HEBREW_FINAL = {"k": "ך", "m": "ם", "n": "ן", "p": "ף", "c": "ץ"}
+
+_SYRIAC = {
+    ")": "ܐ",
+    "b": "ܒ",
+    "g": "ܓ",
+    "d": "ܕ",
+    "h": "ܗ",
+    "w": "ܘ",
+    "z": "ܙ",
+    "x": "ܚ",
+    "T": "ܛ",
+    "y": "ܝ",
+    "k": "ܟ",
+    "l": "ܠ",
+    "m": "ܡ",
+    "n": "ܢ",
+    "s": "ܣ",
+    "(": "ܥ",
+    "p": "ܦ",
+    "P": "ܧ",
+    "c": "ܨ",
+    "q": "ܩ",
+    "r": "ܪ",
+    "$": "ܫ",
+    "t": "ܬ",
+}
+_PALEO_HEBREW = {
+    ")": "\U00010900",
+    "b": "\U00010901",
+    "g": "\U00010902",
+    "d": "\U00010903",
+    "h": "\U00010904",
+    "w": "\U00010905",
+    "z": "\U00010906",
+    "x": "\U00010907",
+    "T": "\U00010908",
+    "y": "\U00010909",
+    "k": "\U0001090a",
+    "l": "\U0001090b",
+    "m": "\U0001090c",
+    "n": "\U0001090d",
+    "s": "\U0001090e",
+    "(": "\U0001090f",
+    "p": "\U00010910",
+    "c": "\U00010911",
+    "q": "\U00010912",
+    "r": "\U00010913",
+    "$": "\U00010914",
+    "&": "\U00010914",
+    "t": "\U00010915",
+}
+# Paleo-Hebrew SHIN writes both shin and sin, as Samaritan SHAN and bare Hebrew ש do.
+_PALEO_HEBREW_TO_CAL_CODES: dict[str, tuple[str, ...]] = {}
+for _letter, _char in _PALEO_HEBREW.items():
+    _PALEO_HEBREW_TO_CAL_CODES.setdefault(_char, ())
+    _PALEO_HEBREW_TO_CAL_CODES[_char] += (_letter,)
+_PALEO_HEBREW_BLOCK = ("\U00010900", "\U0001091f")
+
+_IMPERIAL_ARAMAIC = {
+    ")": "𐡀",
+    "b": "𐡁",
+    "g": "𐡂",
+    "d": "𐡃",
+    "h": "𐡄",
+    "w": "𐡅",
+    "z": "𐡆",
+    "x": "𐡇",
+    "T": "𐡈",
+    "y": "𐡉",
+    "k": "𐡊",
+    "l": "𐡋",
+    "m": "𐡌",
+    "n": "𐡍",
+    "s": "𐡎",
+    "(": "𐡏",
+    "p": "𐡐",
+    "c": "𐡑",
+    "q": "𐡒",
+    "r": "𐡓",
+    "$": "𐡔",
+    "t": "𐡕",
+}
+_PALMYRENE = {
+    ")": "𐡠",
+    "b": "𐡡",
+    "g": "𐡢",
+    "d": "𐡣",
+    "h": "𐡤",
+    "w": "𐡥",
+    "z": "𐡦",
+    "x": "𐡧",
+    "T": "𐡨",
+    "y": "𐡩",
+    "k": "𐡪",
+    "l": "𐡫",
+    "m": "𐡬",
+    "n": "\U0001086e",  # PALMYRENE LETTER NUN
+    "s": "𐡯",
+    "(": "𐡰",
+    "p": "𐡱",
+    "c": "𐡲",
+    "q": "𐡳",
+    "r": "𐡴",
+    "$": "𐡵",
+    "t": "𐡶",
+}
+_PALMYRENE_FINAL = {"n": "\U0001086d"}  # PALMYRENE LETTER FINAL NUN
+_NABATAEAN = {
+    ")": "\U00010881",
+    "b": "\U00010883",
+    "g": "\U00010884",
+    "d": "\U00010885",
+    "h": "\U00010887",
+    "w": "\U00010888",
+    "z": "\U00010889",
+    "x": "\U0001088a",
+    "T": "\U0001088b",
+    "y": "\U0001088d",
+    "k": "\U0001088f",
+    "l": "\U00010891",
+    "m": "\U00010893",
+    "n": "\U00010895",
+    "s": "\U00010896",
+    "(": "\U00010897",
+    "p": "\U00010898",
+    "c": "\U00010899",
+    "q": "\U0001089a",
+    "r": "\U0001089b",
+    "$": "\U0001089d",
+    "t": "\U0001089e",
+}
+_NABATAEAN_FINAL = {
+    ")": "\U00010880",
+    "b": "\U00010882",
+    "h": "\U00010886",
+    "y": "\U0001088c",
+    "k": "\U0001088e",
+    "l": "\U00010890",
+    "m": "\U00010892",
+    "n": "\U00010894",
+    "$": "\U0001089c",
+}
+_HATRAN = {
+    ")": "𐣠",
+    "b": "𐣡",
+    "g": "𐣢",
+    "d": "𐣣",  # DALETH-RESH: Hatran writes daleth and resh with one letter
+    "h": "𐣤",
+    "w": "𐣥",
+    "z": "𐣦",
+    "x": "𐣧",
+    "T": "𐣨",
+    "y": "𐣩",
+    "k": "𐣪",
+    "l": "𐣫",
+    "m": "𐣬",
+    "n": "𐣭",
+    "s": "𐣮",
+    "(": "𐣯",
+    "p": "𐣰",
+    "c": "𐣱",
+    "q": "𐣲",
+    "r": "𐣣",
+    "$": "𐣴",
+    "t": "𐣵",
+}
+_SAMARITAN = {
+    ")": "ࠀ",
+    "b": "ࠁ",
+    "g": "ࠂ",
+    "d": "ࠃ",
+    "h": "ࠄ",
+    "w": "ࠅ",
+    "z": "ࠆ",
+    "x": "ࠇ",
+    "T": "ࠈ",
+    "y": "ࠉ",
+    "k": "ࠊ",
+    "l": "ࠋ",
+    "m": "ࠌ",
+    "n": "ࠍ",
+    "s": "ࠎ",
+    "(": "ࠏ",
+    "p": "ࠐ",
+    "c": "ࠑ",
+    "q": "ࠒ",
+    "r": "ࠓ",
+    "$": "ࠔ",  # SHAN writes both shin and sin
+    "&": "ࠔ",
+    "t": "ࠕ",
+}
+_MANDAIC = {
+    "b": "ࡁ",
+    "g": "ࡂ",
+    "d": "ࡃ",
+    "h": "ࡄ",
+    "z": "ࡆ",
+    "T": "ࡈ",
+    "k": "ࡊ",
+    "l": "ࡋ",
+    "m": "ࡌ",
+    "n": "ࡍ",
+    "s": "ࡎ",
+    "(": "ࡏ",
+    "p": "ࡐ",
+    "q": "ࡒ",
+    "r": "ࡓ",
+    "$": "ࡔ",
+    "t": "ࡕ",
+    _M_HALQA: "ࡀ",
+    _M_USHENNA: "ࡅ",
+    _M_AKSA: "ࡉ",
+    _M_IT: "ࡇ",
+    _M_ASZ: "ࡑ",
+    _M_DUSHENNA: "ࡖ",
+}
+_MANDAIC_KAD = "ࡗ"  # Unicode: the kḏ digraph, also written AK + DUSHENNA
+
+_TRANSLITERATION = {
+    "x": "ḥ",
+    "T": "ṭ",
+    "P": "ṗ",
+    "c": "ṣ",
+    "$": "š",
+    "&": "ś",
+    # CAL's Mandaic letters: a, u, i as written; D = ḏ, H = ẖ, S = ṣ (prova.html, R-109).
+    _M_HALQA: "a",
+    _M_USHENNA: "u",
+    _M_AKSA: "i",
+    _M_IT: "ẖ",
+    _M_ASZ: "ṣ",
+    _M_DUSHENNA: "ḏ",
+}
+
+_MANDAIC_TRANSLITERATION_TO_CAL_CODE = {
+    **{letter: letter for letter in "bgdhzklmnspqrt"},
+    "a": "a",
+    "u": "u",
+    "i": "i",
+    "ṭ": "T",
+    "š": "$",
+    "ḏ": "D",
+    "ẖ": "H",
+    "ṣ": "S",
+    # CAL's Mandaic text pages keep D and S Roman (`Dhiia`, `bʿuSrai`; R-108); H is the
+    # same kind of Roman Mandaic code.
+    "D": "D",
+    "H": "H",
+    "S": "S",
+    "ʿ": "(",
+    "ˁ": "(",
+    "ʕ": "(",
+}
+
+_SCRIPT_TABLES: dict[ConversionScript, tuple[dict[str, str], dict[str, str], bool]] = {
+    # script: (ordinary table, word-final table, whether the final form is obligatory)
+    ConversionScript.HEBREW: (_HEBREW, _HEBREW_FINAL, True),
+    ConversionScript.SYRIAC: (_SYRIAC, {}, False),
+    ConversionScript.PALEO_HEBREW: (_PALEO_HEBREW, {}, False),
+    ConversionScript.IMPERIAL_ARAMAIC: (_IMPERIAL_ARAMAIC, {}, False),
+    ConversionScript.PALMYRENE: (_PALMYRENE, _PALMYRENE_FINAL, False),
+    ConversionScript.NABATAEAN: (_NABATAEAN, _NABATAEAN_FINAL, False),
+    ConversionScript.HATRAN: (_HATRAN, {}, False),
+    ConversionScript.SAMARITAN: (_SAMARITAN, {}, False),
+    ConversionScript.MANDAIC: (_MANDAIC, {}, False),
+}
+
+_SCRIPT_DISPLAY_NAMES = {
+    ConversionScript.CAL_CODE: "CAL code",
+    ConversionScript.UNICODE_TRANSLITERATION: "Unicode transliteration",
+    ConversionScript.HEBREW: "Hebrew",
+    ConversionScript.SYRIAC: "Syriac",
+    ConversionScript.PALEO_HEBREW: "Paleo-Hebrew (Phoenician block)",
+    ConversionScript.IMPERIAL_ARAMAIC: "Imperial Aramaic",
+    ConversionScript.PALMYRENE: "Palmyrene",
+    ConversionScript.NABATAEAN: "Nabataean",
+    ConversionScript.HATRAN: "Hatran",
+    ConversionScript.SAMARITAN: "Samaritan",
+    ConversionScript.MANDAIC: "Mandaic",
+}
+
+# Why a letter has no character in a target. CAL's browser table leaves sin blank for Syriac
+# and emphatic p blank for Hebrew (R-109); the other scripts have no such letter in Unicode
+# or in the input tables.
+_MISSING_REASONS = {
+    ("&", ConversionScript.SYRIAC): "CAL's lexicon browser table gives sin no Syriac letter",
+    ("P", ConversionScript.HEBREW): "CAL's lexicon browser table gives emphatic p no Hebrew letter",
+}
+
+_REPRESENTATION_TO_SCRIPT = {
+    InputRepresentation.CAL_CODE: ConversionScript.CAL_CODE,
+    InputRepresentation.ROMAN_SHARED: ConversionScript.CAL_CODE,
+    InputRepresentation.UNICODE_TRANSLITERATION: ConversionScript.UNICODE_TRANSLITERATION,
+    InputRepresentation.HEBREW: ConversionScript.HEBREW,
+    InputRepresentation.SYRIAC: ConversionScript.SYRIAC,
+    InputRepresentation.IMPERIAL_ARAMAIC: ConversionScript.IMPERIAL_ARAMAIC,
+    InputRepresentation.PALMYRENE: ConversionScript.PALMYRENE,
+    InputRepresentation.NABATAEAN: ConversionScript.NABATAEAN,
+    InputRepresentation.HATRAN: ConversionScript.HATRAN,
+    InputRepresentation.SAMARITAN: ConversionScript.SAMARITAN,
+    InputRepresentation.MANDAIC: ConversionScript.MANDAIC,
+}
+_SCRIPT_TO_REPRESENTATION = {
+    ConversionScript.CAL_CODE: InputRepresentation.CAL_CODE,
+    ConversionScript.UNICODE_TRANSLITERATION: InputRepresentation.UNICODE_TRANSLITERATION,
+    ConversionScript.HEBREW: InputRepresentation.HEBREW,
+    ConversionScript.SYRIAC: InputRepresentation.SYRIAC,
+    ConversionScript.IMPERIAL_ARAMAIC: InputRepresentation.IMPERIAL_ARAMAIC,
+    ConversionScript.PALMYRENE: InputRepresentation.PALMYRENE,
+    ConversionScript.NABATAEAN: InputRepresentation.NABATAEAN,
+    ConversionScript.HATRAN: InputRepresentation.HATRAN,
+    ConversionScript.SAMARITAN: InputRepresentation.SAMARITAN,
+    ConversionScript.MANDAIC: InputRepresentation.MANDAIC,
+}
+
+
+class _NoTargetLetterError(Exception):
+    def __init__(self, reason: str) -> None:
+        super().__init__(reason)
+        self.reason = reason
+
+
+@dataclass(frozen=True, slots=True)
+class TargetAmbiguity:
+    """A letter the target can write more than one way (final forms, Mandaic KAD)."""
+
+    cal_code_index: int
+    cal_code: str
+    outputs: tuple[str, ...]
+
+    def to_dict(self) -> dict[str, object]:
+        return {
+            "cal_code_index": self.cal_code_index,
+            "cal_code": self.cal_code,
+            "outputs": list(self.outputs),
+        }
+
+
+@dataclass(frozen=True, slots=True)
+class Unconvertible:
+    """A CAL-code reading of the word that the target cannot write."""
+
+    cal_code: str
+    reason: str
+
+    def to_dict(self) -> dict[str, object]:
+        return {"cal_code": self.cal_code, "reason": self.reason}
+
+
+@dataclass(frozen=True, slots=True)
+class ScriptWordConversion:
+    original: str
+    candidates: tuple[str, ...]
+    cal_code_candidates: tuple[str, ...]
+    source_ambiguities: tuple[CalCodeAmbiguity, ...] = ()
+    target_ambiguities: tuple[TargetAmbiguity, ...] = ()
+    unconvertible: tuple[Unconvertible, ...] = ()
+
+    def to_dict(self) -> dict[str, object]:
+        return {
+            "original": self.original,
+            "candidates": list(self.candidates),
+            "cal_code_candidates": list(self.cal_code_candidates),
+            "source_ambiguities": [item.to_dict() for item in self.source_ambiguities],
+            "target_ambiguities": [item.to_dict() for item in self.target_ambiguities],
+            "unconvertible": [item.to_dict() for item in self.unconvertible],
+        }
+
+
+@dataclass(frozen=True, slots=True)
+class ScriptConversion:
+    original: str
+    source: ConversionScript
+    target: ConversionScript
+    transliteration_style: TransliterationStyle | None
+    words: tuple[ScriptWordConversion, ...]
+
+    def to_dict(self) -> dict[str, object]:
+        return {
+            "original": self.original,
+            "source": self.source.value,
+            "target": self.target.value,
+            "transliteration_style": (
+                self.transliteration_style.value if self.transliteration_style else None
+            ),
+            "local_conversion": True,
+            "notice": LOCAL_CONVERSION_NOTICE,
+            "words": [word.to_dict() for word in self.words],
+        }
+
+
+@dataclass(frozen=True, slots=True)
+class _ParsedWord:
+    original: str
+    cal_code_candidates: tuple[str, ...]
+    letters: tuple[tuple[str, ...], ...]  # one pivot-letter sequence per candidate
+    ambiguities: tuple[CalCodeAmbiguity, ...]
+
+
+def convert_script(
+    value: str,
+    *,
+    target: ConversionScript,
+    source: ConversionScript | None = None,
+    transliteration_style: TransliterationStyle | None = None,
+) -> ScriptConversion:
+    """Convert ``value`` into ``target`` through CAL-code letters, locally and without guessing."""
+
+    target = _as_script(target, "target")
+    if target in SOURCE_ONLY_SCRIPTS:
+        raise UnsupportedQueryError(
+            f"{target.value} is a source only: a Mandaic word written to cal_code or "
+            "unicode_transliteration already uses CAL's Mandaic letters"
+        )
+    if transliteration_style is not None:
+        try:
+            transliteration_style = TransliterationStyle(transliteration_style)
+        except ValueError:
+            raise UnsupportedQueryError(
+                f"unknown transliteration_style {transliteration_style!r}; use one of "
+                + ", ".join(style.value for style in TransliterationStyle)
+            ) from None
+        if target is not ConversionScript.UNICODE_TRANSLITERATION:
+            raise UnsupportedQueryError(
+                "transliteration_style applies only to the unicode_transliteration target"
+            )
+    elif target is ConversionScript.UNICODE_TRANSLITERATION:
+        transliteration_style = TransliterationStyle.CAL_BROWSER
+
+    resolved_source, parsed = _parse(value, source)
+    words = tuple(
+        _render_word(word, target, transliteration_style or TransliterationStyle.CAL_BROWSER)
+        for word in parsed
+    )
+    return ScriptConversion(
+        original=value,
+        source=resolved_source,
+        target=target,
+        transliteration_style=transliteration_style,
+        words=words,
+    )
+
+
+def _as_script(value: str, name: str) -> ConversionScript:
+    try:
+        return ConversionScript(value)
+    except ValueError:
+        raise UnsupportedQueryError(
+            f"unknown {name} {value!r}; use one of "
+            + ", ".join(script.value for script in ConversionScript)
+        ) from None
+
+
+def _parse(
+    value: str, source: ConversionScript | None
+) -> tuple[ConversionScript, tuple[_ParsedWord, ...]]:
+    if source is not None:
+        source = _as_script(source, "source")
+    candidate = value.strip(" ")
+    if not candidate:
+        raise UnsupportedQueryError("conversion input is empty after trimming surrounding spaces")
+
+    if source is None and any(_is_paleo_hebrew_block(char) for char in candidate):
+        source = ConversionScript.PALEO_HEBREW
+    if source is ConversionScript.PALEO_HEBREW:
+        return source, _parse_paleo_hebrew(candidate)
+    if source is ConversionScript.MANDAIC_CAL_CODE:
+        return source, _parse_mandaic_cal_code(candidate)
+    if source is ConversionScript.MANDAIC_TRANSLITERATION:
+        return source, _parse_mandaic_transliteration(candidate)
+
+    representation = _SCRIPT_TO_REPRESENTATION[source] if source is not None else None
+    try:
+        conversion = convert_to_cal_code(value, representation=representation)
+    except AmbiguousQueryError as exc:
+        raise UnsupportedQueryError(str(exc)) from exc
+    except UnsupportedQueryError as exc:
+        if source in {None, ConversionScript.UNICODE_TRANSLITERATION} and _reads_as_mandaic(
+            candidate
+        ):
+            raise UnsupportedQueryError(
+                f"{exc}. If this is Mandaic transliteration, where a, u and i are letters, "
+                "pass source='mandaic_transliteration'"
+            ) from exc
+        raise
+    resolved = _REPRESENTATION_TO_SCRIPT[conversion.representation]
+    return resolved, _parsed_from_conversion(
+        conversion, mandaic=resolved is ConversionScript.MANDAIC
+    )
+
+
+def _parsed_from_conversion(
+    conversion: CalCodeConversion, *, mandaic: bool
+) -> tuple[_ParsedWord, ...]:
+    tokenize = _tokenize_mandaic_cal_code if mandaic else _tokenize_cal_code
+    return tuple(
+        _ParsedWord(
+            original=word.original,
+            cal_code_candidates=word.candidates,
+            letters=tuple(tokenize(candidate) for candidate in word.candidates),
+            ambiguities=word.ambiguities,
+        )
+        for word in conversion.words
+    )
+
+
+def _tokenize_cal_code(code: str) -> tuple[str, ...]:
+    letters: list[str] = []
+    for char in code:
+        if char in _GENERAL_LETTERS or char in {_COMPOUND_JOINER, _BOUND_FORM}:
+            letters.append(char)
+        elif char in "DHS":
+            raise UnsupportedQueryError(
+                f"CAL code `{char}` is one of CAL's Mandaic letters (D = ḏ, H = ẖ, S = ṣ); "
+                "to convert CAL's Mandaic code, pass source='mandaic_cal_code'"
+            )
+        elif char in _CAL_VOWEL_CODES:
+            raise UnsupportedQueryError(
+                f"CAL vowel code `{char}` in {code} is not converted: script conversion covers "
+                "consonants only. If this is CAL's Mandaic code, where a, u and i are letters, "
+                "pass source='mandaic_cal_code'"
+            )
+        else:
+            raise UnsupportedQueryError(
+                f"CAL diacritic, punctuation or editorial sign `{char}` in {code} is not "
+                "converted: script conversion covers consonants only"
+            )
+    if _COMPOUND_JOINER in letters and (
+        letters[0] == _COMPOUND_JOINER
+        or letters[-1] == _COMPOUND_JOINER
+        or f"{_COMPOUND_JOINER}{_COMPOUND_JOINER}" in code
+    ):
+        raise UnsupportedQueryError(
+            f"CAL's compound joiner `@` in {code} must stand between two parts of a compound"
+        )
+    return tuple(letters)
+
+
+def _tokenize_mandaic_cal_code(code: str) -> tuple[str, ...]:
+    letters: list[str] = []
+    for char in code:
+        if char in _MANDAIC_SPECIFIC:
+            letters.append(_MANDAIC_SPECIFIC[char])
+        elif char in _MANDAIC_CAL_CODE_LETTERS:
+            letters.append(char)
+        else:
+            raise UnsupportedQueryError(
+                f"`{char}` in {code} is not one of CAL's Mandaic letters "
+                "(a b g d h u z H T i k l m n s ( p S q r $ t D)"
+            )
+    return tuple(letters)
+
+
+def _split_words(value: str) -> tuple[str, ...]:
+    return tuple(part for part in value.split(" ") if part)
+
+
+def _parse_mandaic_cal_code(value: str) -> tuple[_ParsedWord, ...]:
+    return tuple(
+        _ParsedWord(word, (word,), (_tokenize_mandaic_cal_code(word),), ())
+        for word in _split_words(value)
+    )
+
+
+def _parse_mandaic_transliteration(value: str) -> tuple[_ParsedWord, ...]:
+    words: list[_ParsedWord] = []
+    for word in _split_words(value):
+        code: list[str] = []
+        for char in unicodedata.normalize("NFC", word):
+            mapped = _MANDAIC_TRANSLITERATION_TO_CAL_CODE.get(char)
+            if mapped is None:
+                raise UnsupportedQueryError(
+                    f"{_describe_character(char)} in {word} is not one of the Mandaic "
+                    "transliteration letters (a b g d h u z ẖ ṭ i k l m n s ʿ p ṣ q r š t ḏ)"
+                )
+            code.append(mapped)
+        cal_code = "".join(code)
+        words.append(_ParsedWord(word, (cal_code,), (_tokenize_mandaic_cal_code(cal_code),), ()))
+    return tuple(words)
+
+
+def _reads_as_mandaic(value: str) -> bool:
+    composed = unicodedata.normalize("NFC", value)
+    return any(char in "aui" for char in composed) and all(
+        char == " " or char in _MANDAIC_TRANSLITERATION_TO_CAL_CODE for char in composed
+    )
+
+
+def _is_paleo_hebrew_block(char: str) -> bool:
+    return _PALEO_HEBREW_BLOCK[0] <= char <= _PALEO_HEBREW_BLOCK[1]
+
+
+def _parse_paleo_hebrew(value: str) -> tuple[_ParsedWord, ...]:
+    words: list[_ParsedWord] = []
+    for word in _split_words(value):
+        candidates = [""]
+        ambiguities: list[CalCodeAmbiguity] = []
+        for index, char in enumerate(word):
+            alternatives = _PALEO_HEBREW_TO_CAL_CODES.get(char)
+            if alternatives is None:
+                raise UnsupportedQueryError(
+                    "Paleo-Hebrew input accepts only the 22 Phoenician-block letters "
+                    f"U+10900–U+10915: {_describe_character(char)} in {word}"
+                )
+            if len(alternatives) > 1:
+                ambiguities.append(
+                    CalCodeAmbiguity(index=index, input=char, cal_codes=alternatives)
+                )
+            candidates = _expand(candidates, alternatives)
+        words.append(
+            _ParsedWord(
+                word,
+                tuple(candidates),
+                tuple(tuple(candidate) for candidate in candidates),
+                tuple(ambiguities),
+            )
+        )
+    return tuple(words)
+
+
+def _expand(prefixes: list[str], alternatives: tuple[str, ...]) -> list[str]:
+    if len(prefixes) * len(alternatives) > _MAX_CANDIDATES_PER_WORD:
+        raise ConversionExpansionError(
+            f"conversion candidate expansion exceeds {_MAX_CANDIDATES_PER_WORD} candidates per word"
+        )
+    return list(dict.fromkeys(prefix + suffix for prefix in prefixes for suffix in alternatives))
+
+
+def _render_word(
+    word: _ParsedWord, target: ConversionScript, style: TransliterationStyle
+) -> ScriptWordConversion:
+    outputs: list[str] = []
+    target_ambiguities: dict[tuple[int, str, tuple[str, ...]], TargetAmbiguity] = {}
+    unconvertible: list[Unconvertible] = []
+    for cal_code, letters in zip(word.cal_code_candidates, word.letters, strict=True):
+        try:
+            slots = _render_letters(letters, target, style)
+        except _NoTargetLetterError as exc:
+            unconvertible.append(Unconvertible(cal_code=cal_code, reason=exc.reason))
+            continue
+        for index, alternatives in slots:
+            if len(alternatives) > 1:
+                ambiguity = TargetAmbiguity(index, _cal_code_of(letters[index]), alternatives)
+                target_ambiguities[(index, ambiguity.cal_code, alternatives)] = ambiguity
+        for parts in _bounded_product(tuple(alternatives for _index, alternatives in slots)):
+            output = "".join(parts)
+            if output not in outputs:
+                outputs.append(output)
+                if len(outputs) > _MAX_CANDIDATES_PER_WORD:
+                    raise ConversionExpansionError(
+                        f"conversion candidate expansion exceeds {_MAX_CANDIDATES_PER_WORD} "
+                        "candidates per word"
+                    )
+    if not outputs:
+        reasons = "; ".join(f"{item.cal_code}: {item.reason}" for item in unconvertible)
+        raise UnsupportedQueryError(
+            f"{word.original} cannot be written in {_SCRIPT_DISPLAY_NAMES[target]}: {reasons}"
+        )
+    return ScriptWordConversion(
+        original=word.original,
+        candidates=tuple(outputs),
+        cal_code_candidates=word.cal_code_candidates,
+        source_ambiguities=word.ambiguities,
+        target_ambiguities=tuple(target_ambiguities.values()),
+        unconvertible=tuple(unconvertible),
+    )
+
+
+def _bounded_product(slots: tuple[tuple[str, ...], ...]) -> Iterator[tuple[str, ...]]:
+    count = 1
+    for alternatives in slots:
+        count *= len(alternatives)
+        if count > _MAX_CANDIDATES_PER_WORD:
+            raise ConversionExpansionError(
+                f"conversion candidate expansion exceeds {_MAX_CANDIDATES_PER_WORD} "
+                "candidates per word"
+            )
+    return product(*slots)
+
+
+def _cal_code_of(letter: str) -> str:
+    return letter.split(":", 1)[-1]
+
+
+def _render_letters(
+    letters: tuple[str, ...], target: ConversionScript, style: TransliterationStyle
+) -> list[tuple[int, tuple[str, ...]]]:
+    """Return (letter index, alternatives) per output slot, or raise _NoTargetLetterError."""
+
+    slots: list[tuple[int, tuple[str, ...]]] = []
+    index = 0
+    while index < len(letters):
+        letter = letters[index]
+        if (
+            target is ConversionScript.MANDAIC
+            and letter == "k"
+            and index + 1 < len(letters)
+            and letters[index + 1] == _M_DUSHENNA
+        ):
+            # CAL codes KAD as kD; Unicode writes it as KAD or as AK + DUSHENNA.
+            slots.append((index, (_MANDAIC["k"] + _MANDAIC[_M_DUSHENNA], _MANDAIC_KAD)))
+            index += 2
+            continue
+        final = index + 1 == len(letters) or letters[index + 1] == _COMPOUND_JOINER
+        if target is ConversionScript.HEBREW and (
+            index == 0 or letters[index - 1] == _COMPOUND_JOINER
+        ):
+            # A Hebrew word (or part of a compound) of one letter keeps the ordinary form: ETCBC's
+            # texts write proclitic kaph and mem as words of their own that way (R-113).
+            final = False
+        slots.append((index, _render_letter(letter, target, style, final=final)))
+        index += 1
+    return slots
+
+
+def _render_letter(
+    letter: str, target: ConversionScript, style: TransliterationStyle, *, final: bool
+) -> tuple[str, ...]:
+    if target is ConversionScript.CAL_CODE:
+        return (_cal_code_of(letter),)
+    if target is ConversionScript.UNICODE_TRANSLITERATION:
+        if letter == _COMPOUND_JOINER:
+            return (" ",)
+        if letter in {")", "("}:
+            aleph, ayin = _STYLE_ALEPH_AYIN[style]
+            return (aleph if letter == ")" else ayin,)
+        return (_TRANSLITERATION.get(letter, letter),)
+
+    if letter == _COMPOUND_JOINER:
+        return (" ",)
+    if letter == _BOUND_FORM:
+        raise _NoTargetLetterError(
+            "CAL's bound-form underscore (as in w_) has no form in "
+            f"{_SCRIPT_DISPLAY_NAMES[target]}; it exists in CAL code and transliteration only"
+        )
+    table, final_table, final_obligatory = _SCRIPT_TABLES[target]
+    rendered_letter = letter
+    if letter not in table and letter in _MANDAIC_TO_GENERAL:
+        general = _MANDAIC_TO_GENERAL[letter]
+        if general is None:
+            raise _NoTargetLetterError(
+                f"{_letter_label(letter)} has no letter in {_SCRIPT_DISPLAY_NAMES[target]}"
+            )
+        rendered_letter = general
+    elif letter not in table and target is ConversionScript.MANDAIC:
+        rendered_letter = _GENERAL_TO_MANDAIC_SPECIFIC.get(letter, letter)
+    ordinary = table.get(rendered_letter)
+    if ordinary is None:
+        reason = _MISSING_REASONS.get((rendered_letter, target))
+        raise _NoTargetLetterError(
+            f"{_letter_label(rendered_letter)} has no letter in "
+            f"{_SCRIPT_DISPLAY_NAMES[target]}" + (f" ({reason})" if reason else "")
+        )
+    final_form = final_table.get(rendered_letter) if final else None
+    if final_form is None:
+        return (ordinary,)
+    if final_obligatory:
+        return (final_form,)
+    return (ordinary, final_form)
+
+
+__all__ = [
+    "LOCAL_CONVERSION_NOTICE",
+    "SOURCE_ONLY_SCRIPTS",
+    "ConversionScript",
+    "ScriptConversion",
+    "ScriptWordConversion",
+    "TargetAmbiguity",
+    "TransliterationStyle",
+    "Unconvertible",
+    "convert_script",
+]

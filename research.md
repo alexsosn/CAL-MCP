@@ -1889,3 +1889,81 @@ All six letters therefore name the same two consonants, CAL `)` and `(`.
 **CAL's coding page** (https://cal.huc.edu/prova.html) lists, besides the consonants, Jewish Aramaic vowel codes, Syriac diacritics, the Mandaic `D = ḏ`, `H = ẖ`, `S = ṣ`, and editorial syntax. It names no aleph/ayin form beyond `)` and `(`. Its vowel and Syriac rows are evidence for #414.
 
 **Implication.** D-033: transliteration input accepts all six letters and composes decomposed input. The lexicon query rewrites them to CAL's browser letters `ˀ ˁ`, and the vowel-mark forms fail closed with a precise message.
+
+## R-110 — Letter correspondences across CAL's scripts (2026-12-09, #413)
+
+**Requests.** None to CAL. The evidence is CAL's lexicon browser table as read for R-109, the R-108 text-page fixtures, the Unicode Standard and Wikipedia's alphabet tables.
+
+**CAL's own tables and renderings.**
+- *Lexicon browser table* (https://cal.huc.edu/searching/fullbrowser.html, read 2026-12-09). Its columns are CAL code, Unicode transliteration, Hebrew and Syriac. `$` is a bare ש and `&` is ש with the sin dot (U+05C2). `P` has no Hebrew letter and is ܧ in Syriac; `&` has no Syriac letter. `@` is typed with the space bar, and bound forms are typed as `w_`.
+- *Coding page* (https://cal.huc.edu/prova.html, read for R-109). For Mandaic, `D` = ḏ, `H` = ẖ, `S` = ṣ.
+- *Text pages* (R-108 fixtures). In Hebrew, CAL ends words with final letters (`מלך`). Its Estrangelo, Serto and CPA renderings use the same Unicode letters and differ only in font. CAL's Mandaic page in CAL code writes `D`, `H`, `S` and `kD`. Its transliteration writes `kušṭa`, but keeps `D` and `S` in Roman (`Dhiia`, `bʿuSrai`).
+
+**Unicode.**
+- *Paleo-Hebrew.* The Unicode Standard 18.0, §10.3 (https://www.unicode.org/versions/Unicode18.0.0/core-spec/chapter-10/#G26686), says the Phoenician script "is intended for the representation of text in Paleo-Hebrew". Paleo-Hebrew has no block of its own, and the section mentions no final forms.
+- *NamesList 18.0.0.* It names one final form in Palmyrene, U+1086D FINAL NUN, next to U+1086E NUN. Nabataean has nine final forms: aleph, beth, he, yodh, kaph, lamedh, mem, nun and shin. A single Hatran letter, U+108E3 DALETH-RESH, writes both daleth and resh. Samaritan U+0814 SHAN is the only shin. Syriac has U+0716 DOTLESS DALATH RISH, and U+0727 REVERSED PE is "used in Christian Palestinian Aramaic". Mandaic has U+0856 DUSHENNA and U+0857 KAD.
+
+**Wikipedia** (read 2026-12-09).
+- The [Aramaic alphabet](https://en.wikipedia.org/wiki/Aramaic_alphabet) table aligns the 22 letters across Phoenician, Imperial Aramaic, Palmyrene, Nabataean, Syriac, Mandaic and Hebrew.
+- The [Syriac alphabet](https://en.wikipedia.org/wiki/Syriac_alphabet) page names Estrangela, Serto and East Syriac as variants of one alphabet. East Syriac marks vowels with dots, and Serto with signs taken from Greek letters.
+- The [Mandaic alphabet](https://en.wikipedia.org/wiki/Mandaic_alphabet) table gives each letter's Hebrew and Syriac counterpart: halqa א/ܐ, ushenna ו/ܘ, aksa י/ܝ, it ח/ܚ (transliterated ẖ), asz צ/ܨ, in ע/ܥ. Dushenna (ḏ) has none, and KAD is an old ligature of k and ḏ.
+
+**Not established.** No source gives sin (`&`) a letter in Syriac, Imperial Aramaic, Palmyrene, Nabataean, Hatran or Mandaic, or emphatic p (`P`) a letter outside Syriac. No source says whether Palmyrene and Nabataean inscriptions use their final forms consistently.
+
+**Implication.** D-034: `cal_convert_script` converts consonants between these scripts and transliterations through CAL-code letters. It uses only the correspondences above, gives final forms where they are optional, and refuses letters a script lacks.
+
+## R-113 — Scripts and transliterations in other Aramaic sources (2026-12-10, #413)
+
+**Why.** CAL-MCP is used beside other plugins in the Agora ecosystem, so `cal_convert_script` was tested on text that does not come from CAL. Whole corpora were run offline, and nothing larger than a word was kept. The tests aimed to break the converter: every distinct word of each corpus, foreign ASCII codes, and random and damaged Unicode.
+
+**Requests.** None to CAL. Sefaria: 6 short passages through its MCP server, plus the version lists of 6 texts for their licences. SEDRA: 1 word lookup. SIMTHO: 3 bounded queries through SIMTHO-MCP, one at a time and at least 11 s apart (09:25:41–09:26:05 UTC, corpus `simthoV4`, 8 hits and 40 word-list rows at most). BHSA, the Peshitta, SyrNT and DSS are local Context-Fabric copies; the word layers of the Targum, Syriac and Samaritan Pentateuch corpora were fetched once from GitHub.
+
+**Sources.**
+
+| Source | Version | Licence of the text | Script as stored | ASCII code |
+| --- | --- | --- | --- | --- |
+| ETCBC BHSA, Biblical Aramaic | 2021, v1.8.1, `b112c161` | CC BY-NC 4.0 | Hebrew with vowels, dagesh, accents, meteg, maqaf | ETCBC |
+| ETCBC Peshitta | 0.2, v0.5, `9850f5ad` | CC BY-NC 4.0 | Syriac letters with U+0308, U+0307, U+0323 | ETCBC |
+| ETCBC SyrNT | 0.1, `a997b71c` | not stated (derived from SEDRA III) | Syriac letters only | SEDRA 3, ETCBC |
+| ETCBC DSS, Aramaic scrolls | 0.6, `9b52e40a` | CC BY-NC 4.0 | Hebrew letters; geresh U+05F3, U+059C, U+05C5 as editorial signs | ETCBC; Accordance source code |
+| ETCBC Targum | 0.1, `b57577486b80` | CC BY-NC 4.0 | Hebrew with vowels and dagesh, no accents | ETCBC |
+| ETCBC Syriac | 0.92, `0b6ded2b369c` | CC BY-NC 4.0 | Syriac letters only | ETCBC |
+| Samaritan Pentateuch (DT-UCPH/sp) | 7.5.0, `ecc33cae1eaa` | CC BY-NC 4.0 | square Hebrew letters; U+FB2A and U+FB2B for shin and sin | ETCBC |
+| Sefaria: Onkelos, Targum Jonathan, Daniel, Bavli, Yerushalmi, Zohar | as served on 2026-12-10 | by version: CC BY-NC, public domain, CC BY-SA, CC BY-NC, CC BY, unknown | Hebrew with vowels and dagesh; accents, meteg, maqaf and U+05BA in Daniel only; attached `:` `.` `,` `?!`, gershayim U+05F4 and HTML tags | none |
+| SEDRA (Beth Mardutho) | API, 2026-12-10 | not stated | Syriac with West Syriac vowels U+0730, U+0733, U+0736 and qushshaya U+0741 | SEDRA 3 |
+| SIMTHO (Beth Mardutho) | `simthoV4` | not stated; nothing kept | Syriac letters with U+0308, U+0307, U+0323; punctuation U+0706, U+0707 | none |
+
+The Samaritan Pentateuch and the scrolls marked `paleohebrew` are stored in square script, so no source here uses the Samaritan or Phoenician blocks.
+
+**Aleph and ayin.** None of these sources writes a Latin transliteration with half rings or IPA letters for classical Aramaic. They use script or an ASCII code:
+
+| | aleph | ayin | ḥeth | ṭeth | yodh | ṣade | shin | sin | samekh | pe | qoph | kaph |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| CAL code | `)` | `(` | `x` | `T` | `y` | `c` | `$` | `&` | `s` | `p` | `q` | `k` |
+| ETCBC | `>` | `<` | `X` | `V` | `J` | `Y` | `C` | `F` | `S` | `P` | `Q` | `K` |
+| SEDRA 3 | `A` | `E` | `K` | `Y` | `;` | `/` | `W` | – | `S` | `I` | `X` | `C` |
+
+SEDRA writes waw as `O`. The other letters of both codes are the capital of CAL's letter. The ETCBC table is Text-Fabric's `tf/writing/transcription.py`; the SEDRA table was read from SyrNT's paired `word` and `word_sedra`. The Samaritan Pentateuch corpus writes `C` for sin as well as shin. The Neo-Aramaic corpus `CambridgeSemiticsLab/nena_tf` uses its own phonetic Latin transcription, which is outside CAL's period and was not tested.
+
+**Consonants.** Each Unicode word was converted to CAL code and compared with the corpus's own ASCII code, mapped by the tables above and independently of CAL-MCP.
+
+| Corpus | Distinct words | Converted | Wrong | Refused because of |
+| --- | --- | --- | --- | --- |
+| BHSA Aramaic, consonants | 1434 | 1434 | 0 | – |
+| Peshitta | 59,930 | 36,878 | 0 | syame and dots U+0308, U+0307, U+0323 |
+| SyrNT | 16,439 | 16,398 | 0 | hyphen in compounds |
+| ETCBC Syriac | 14,648 | 14,648 | 0 | – |
+| DSS Aramaic (`glyph`) | 5908 | 4658 | 0 | geresh and editorial signs |
+| Samaritan Pentateuch | 7994 | 7994 | 0 | – |
+
+Two comparisons needed care and are not errors: BHSA writes three names as two words in one node, and the Samaritan Pentateuch's `C` does not separate sin.
+
+**Defects found and fixed in #413's change.**
+- *One-letter words.* BHSA writes proclitics as words of their own (`כְּ` + `עַן`), always with the ordinary letter. The converter wrote them with a final letter (`ך`). A Hebrew word of one letter now keeps the ordinary form.
+- *Refusals that did not name the character.* 23,012 of the 23,052 Peshitta refusals said only "not valid syriac-script CAL input". The same held for the other scripts, for NO-BREAK SPACE, and for attached punctuation. Every refusal now names the first character that stands in the way. For Syriac marks it also gives the word without them, which the reader may choose to send.
+
+**Foreign ASCII read as CAL code.** A word whose letters all exist in CAL code cannot be told from CAL code. Without a `source`, this many distinct words were accepted with a wrong reading: ETCBC Peshitta 3 of 59,930, ETCBC Biblical Aramaic 3 of 1434, SEDRA 15 of 16,439. `cal_convert_to_code`, which passes CAL code through, accepts 184, 19 and 358 of them. ETCBC and SEDRA code are therefore not supported; Unicode features should be used. Named sources for both are #423.
+
+**Random and damaged input.** 60,000 random strings per run were converted: letters, marks and presentation forms of every block, controls, lone surrogates, zero-width and bidirectional characters, and decomposed forms. There was no unexpected exception. No character vanished without changing the result, and no output read back as a different word.
+
+**Implication.** D-034 is unchanged except for one-letter Hebrew words. Marks and codes that need new rules have their own issues: accents, meteg and punctuation (#420), maqaf (#421), Syriac points and vowels (#422), ETCBC and SEDRA code (#423).

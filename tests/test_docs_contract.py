@@ -8,7 +8,7 @@ from urllib.parse import unquote
 import pytest
 from mcp import Client
 
-from cal_mcp.release_surface import CURRENT_PUBLIC_TOOLS, V01_PUBLIC_TOOLS
+from cal_mcp.release_surface import CURRENT_PUBLIC_TOOLS, V01_PUBLIC_TOOLS, V03_PUBLIC_TOOLS
 
 ROOT = Path(__file__).resolve().parents[1]
 README = ROOT / "README.md"
@@ -62,8 +62,9 @@ async def test_every_public_tool_is_covered_by_tool_docs() -> None:
 def test_readme_release_surface_tracks_public_tools() -> None:
     readme = README.read_text(encoding="utf-8")
 
-    # The README states only the current release's count; docs/ keep the history.
-    assert f"{len(CURRENT_PUBLIC_TOOLS)} tools" in readme
+    # The README states only the latest release's count; docs/ keep the history. Tools on
+    # main but in no release are marked in the table instead (UNRELEASED_PUBLIC_TOOLS).
+    assert f"{len(V03_PUBLIC_TOOLS)} tools" in readme
     assert f"{PUBLIC_TOOL_COUNT} public tools" not in readme
     assert "`cal_convert_to_code`" in readme
     assert "`cal_lexicon_browse`" in readme

@@ -234,6 +234,9 @@ _SYRIAC_TO_CAL_CODES = {
     "ܬ": ("t",),
 }
 
+_SYRIAC_SUPERSCRIPT_ALAPH = "\u0711"
+_SYRIAC_DOTLESS_DALATH_RISH = "\u0716"
+
 _IMPERIAL_ARAMAIC_TO_CAL_CODE = {
     "𐡀": ")",
     "𐡁": "b",
@@ -661,7 +664,7 @@ def _convert_hebrew_word(value: str) -> CalCodeWordCandidates:
                 raise _unsupported_hebrew_mark_error(value, char)
             raise UnsupportedQueryError(
                 "Hebrew input contains a mark, punctuation sign, or letter without a v0.1 "
-                f"CAL-code mapping: {_describe_character(char)}"
+                f"CAL-code mapping: {_describe_character(char)} in {value}"
             )
         candidates = _append_alternatives(candidates, (mapped,))
         index += 1
@@ -704,6 +707,38 @@ def _unsupported_hebrew_mark_error(word: str, mark: str) -> UnsupportedQueryErro
     return UnsupportedQueryError(message)
 
 
+def _offending_character(
+    value: str,
+    accepted: Callable[[str], bool],
+    script: str,
+    *,
+    separators: frozenset[str] = _SCRIPT_SEPARATORS,
+) -> str:
+    """Name the first character of ``value`` that is not ``accepted``, to end a refusal (R-113)."""
+
+    for word in _split_words(value):
+        for char in word:
+            if not accepted(char) and char not in separators:
+                suggestion = _bare_syriac_suggestion(word) if script == "Syriac" else ""
+                return f": {_describe_character(char)} in {word}{suggestion}"
+    return f": it has no {script} letter"
+
+
+def _bare_syriac_suggestion(word: str) -> str:
+    """Suggest, never apply, a Syriac word without its syame, points and vowels.
+
+    No suggestion where a mark carries a letter: superscript alaph (U+0711), or the dot that
+    makes a dotless ܖ daleth or rish.
+    """
+
+    if _SYRIAC_SUPERSCRIPT_ALAPH in word or _SYRIAC_DOTLESS_DALATH_RISH in word:
+        return ""
+    bare = "".join(char for char in word if not unicodedata.category(char).startswith("M"))
+    if not bare or bare == word or not all(char in _SYRIAC_TO_CAL_CODES for char in bare):
+        return ""
+    return f". Without its marks the word is {bare}, which is accepted"
+
+
 def _describe_character(char: str) -> str:
     return f"U+{ord(char):04X} {unicodedata.name(char, 'UNNAMED CHARACTER')}"
 
@@ -726,6 +761,9 @@ def _convert_syriac_word(value: str) -> CalCodeWordCandidates:
             raise UnsupportedQueryError(
                 "Syriac input contains a mark, punctuation sign, or letter without a v0.1 "
                 "CAL-code mapping"
+                + _offending_character(
+                    value, _SYRIAC_TO_CAL_CODES.__contains__, "Syriac", separators=frozenset()
+                )
             )
         if len(alternatives) > 1:
             ambiguities.append(CalCodeAmbiguity(index=index, input=char, cal_codes=alternatives))
@@ -744,6 +782,12 @@ def _convert_imperial_aramaic_word(value: str) -> str:
         if mapped is None:
             raise UnsupportedQueryError(
                 "Imperial Aramaic input contains a non-consonantal or unverified character"
+                + _offending_character(
+                    value,
+                    _IMPERIAL_ARAMAIC_TO_CAL_CODE.__contains__,
+                    "Imperial Aramaic",
+                    separators=frozenset(),
+                )
             )
         converted.append(mapped)
     return "".join(converted)
@@ -756,6 +800,9 @@ def _convert_palmyrene_word(value: str) -> str:
         if mapped is None:
             raise UnsupportedQueryError(
                 "Palmyrene input contains a non-consonantal or unverified character"
+                + _offending_character(
+                    value, _PALMYRENE_TO_CAL_CODE.__contains__, "Palmyrene", separators=frozenset()
+                )
             )
         converted.append(mapped)
     return "".join(converted)
@@ -768,6 +815,9 @@ def _convert_nabataean_word(value: str) -> str:
         if mapped is None:
             raise UnsupportedQueryError(
                 "Nabataean input contains a non-consonantal or unverified character"
+                + _offending_character(
+                    value, _NABATAEAN_TO_CAL_CODE.__contains__, "Nabataean", separators=frozenset()
+                )
             )
         converted.append(mapped)
     return "".join(converted)
@@ -781,6 +831,9 @@ def _convert_hatran_word(value: str) -> CalCodeWordCandidates:
         if alternatives is None:
             raise UnsupportedQueryError(
                 "Hatran input contains a non-consonantal or unverified character"
+                + _offending_character(
+                    value, _HATRAN_TO_CAL_CODES.__contains__, "Hatran", separators=frozenset()
+                )
             )
         if len(alternatives) > 1:
             ambiguities.append(CalCodeAmbiguity(index=index, input=char, cal_codes=alternatives))
@@ -800,6 +853,9 @@ def _convert_samaritan_word(value: str) -> CalCodeWordCandidates:
         if alternatives is None:
             raise UnsupportedQueryError(
                 "Samaritan input contains a non-consonantal or unverified character"
+                + _offending_character(
+                    value, _SAMARITAN_TO_CAL_CODES.__contains__, "Samaritan", separators=frozenset()
+                )
             )
         if len(alternatives) > 1:
             ambiguities.append(CalCodeAmbiguity(index=index, input=char, cal_codes=alternatives))
@@ -818,14 +874,20 @@ def _convert_mandaic_word(value: str) -> str:
         if mapped is None:
             raise UnsupportedQueryError(
                 "Mandaic input contains a character without a verified current CAL-code mapping"
+                + _offending_character(
+                    value, _MANDAIC_TO_CAL_CODE.__contains__, "Mandaic", separators=frozenset()
+                )
             )
         converted.append(mapped)
     return "".join(converted)
 
 
 def _reject_controls(value: str) -> None:
-    if any(unicodedata.category(char) in {"Cc", "Cs"} for char in value):
-        raise UnsupportedQueryError("CAL query contains control or surrogate characters")
+    for char in value:
+        if unicodedata.category(char) in {"Cc", "Cs"}:
+            raise UnsupportedQueryError(
+                f"CAL query contains control or surrogate characters: U+{ord(char):04X}"
+            )
 
 
 def _detect_representation(value: str) -> InputRepresentation:
@@ -877,7 +939,10 @@ def _detect_representation(value: str) -> InputRepresentation:
         )
 
     if not all(char in _CAL_CODE_ALLOWED for char in value):
-        raise UnsupportedQueryError("query contains unsupported CAL/Roman characters")
+        raise UnsupportedQueryError(
+            "query contains unsupported CAL/Roman characters"
+            + _offending_character(value, _CAL_CODE_ALLOWED.__contains__, "CAL-code")
+        )
 
     if any(char in _CAL_CODE_DISAMBIGUATORS for char in value):
         return InputRepresentation.CAL_CODE
@@ -889,56 +954,82 @@ def _validate_representation(value: str, representation: InputRepresentation) ->
         if not _contains_script_letter(value, _is_hebrew) or not all(
             _is_hebrew(char) or char in _SCRIPT_SEPARATORS for char in value
         ):
-            raise UnsupportedQueryError("query is not valid hebrew-script CAL input")
+            raise UnsupportedQueryError(
+                "query is not valid hebrew-script CAL input"
+                + _offending_character(value, _is_hebrew, "Hebrew")
+            )
         return
 
     if representation is InputRepresentation.SYRIAC:
         if not _contains_script_letter(value, _is_syriac) or not all(
             _is_syriac(char) or char in _SCRIPT_SEPARATORS for char in value
         ):
-            raise UnsupportedQueryError("query is not valid syriac-script CAL input")
+            raise UnsupportedQueryError(
+                "query is not valid syriac-script CAL input"
+                + _offending_character(value, _is_syriac, "Syriac")
+            )
         return
 
     if representation is InputRepresentation.IMPERIAL_ARAMAIC:
         if not any(char in _IMPERIAL_ARAMAIC_TO_CAL_CODE for char in value) or not all(
             char in _IMPERIAL_ARAMAIC_TO_CAL_CODE or char in _SCRIPT_SEPARATORS for char in value
         ):
-            raise UnsupportedQueryError("query is not valid Imperial Aramaic consonantal input")
+            raise UnsupportedQueryError(
+                "query is not valid Imperial Aramaic consonantal input"
+                + _offending_character(
+                    value, _IMPERIAL_ARAMAIC_TO_CAL_CODE.__contains__, "Imperial Aramaic"
+                )
+            )
         return
 
     if representation is InputRepresentation.PALMYRENE:
         if not any(char in _PALMYRENE_TO_CAL_CODE for char in value) or not all(
             char in _PALMYRENE_TO_CAL_CODE or char in _SCRIPT_SEPARATORS for char in value
         ):
-            raise UnsupportedQueryError("query is not valid Palmyrene consonantal input")
+            raise UnsupportedQueryError(
+                "query is not valid Palmyrene consonantal input"
+                + _offending_character(value, _PALMYRENE_TO_CAL_CODE.__contains__, "Palmyrene")
+            )
         return
 
     if representation is InputRepresentation.NABATAEAN:
         if not any(char in _NABATAEAN_TO_CAL_CODE for char in value) or not all(
             char in _NABATAEAN_TO_CAL_CODE or char in _SCRIPT_SEPARATORS for char in value
         ):
-            raise UnsupportedQueryError("query is not valid Nabataean consonantal input")
+            raise UnsupportedQueryError(
+                "query is not valid Nabataean consonantal input"
+                + _offending_character(value, _NABATAEAN_TO_CAL_CODE.__contains__, "Nabataean")
+            )
         return
 
     if representation is InputRepresentation.HATRAN:
         if not any(char in _HATRAN_TO_CAL_CODES for char in value) or not all(
             char in _HATRAN_TO_CAL_CODES or char in _SCRIPT_SEPARATORS for char in value
         ):
-            raise UnsupportedQueryError("query is not valid Hatran consonantal input")
+            raise UnsupportedQueryError(
+                "query is not valid Hatran consonantal input"
+                + _offending_character(value, _HATRAN_TO_CAL_CODES.__contains__, "Hatran")
+            )
         return
 
     if representation is InputRepresentation.SAMARITAN:
         if not any(char in _SAMARITAN_TO_CAL_CODES for char in value) or not all(
             char in _SAMARITAN_TO_CAL_CODES or char in _SCRIPT_SEPARATORS for char in value
         ):
-            raise UnsupportedQueryError("query is not valid Samaritan consonantal input")
+            raise UnsupportedQueryError(
+                "query is not valid Samaritan consonantal input"
+                + _offending_character(value, _SAMARITAN_TO_CAL_CODES.__contains__, "Samaritan")
+            )
         return
 
     if representation is InputRepresentation.MANDAIC:
         if not any(char in _MANDAIC_TO_CAL_CODE for char in value) or not all(
             char in _MANDAIC_TO_CAL_CODE or char in _SCRIPT_SEPARATORS for char in value
         ):
-            raise UnsupportedQueryError("query is not valid Mandaic input with verified CAL codes")
+            raise UnsupportedQueryError(
+                "query is not valid Mandaic input with verified CAL codes"
+                + _offending_character(value, _MANDAIC_TO_CAL_CODE.__contains__, "Mandaic")
+            )
         return
 
     if representation is InputRepresentation.UNICODE_TRANSLITERATION:
@@ -950,7 +1041,10 @@ def _validate_representation(value: str, representation: InputRepresentation) ->
 
     if representation is InputRepresentation.CAL_CODE:
         if not all(char in _CAL_CODE_ALLOWED for char in value):
-            raise UnsupportedQueryError("query is not valid cal_code input")
+            raise UnsupportedQueryError(
+                "query is not valid cal_code input"
+                + _offending_character(value, _CAL_CODE_ALLOWED.__contains__, "CAL-code")
+            )
         return
 
     if representation is InputRepresentation.ROMAN_SHARED:
@@ -994,7 +1088,19 @@ def _unsupported_transliteration_error(value: str, default: str) -> UnsupportedQ
             "covers consonants only, so the vowel cannot be converted and is never dropped. "
             f"For a consonantal spelling, write the {mark} as {letter} without the vowel"
         )
-    return UnsupportedQueryError(default)
+    # One non-ASCII character sends CAL code here too, so that character is at fault, not the
+    # CAL symbols before it.
+    foreign = any(not char.isascii() and not _is_unicode_transliteration(char) for char in composed)
+    return UnsupportedQueryError(
+        default
+        + _offending_character(
+            composed,
+            (lambda char: char.isascii() or _is_unicode_transliteration(char))
+            if foreign
+            else _is_unicode_transliteration,
+            "transliteration",
+        )
+    )
 
 
 def _contains_script_letter(value: str, in_script: Callable[[str], bool]) -> bool:
