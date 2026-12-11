@@ -131,6 +131,7 @@ Maqaf ends its word, so `עַל־דְּנָה` is the two words `(al+` and `d.:n
 - a digit or a sign such as `? / \ * # =` stands between two letters, because it may stand for a letter, as in `ml?k`. So does a single dot in brackets in Roman text (`m[.]lk)`), and a double quotation mark;
 - an apostrophe or a Greek breathing stands in CAL code or transliteration, because it may be an aleph or ayin (`mr'`). Write `)` or `(`, or `ʾ` or `ʿ`. With `source='cal_code'` the plain `'` is CAL's abbreviation sign and is left out;
 - a parenthesis stands in transliteration, because in CAL code it is an aleph or ayin, as in the mixed text `mlk) šlm`. If you name the source and every parenthesis has its pair, they are read as brackets and left out;
+- `<` or `>` stands in CAL code or transliteration, except as a pair around something, as in `<mlk)>`: ETCBC writes ayin and aleph with them;
 - it would have more than 32 candidates.
 
 **Two words are not joined.** A dash, stop, maqaf, word divider or quotation mark between two letters ends its word, so `מלכא,ומלכא` is two words. An item without a letter, such as a dash between spaces, stays in the list with its signs in `omitted` and no candidates.
