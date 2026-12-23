@@ -63,9 +63,7 @@ def test_cals_peshitta_line_converts_to_cals_syriac_and_back() -> None:
     assert len(codes) == len(syriac) == 37
     assert {"b:ny", "s:pr)", "wpr:y$)", "hw,", "hww%", "lklh."} <= set(codes)
     for code, word in zip(codes, syriac, strict=True):
-        if code == "lklh.":
-            continue  # the supralinear point is #422
-        assert word in _word(code, S.SYRIAC, source=S.CAL_CODE, strict=True).candidates
+        assert word in _word(code, S.SYRIAC, source=S.SYRIAC_CAL_CODE, strict=True).candidates
         assert _word(word, strict=True).candidates == (code,)
 
 
@@ -142,7 +140,7 @@ def test_maqaf_after_an_unpointed_word_is_left_out() -> None:
         ("ܡܠܟܐ ܕܡܠܟܐ.", "mlk) dmlk)", ["."]),
         ("ܗ̇ܘ܀", "hw%", ["̇"]),
         ("ܡܠܟ̈ܐ܆", "mlk:)", ["܆"]),
-        ("ܡܰܠܟܳܐ", "mlk)", ["ܰ", "ܳ"]),
+        ("ܡܲܠܟܵܐ", "mlk)", ["ܲ", "ܵ"]),
         ("𐤌𐤋𐤊𐤟", "mlk", ["𐤟"]),
         ("[m]lk)", "mlk)", ["[", "]"]),
         ("mlk) !", None, ["!"]),

@@ -51,6 +51,7 @@ For lexicon input, [`cal_convert_to_code`](../concepts/input-and-transliteration
 | `mandaic_cal_code` | yes | no | ASCII | CAL's code for Mandaic texts; source only |
 | `mandaic_transliteration` | yes | no | Latin | CAL's Mandaic transliteration; source only |
 | `etcbc_hebrew` | yes | no | ASCII | ETCBC's code for Hebrew script, `MAL:K.@63>`; source only |
+| `syriac_cal_code` | yes | no | ASCII | Explicit vocalized Syriac CAL code, e.g. `p.awlAws` |
 | `etcbc_syriac` | yes | no | ASCII | ETCBC's code for Syriac script, `MLK">`; source only |
 | `sedra_ascii` | yes | no | ASCII | the letters of SEDRA 3, `MLCA`; source only |
 
@@ -139,7 +140,7 @@ A text from an edition has signs that CAL code cannot write: accents, quotation 
 
 Maqaf ends its word, so `עַל־דְּנָה` is the two words `(al+` and `d.:nAh`, as on CAL's pages. Maqaf is converted only after a pointed word, or after the pointed last part of a compound. In an unpointed word `+` can be ṭeth, as in CAL's lexicon links, so `mlk+` is not converted to Hebrew, and the maqaf of an unpointed word is left out. CAL-MCP reads one syame per word, and writes it on the letter it stands on.
 
-**What has no form in the target is left out and reported.** These are accents, meteg and rafe; quotation marks, brackets, commas and other punctuation; invisible formatting characters; Syriac and Samaritan vowels and points; and, for a target without vowels, every vowel and dagesh. `cal_code_candidates` still has the signs that only the target lacks, such as the vowels.
+**What has no form in the target is left out and reported.** These are accents, meteg and rafe; quotation marks, brackets, commas and other punctuation; invisible formatting characters; unsupported Syriac and Samaritan vowels and points; and, for a target without vowels, every vowel and dagesh. `cal_code_candidates` still has the signs that only the target lacks, such as the vowels.
 
 **A letter is never left out.** A word is returned with no candidates and with an `error`, and the other words are converted, when:
 
@@ -199,7 +200,7 @@ Some points are left out and reported because CAL's pages do not settle their co
 - Qameṣ qaṭan (U+05C7), meteg, rafe and accents.
 - A second vowel point or dagesh on one letter. The first one is kept.
 
-CAL code with `O` at the start of a word is not converted. Neither is a transliterated word with vowels, such as `ʾalāhā`: no source maps those vowels to CAL's codes. The same holds for a vowel with an aleph or ayin mark (`ả`, `a͑` and the like). CAL's Syriac diacritics `_` (sublinear point), `~`, `'` and `F` are not converted, and CAL's coding page gives no Syriac vowel codes.
+CAL code with `O` at the start of a word is not converted. Neither is a transliterated word with vowels, such as `ʾalāhā`: no source maps those vowels to CAL's codes. The same holds for a vowel with an aleph or ayin mark (`ả`, `a͑` and the like). `_` needs the explicit Syriac source for the soft point. The signs `~`, `'` and `F` are not converted, and CAL's coding page gives no Syriac vowel codes.
 
 `cal_convert_to_code` takes no points: it refuses pointed Hebrew.
 
@@ -234,7 +235,19 @@ Words are separated by white space and converted one by one. CAL code joins the 
 
 Estrangela, Serto (West Syriac) and East Syriac are three styles of the same letters, and Unicode gives them the same code points. Which one a reader sees is decided by the font, not by the text. Converting between them means only changing the font. `cal_convert_script` reads Syriac input in any of the three styles and writes the shared Unicode letters. Final semkath ܤ (U+0724) is read as semkath, and semkath is always written ܣ (U+0723).
 
-The styles differ in their vowel signs: Serto uses vowels derived from Greek letters, and East Syriac uses dots. This tool does not convert Syriac vowels (see [Vowels](#vowels)), so that difference does not arise here.
+#### West Syriac vowels and points
+
+Use `cal_convert_script(value="ܐܰܣܺܝܪܶܗ", target="cal_code")` for `)asyireh`. To read that code back, use `cal_convert_script(value=")asyireh", source="syriac_cal_code", target="syriac")`. This explicit source keeps the Jewish Aramaic reading of ordinary `cal_code` unchanged.
+
+| CAL spelling | Unicode output | How to read it |
+| --- | --- | --- |
+| `a A e i` | U+0730, U+0733, U+0736, U+073A | West Syriac vowels above |
+| `yi` after a consonant | U+073A then yodh | The vowel stands on the preceding consonant |
+| `w_` after a consonant | U+073D then waw | As in `dye$w_(`. A standalone `w_` could be a bound form and is refused |
+| `.` and `_` | U+073F and U+073C | CAL's points on bgdkpt. SEDRA's U+0741 and U+0742 are also accepted. CAL also shows a dot above he in `lklh.` |
+| `:` | U+0308 | Syame. In this source `:a`, `:A` and `:e` give syame and a vowel. No verified West Syriac mapping for `:o` |
+
+The paired Philemon fragments establish the vowel spellings. CAL writes points and syame before vowels. A ḥbasa on a medial yodh that would move to another letter on reading back is refused. Generic U+0307 and U+0323 cannot reliably identify hard and soft points. East Syriac vowel signs have no verified mapping here. Unsupported signs are reported as omissions when the word can still be read. Invalid combinations give word errors. Use `strict=True` to stop at the first loss.
 
 Christian Palestinian Aramaic is written with Syriac letters plus ܧ (U+0727 SYRIAC LETTER REVERSED PE) for emphatic p. CAL's browser table writes CAL `P` as ܧ, so `P` converts to and from Syriac.
 
@@ -299,7 +312,7 @@ ETCBC's corpora and SEDRA write the same letters with other ASCII characters tha
 The text is first written in Unicode with ETCBC's own table and then read like Hebrew or Syriac text, so what this page says about those scripts holds for it. `original` and every `index` refer to the ASCII text as typed: for `MAL:K.@63>` the result is `mal:k.A)`, and the accent `63` is reported with `index` 7 and the name `U+05A8 HEBREW ACCENT QADMA`. Messages about a word that cannot be read show it in Unicode.
 
 - **`etcbc_hebrew`** is the code of BHSA (`g_cons`, `g_word`, `lex`, `voc_lex`, `qere`, `trailer`), the Targum corpus (`voc`) and the Samaritan Pentateuch (`g_cons_raw`). Vowels and dagesh convert. `C` is shin, `F` sin, and `#` either of them. `&` is maqaf, `00` sof pasuq, `-` joins the parts of a written word, and `_` is a space. Left out and reported are accents and meteg (two digits), the ketiv sign `*`, a row of dots, which is an ellipsis, and the lexeme markers `/`, `[` and `=`. Those markers end a lexeme, so a word with a letter after one (`MLK/BR/`) is not converted.
-- **`etcbc_syriac`** is the code of the Peshitta (`word_etcbc`, `trailer_etcbc`), SyrNT (`word_etcbc`) and the ETCBC Syriac corpus (`g_word`, `g_cons`). `"` is syame, `*` the end of a paragraph (CAL `%`) and `^:` the Syriac colon (CAL `;`). Vowels and other points are left out and reported, as in Syriac script.
+- **`etcbc_syriac`** is the code of the Peshitta (`word_etcbc`, `trailer_etcbc`), SyrNT (`word_etcbc`) and the ETCBC Syriac corpus (`g_word`, `g_cons`). `"` is syame, `*` the end of a paragraph (CAL `%`) and `^:` the Syriac colon (CAL `;`). The same West Syriac rules apply after transcription to Unicode.
 - **`sedra_ascii`** is SEDRA 3's code for consonants, as in SyrNT's `word_sedra`, `lexeme_sedra` and `root_sedra`. It has no sin. Signs for vowels and points are not read: `'`, `,` and a `*` at the end of a word are left out and reported, and a word with a lower-case letter, or with `_` or `*` between two letters, is not converted.
 
 Take care with these:
