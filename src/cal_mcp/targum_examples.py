@@ -13,8 +13,8 @@ from html.parser import HTMLParser
 from urllib.parse import parse_qs, urlsplit
 
 from cal_mcp.client import CalHttpClient, CalRequest, CalResponse
-from cal_mcp.concordance import _validate_lemma_key
 from cal_mcp.errors import CalInputError, CalParseError
+from cal_mcp.lemma_key import validate_lemma_key as _validate_lemma_key
 from cal_mcp.targum import (
     TargumProvenance,
     _make_provenance,
@@ -44,6 +44,7 @@ class TargumReflexExamplesPage:
     source_label: str
     mt_hebrew_lemma: str
     lemma_key: str
+    entry_lemma_key: str
     examples: tuple[TargumReflexExample, ...]
 
 
@@ -52,6 +53,7 @@ class TargumReflexExamplesResult:
     targum: str
     mt_lemma_id: str
     lemma_key: str
+    entry_lemma_key: str
     source_label: str
     mt_hebrew_lemma: str
     examples: tuple[TargumReflexExample, ...]
@@ -62,6 +64,7 @@ class TargumReflexExamplesResult:
             "targum": self.targum,
             "mt_lemma_id": self.mt_lemma_id,
             "lemma_key": self.lemma_key,
+            "entry_lemma_key": self.entry_lemma_key,
             "source_label": self.source_label,
             "mt_hebrew_lemma": self.mt_hebrew_lemma,
             "examples": [
@@ -204,7 +207,7 @@ def _check_origin_and_selectors(
         )
 
 
-def _check_lexicon_link(href: str | None, label: str, lemma_key: str) -> None:
+def _check_lexicon_link(href: str | None, label: str, lemma_key: str) -> str:
     if not href:
         raise TargumReflexExamplesParseError("missing CAL reflex example lemma link")
     target = urlsplit(href)
@@ -219,6 +222,8 @@ def _check_lexicon_link(href: str | None, label: str, lemma_key: str) -> None:
         or label != lemma_key
     ):
         raise TargumReflexExamplesParseError("CAL reflex example lemma link contradicts request")
+
+    return query["lemma"][0]
 
 
 def _entry_link_lemmas(lemma_key: str) -> set[str]:
@@ -257,7 +262,7 @@ def parse_targum_reflex_examples_page(
         raise TargumReflexExamplesParseError("CAL reflex example MT heading contradicts source")
     if second != f"is rendered by Aramaic {selected_lemma}":
         raise TargumReflexExamplesParseError("CAL reflex example heading names another CAL lemma")
-    _check_lexicon_link(
+    entry_key = _check_lexicon_link(
         parser.anchor_href, " ".join("".join(parser.anchor_text).split()), selected_lemma
     )
     if " ".join(parser.loose_parts) != "Click the Aramaic lemma to see the full entry":
@@ -301,6 +306,7 @@ def parse_targum_reflex_examples_page(
         source_label=source,
         mt_hebrew_lemma=first[len(prefix) :],
         lemma_key=selected_lemma,
+        entry_lemma_key=entry_key,
         examples=tuple(examples),
     )
 
@@ -338,6 +344,7 @@ class TargumReflexExamplesService:
             lemma_key=selected_lemma,
             source_label=page.source_label,
             mt_hebrew_lemma=page.mt_hebrew_lemma,
+            entry_lemma_key=page.entry_lemma_key,
             examples=page.examples,
             provenance=_make_provenance(
                 result.source_url,

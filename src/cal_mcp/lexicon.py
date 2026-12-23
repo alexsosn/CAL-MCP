@@ -10,13 +10,15 @@ from html.parser import HTMLParser
 from itertools import product
 from urllib.parse import parse_qs, urljoin, urlsplit
 
-from cal_mcp.client import CalHttpClient, CalRequest, CalResponse
+from cal_mcp.client import CalFetchResult, CalHttpClient, CalRequest, CalResponse, CalUpstreamError
 from cal_mcp.errors import CalInputError, CalParseError
+from cal_mcp.lemma_key import validate_lemma_key
 from cal_mcp.normalization import (
     CalCodeConversion,
     ConversionExpansionError,
     InputRepresentation,
     NormalizationError,
+    NormalizationStrategy,
     NormalizedQuery,
     UnsupportedQueryError,
     convert_to_cal_code,
@@ -117,6 +119,7 @@ class LexiconLookupResult:
         return {
             "status": self.status.value,
             "browse_truncated": self.browse_truncated,
+            "matches_complete": not self.browse_truncated,
             "browse_continuations": [
                 {"prefix": prefix, "continuation": continuation}
                 for prefix, continuation in self.browse_continuations
@@ -826,45 +829,79 @@ def parse_lexicon_entry(response: CalResponse, *, lemma_key: str) -> LexiconEntr
     )
 
 
+def _lookup_conversion(query: str, normalized: NormalizedQuery) -> CalCodeConversion | None:
+    conversion: CalCodeConversion | None
+    try:
+        conversion = convert_to_cal_code(query)
+    except UnsupportedQueryError as conversion_error:
+        if normalized.representation not in {
+            InputRepresentation.HEBREW,
+            InputRepresentation.SYRIAC,
+        }:
+            raise
+        fallback_supported = True
+        mark_anchor = False
+        for char in normalized.normalized:
+            if char in {" ", "_"}:
+                mark_anchor = False
+                continue
+            category = unicodedata.category(char)
+            if category.startswith("M"):
+                if not mark_anchor:
+                    fallback_supported = False
+                    break
+                continue
+            if not category.startswith("L"):
+                fallback_supported = False
+                break
+            try:
+                convert_to_cal_code(char, representation=normalized.representation)
+            except UnsupportedQueryError:
+                fallback_supported = False
+                break
+            mark_anchor = True
+        if not fallback_supported:
+            raise conversion_error from None
+        conversion = None
+
+    return conversion
+
+
 class LexiconLookupService:
     def __init__(self, client: CalHttpClient) -> None:
         self._client = client
 
-    async def lookup(self, query: str, *, lemma_key: str | None = None) -> LexiconLookupResult:
+    async def lookup(
+        self, query: str | None = None, *, lemma_key: str | None = None
+    ) -> LexiconLookupResult:
+        if lemma_key is not None:
+            try:
+                lemma, _, lemma_key = validate_lemma_key(lemma_key, allow_cal_capitals=True)
+            except NormalizationError as exc:
+                raise CalInputError(f"Invalid lemma_key: {exc}") from exc
+            base = lemma.split("#")[0]
+            if query is None:
+                return await self._exact(
+                    lemma_key,
+                    NormalizedQuery(
+                        lemma_key,
+                        lemma_key,
+                        InputRepresentation.CAL_CODE,
+                        NormalizationStrategy.PASS_THROUGH,
+                    ),
+                )
+        if query is None:
+            raise CalInputError("Supply query or lemma_key")
         normalized = normalize_query(query)
-        conversion: CalCodeConversion | None
-        try:
-            conversion = convert_to_cal_code(query)
-        except UnsupportedQueryError as conversion_error:
-            if normalized.representation not in {
-                InputRepresentation.HEBREW,
-                InputRepresentation.SYRIAC,
-            }:
-                raise
-            fallback_supported = True
-            mark_anchor = False
-            for char in normalized.normalized:
-                if char in {" ", "_"}:
-                    mark_anchor = False
-                    continue
-                category = unicodedata.category(char)
-                if category.startswith("M"):
-                    if not mark_anchor:
-                        fallback_supported = False
-                        break
-                    continue
-                if not category.startswith("L"):
-                    fallback_supported = False
-                    break
-                try:
-                    convert_to_cal_code(char, representation=normalized.representation)
-                except UnsupportedQueryError:
-                    fallback_supported = False
-                    break
-                mark_anchor = True
-            if not fallback_supported:
-                raise conversion_error from None
-            conversion = None
+        conversion = _lookup_conversion(query, normalized)
+        if lemma_key is not None and conversion is not None:
+            # Aliases still require CAL browse evidence. Exact spellings need no page.
+            codes = _conversion_query_candidates(conversion)
+            matching = tuple(
+                code for code in codes if code.replace("@", " ") == base.replace("@", " ")
+            )
+            if matching:
+                return await self._exact(lemma_key, normalized, conversion, codes, matching)
 
         requires_cal_code_search = conversion is not None and (
             any(word.ambiguities for word in conversion.words)
@@ -991,18 +1028,7 @@ class LexiconLookupService:
             else ()
         )
 
-        def parse_selected(response: CalResponse) -> LexiconEntry:
-            return parse_lexicon_entry(response, lemma_key=selected_key)
-
-        entry_result = await self._client.fetch(
-            CalRequest(
-                method="GET",
-                path="cal_entry_web.php",
-                params=(("lemma", selected_key),),
-            ),
-            parser=parse_selected,
-            cache_namespace="lexicon-entry-v1",
-        )
+        entry_result = await self._fetch_entry(selected_key)
         return LexiconLookupResult(
             status=LexiconLookupStatus.FOUND,
             matches=(selected,),
@@ -1018,6 +1044,55 @@ class LexiconLookupService:
                 cal_code_query_candidates=cal_code_query_candidates,
                 browse_prefixes=browse_prefixes,
                 selected_cal_code_candidates=selected_cal_code_candidates,
+            ),
+        )
+
+    async def _fetch_entry(self, selected_key: str) -> CalFetchResult[LexiconEntry]:
+        def parse_selected(response: CalResponse) -> LexiconEntry:
+            return parse_lexicon_entry(response, lemma_key=selected_key)
+
+        return await self._client.fetch(
+            CalRequest(
+                method="GET",
+                path="cal_entry_web.php",
+                params=(("lemma", selected_key),),
+            ),
+            parser=parse_selected,
+            cache_namespace="lexicon-entry-v1",
+        )
+
+    async def _exact(
+        self,
+        key: str,
+        normalized: NormalizedQuery,
+        conversion: CalCodeConversion | None = None,
+        codes: tuple[str, ...] = (),
+        matching: tuple[str, ...] = (),
+    ) -> LexiconLookupResult:
+        try:
+            result = await self._fetch_entry(key)
+        except CalUpstreamError as exc:
+            if exc.status_code != 404 or exc.retrieved_at is None:
+                raise
+            entry = None
+            url, stamp = exc.url, exc.retrieved_at
+        else:
+            entry = result.value
+            url, stamp = result.source_url, result.retrieved_at
+        return LexiconLookupResult(
+            status=LexiconLookupStatus.FOUND if entry else LexiconLookupStatus.NOT_FOUND,
+            entry=entry,
+            matches=(entry.lemma,) if entry else (),
+            provenance=_make_provenance(
+                normalized,
+                source_url=url,
+                retrieved_at=stamp,
+                upstream_id=key if entry else None,
+                cal_code_word_candidates=tuple(word.candidates for word in conversion.words)
+                if conversion
+                else (),
+                cal_code_query_candidates=codes,
+                selected_cal_code_candidates=matching if entry else (),
             ),
         )
 

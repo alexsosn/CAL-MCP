@@ -179,7 +179,8 @@ mcp = CalMCPServer(
         "listed, and words that cannot be read have an error: if complete is false, tell the "
         "user what is missing. Its output is CAL-MCP's own conversion, never CAL's rendering, "
         "so say so when you quote it. Use cal_lexicon_lookup for bounded live CAL "
-        "lexicon lookup; finite "
+        "lexicon lookup. Open a known entry with lemma_key alone. If matches_complete is "
+        "false, warn that additional matches may exist. For discovery, finite "
         "orthographic ambiguity is searched across all bounded CAL-code variants rather than "
         "guessed. Use cal_lexicon_browse for one CAL lexicon browse page from a one-letter "
         "jump or a two- or three-character prefix; continue only by passing the returned "
@@ -315,14 +316,16 @@ async def cal_convert_script(
     structured_output=True,
 )
 async def cal_lexicon_lookup(
-    query: str,
     ctx: Context[AppContext],
+    query: str | None = None,
     lemma_key: str | None = None,
 ) -> dict[str, object]:
     """Look up a CAL root, headword, or full form without guessing between homographs.
 
-    Supply ``lemma_key`` only to choose one of the exact CAL candidates returned by an
-    ambiguous lookup. CAL endpoint/form parameters remain internal to this adapter.
+    Supply a query to discover entries or a CAL lemma_key to open an exact entry directly.
+    With both, an alias may need a browse check. If matches_complete is false, more
+    matches may exist even for found. Never infer uniqueness from an exact selection.
+    CAL endpoint/form parameters remain internal to this adapter.
     """
 
     client = ctx.request_context.lifespan_context.client

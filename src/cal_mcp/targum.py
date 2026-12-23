@@ -14,8 +14,9 @@ from cal_mcp.biblical import (
     cal_biblical_heading_matches,
 )
 from cal_mcp.client import CalHttpClient, CalRequest, CalResponse
-from cal_mcp.concordance import _cal_code_tet_spelling, _validate_lemma_key
+from cal_mcp.concordance import _cal_code_tet_spelling
 from cal_mcp.errors import CalInputError, CalParseError
+from cal_mcp.lemma_key import validate_lemma_key as _validate_lemma_key
 
 
 class TargumParseError(CalParseError):

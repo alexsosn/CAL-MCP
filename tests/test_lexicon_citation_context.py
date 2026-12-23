@@ -138,7 +138,6 @@ async def test_lookup_adds_selector_without_prefetching_context() -> None:
     citation = result.entry.senses[0].citations[2]
     assert getattr(citation, "full_coordinate", None) == "7101301076140"
     assert [request.path for request in transport.requests] == [
-        "browseSKEYheaders.php",
         "cal_entry_web.php",
     ]
 

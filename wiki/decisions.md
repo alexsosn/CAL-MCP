@@ -701,3 +701,7 @@ The already-published v0.2.0 artifact is historical and does not implement D-028
 **Rejected.** One `etcbc` value that looks for a sign only one table has: most words have none. A `source` for the scrolls' `glypho` code: the DSS corpus has the same text in Unicode (`glyph`), and no need was shown. Direct tables from each code to CAL code: they would repeat the rules for vowels and punctuation.
 
 **Consequences.** The result cannot show that the wrong one of the two ETCBC values was named; the tool page says so. No CAL request at run time. The tables are facts about the codes; no corpus text is kept beyond single words in tests.
+
+## D-039 — Separate lexical identity from discovery (#428–431, 2026-12-23)
+
+A known key selects exactly one entry through the existing cached client. When a query accompanies it, a matching converted spelling can bypass discovery. A different spelling needs browse evidence for the alias. Discovery remains bounded and exposes incompleteness independently of the result status. Continuations validate the original lookup prefix and use only the explicit cursor for navigation. Preserve the actual linked target separately from a numbered Targum analysis label. Shared key validation admits attested capital spellings only where the operation supports them. No additional request, paging, cache or persistence policy is introduced.
