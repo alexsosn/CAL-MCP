@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.0 — 2026-12-23 (exact entries and West Syriac pointing)
+
+All 39 tools remain available. No additional key or dependency is required.
+
+- Open an entry with `cal_lexicon_lookup(lemma_key="mn@(lm X")` in one request. Matching query and key pairs take the same path. A direct 404 returns `not_found` (#428).
+- Continue native Hebrew and Syriac searches using the returned prefix and cursor (#429). Check `matches_complete` before treating a discovery result as exhaustive (#431).
+- Targum reflex examples retain the selected key and expose the linked `entry_lemma_key` (#430).
+- `cal_convert_script` reads West Syriac vowels, hard and soft points and syame locally. Use `syriac_cal_code` for vocalized CAL input (#422).
+
 ## 0.4.0 — 2026-12-11 (script conversion)
 
 Adds `cal_convert_script`, which rewrites Aramaic words or running text from one script or transliteration into another without contacting CAL, so there are now 39 tools. `cal_text_page` can now return a CAL text in any other script CAL offers for it. The Python requirement (`>=3.11`), runtime dependencies and the `cal-mcp` stdio entry point are unchanged, and only `cal_token_analysis_api` needs a CAL API key. Published on [PyPI](https://pypi.org/project/cal-mcp/0.4.0/) and as a [GitHub Release](https://github.com/alexsosn/CAL-MCP/releases/tag/v0.4.0) after the release pipeline's live gate passed.

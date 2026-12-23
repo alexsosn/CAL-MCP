@@ -1,6 +1,6 @@
 # Script conversion
 
-`cal_convert_script` rewrites words or running text from one of the scripts or transliterations CAL covers into another: Syriac into Hebrew, Hebrew into Mandaic, CAL code into Paleo-Hebrew, a Mandaic word into its transliteration, and so on. It runs on your computer from CAL-MCP's own character tables and makes no CAL request. It was added in 0.4.0.
+`cal_convert_script` rewrites words or running text from one of the scripts or transliterations CAL covers into another: Syriac into Hebrew, Hebrew into Mandaic, CAL code into Paleo-Hebrew, a Mandaic word into its transliteration, and so on. It runs on your computer from CAL-MCP's own character tables and makes no CAL request. Version 0.5.0 adds West Syriac pointing.
 
 The result is **CAL-MCP's conversion, not CAL's rendering**. Every result says so with `local_conversion: true` and a `notice`. CAL remains the authority for how its texts and lexicon are written; to see CAL's own rendering of a text in another script, use [`cal_text_page`](texts.md) with its `script` argument.
 
