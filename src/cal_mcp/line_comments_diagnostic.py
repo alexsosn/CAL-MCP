@@ -1,4 +1,4 @@
-"""Opt-in two-request CAL line-comment structure diagnostic for issue #343.
+"""Opt-in two-request CAL line-comment structure diagnostic for issues #343 and #436.
 
 Never archive/print upstream HTML, lexical data, citation text or arbitrary errors.
 Normal test/CI imports do not make CAL requests; only the module CLI does.
@@ -20,6 +20,7 @@ from cal_mcp.client import (
     CalUpstreamError,
 )
 from cal_mcp.texts import (
+    _LINE_COMMENT_SOURCE_CLASSES,
     _LINE_COMMENTS_EMPTY_MARKER,
     TextParseError,
     TextService,
@@ -34,6 +35,7 @@ _KNOWN_ERRORS = {
     "CAL line-comments summary contains no semantic records": "missing_records",
     "CAL line-comments empty marker conflicts with summary content": "empty_conflict",
     "CAL line-comments page contains no recognizable records": "unknown_records",
+    "CAL line-comments record has text outside citation spans": "record_text",
     "CAL line-comments record lacks one unique reference": "record_reference",
     "CAL line-comments record citation spans changed unexpectedly": "record_spans",
     "CAL line-comments record lacks one citation/entry break": "record_break",
@@ -51,7 +53,14 @@ _KNOWN_ERRORS = {
     "CAL line-comments record closes with unfinished semantic markup": "unfinished_record",
     "CAL line-comments page ends with unfinished semantic markup": "unfinished_page",
 }
-_ALLOWED_EVENTS = {"reference", "span:heb", "span:rom", "br", "anchor", "gloss"}
+_ALLOWED_EVENTS = {
+    "reference",
+    *(f"span:{css}" for css in _LINE_COMMENT_SOURCE_CLASSES),
+    "span:rom",
+    "br",
+    "anchor",
+    "gloss",
+}
 _COORD_RE = re.compile(r"[0-9A-Za-z]{1,64}\Z")
 
 
@@ -97,10 +106,11 @@ class _SummaryTagOutline(HTMLParser):
             if len(self.tags) < 32:
                 self.tags.append(tag if tag in _ALLOWED_SUMMARY_TAGS else "other")
             if tag == "span":
-                tokens = (dict(attrs).get("class") or "").split()
+                tokens = [(value or "").strip() for name, value in attrs if name == "class"]
                 css_class = (
                     tokens[0]
-                    if len(tokens) == 1 and re.fullmatch(r"[A-Za-z][A-Za-z0-9_-]{0,31}", tokens[0])
+                    if len(tokens) == 1
+                    and tokens[0] in _LINE_COMMENT_SOURCE_CLASSES | {"rom", "uncertain"}
                     else "other"
                 )
                 if len(self.spans) < 6:

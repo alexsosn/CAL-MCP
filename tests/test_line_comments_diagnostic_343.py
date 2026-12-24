@@ -170,3 +170,15 @@ def test_span_class_tokens_are_ascii_and_length_bounded() -> None:
     report = summarize_response(response, coordinate)
     assert [span["css_class"] for span in report["span_structure"]] == ["other", "other"]
     assert "PRIVATE" not in json.dumps(report)
+
+
+def test_unrecognized_ascii_role_is_not_disclosed() -> None:
+    from dataclasses import replace
+
+    response = _response("text_line_comments_pj_gen8_21.html", "8100110821")
+    response = replace(
+        response, body=response.body.replace(b'class="heb"', b'class="privateRole"', 1)
+    )
+    report = summarize_response(response, "8100110821")
+    assert report["parse_status"] == "drift"
+    assert "privateRole" not in json.dumps(report)

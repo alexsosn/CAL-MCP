@@ -22,10 +22,10 @@ You need Python 3.11 or newer and an internet connection. The commands below use
 **1. Install CAL-MCP** from [PyPI](https://pypi.org/project/cal-mcp/).
 
 ```bash
-python -m pip install "cal-mcp==0.5.0"
+python -m pip install "cal-mcp==0.5.1"
 ```
 
-If pip refuses with an "externally managed environment" error, install it with [pipx](https://pipx.pypa.io/) instead: `pipx install "cal-mcp==0.5.0"`. Check that it worked with `cal-mcp --version`.
+If pip refuses with an "externally managed environment" error, install it with [pipx](https://pipx.pypa.io/) instead: `pipx install "cal-mcp==0.5.1"`. Check that it worked with `cal-mcp --version`.
 
 **2. Add it to your AI assistant.** Your assistant starts CAL-MCP itself, with the command `cal-mcp` and no arguments. Client settings that ask for a server type call this `stdio`.
 
@@ -49,7 +49,7 @@ Behind a proxy or a custom certificate authority? See [Installation](https://git
 
 ## What you can do
 
-You don't need to know the tool names: your assistant picks the right ones. They are listed so that you recognise them when your assistant asks permission to use one. Version 0.5.0 has 39 tools.
+You don't need to know the tool names: your assistant picks the right ones. They are listed so that you recognise them when your assistant asks permission to use one. Version 0.5.1 has 39 tools.
 
 | Area | What you can do | Tools |
 | --- | --- | --- |
@@ -92,7 +92,7 @@ For Claude Code and Codex, [Configuration](https://github.com/alexsosn/CAL-MCP/b
 
 ## Versions
 
-The current version is [0.5.0](https://github.com/alexsosn/CAL-MCP/releases/tag/v0.5.0). You can open a known CAL entry directly, even beyond the first page, and convert pointed West Syriac words to and from CAL code. Already using CAL-MCP? Upgrade with `python -m pip install --upgrade "cal-mcp==0.5.0"`, or `pipx install --force "cal-mcp==0.5.0"` if you installed it with pipx, then restart your assistant. This matters most for older versions: releases before 0.2.2 do not fully follow CAL's Automated Access Policy. The [changelog](https://github.com/alexsosn/CAL-MCP/blob/main/CHANGELOG.md) lists every version.
+The current version is [0.5.1](https://github.com/alexsosn/CAL-MCP/releases/tag/v0.5.1). Syriac, Mandaic and Christian Palestinian Aramaic line comments now retain the source text and translation. You can open a known CAL entry directly, even beyond the first page, and convert pointed West Syriac words to and from CAL code. Already using CAL-MCP? Upgrade with `python -m pip install --upgrade "cal-mcp==0.5.1"`, or `pipx install --force "cal-mcp==0.5.1"` if you installed it with pipx, then restart your assistant. This matters most for older versions: releases before 0.2.2 do not fully follow CAL's Automated Access Policy. The [changelog](https://github.com/alexsosn/CAL-MCP/blob/main/CHANGELOG.md) lists every version.
 
 ## Documentation
 

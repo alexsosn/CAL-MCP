@@ -307,3 +307,106 @@ async def test_mcp_registry_exposes_coordinate_only_without_url_input() -> None:
     properties = schema.get("properties", {})
     assert set(properties) == {"coordinate"}
     assert "comment_url" not in properties
+
+
+def _script_comment(
+    coordinate: str, count: int, css: str = "syr", text: str = "ܡܠܟܐ"
+) -> CalResponse:
+    records = "".join(
+        f'<p><i>Example {i}</i> :<span class="{css}">{text}</span>&rlm;'
+        f' :<span class="rom">king {i}</span><br>'
+        'See the entire entry for <a href="/oneentry.php?lemma=mlk+N&amp;cits=all">'
+        "<i>mlk</i></a> n. <b>king</b></p>"
+        for i in range(count)
+    )
+    return _response(
+        "",
+        url=f"https://cal.huc.edu/comment.php?coord={coordinate}",
+        body=f"<title>CAL: citations and comments for {coordinate}</title>"
+        f'<div class="summary-card">{records}</div>',
+    )
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    ("coordinate", "count", "css", "text"),
+    [
+        ("6310100309", 4, "syr", "ܡܠܟܐ"),
+        ("6310100311", 1, "syr", "ܡܠܟܐ"),
+        ("74401120782", 2, "mand", "ࡌࡋࡊࡀ"),
+        ("5543018807", 1, "ssyr", "ܡܠܟܐ"),
+    ],
+)
+async def test_script_comments_and_diagnostic(
+    coordinate: str, count: int, css: str, text: str
+) -> None:
+    from cal_mcp.line_comments_diagnostic import summarize_response
+
+    response = _script_comment(coordinate, count, css, text)
+    transport = RecordingTransport(response)
+    async with CalHttpClient(transport=transport) as http:
+        result = await TextService(http).line_comments(coordinate)
+    assert result.status.value == "found"
+    assert result.provenance.source_url == response.url
+    assert len(transport.requests) == 1
+    assert [r.translation for r in result.records] == [f"king {i}" for i in range(count)]
+    for record in result.records:
+        assert record.source_text == text
+        assert not record.has_uncertain_reading
+        assert record.lemma_key == "mlk N"
+    report = summarize_response(response, coordinate)
+    assert report["parse_status"] == "found"
+    assert report["event_signatures"] == [
+        ["reference", f"span:{css}", "span:rom", "br", "anchor", "gloss"]
+    ] * min(count, 3)
+    assert text not in str(report)
+
+
+@pytest.mark.parametrize(
+    ("source", "translation"),
+    [("syr", "syr"), ("rom", "syr"), ("syr extra", "rom"), ("unknown", "rom"), ("rom", "rom")],
+)
+def test_unverified_citation_pairs_fail(source: str, translation: str) -> None:
+    body = (
+        _script_comment(_COORDINATE, 1)
+        .body.decode()
+        .replace('class="rom"', f'class="{translation}"')
+        .replace('class="syr"', f'class="{source}"', 1)
+    )
+    with pytest.raises(TextParseError, match="citation spans"):
+        _parse(_response("", body=body))
+
+
+@pytest.mark.parametrize(
+    ("old", "new"),
+    [
+        ('class="syr"', 'class="wrong" class="syr"'),
+        ("</span>&rlm;", "</span></span>&rlm;"),
+        ('</i> :<span class="syr">', ' :<span class="syr"></i>'),
+        ("king 0</span><br>", "</span>lost translation<br>"),
+        ("king 0</span><br>", "king 0<br>lost</span>"),
+        ('class="syr"', 'class="psyr"'),
+        ("<a href=", '<a href="https://invalid.example/" href='),
+        ("king 0</span>", "king 0</i></span>"),
+        ('class="syr"', 'class="uni"'),
+    ],
+)
+def test_bad_script_record_cannot_return_partial_results(old: str, new: str) -> None:
+    body = _script_comment(_COORDINATE, 2).body.decode()
+    assert old in body
+    with pytest.raises(TextParseError):
+        _parse(_response("", body=body.replace(old, new, 1)))
+
+
+def test_mixed_scripts_preserve_empty_translation_and_order() -> None:
+    body = (
+        _script_comment(_COORDINATE, 2)
+        .body.decode()
+        .replace('class="syr">ܡܠܟܐ', 'class=" mand ">ࡌࡋࡊࡀ', 1)
+        .replace("king 0", " ")
+    )
+    page = _parse(_response("", body=body))
+    assert [(r.source_text, r.translation) for r in page.records] == [
+        ("ࡌࡋࡊࡀ", None),
+        ("ܡܠܟܐ", "king 1"),
+    ]

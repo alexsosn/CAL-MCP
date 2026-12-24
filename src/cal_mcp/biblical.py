@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import re
 
-from cal_mcp.errors import CalInputError
+from cal_mcp.errors import CalInputError, CalParseError
 
 _BOOK_IDS = {
     "Gen": "01",
@@ -158,6 +158,23 @@ def _clean_parallel_mt_text(raw_text: str, *, display_coordinate: str) -> str:
     if any(_ANY_COORDINATE_RE.search(line) for line in lines):
         raise ValueError("MT block contains contradictory coordinate metadata")
     return " ".join(lines)
+
+
+def _parallel_span_script(
+    attrs: list[tuple[str, str | None]], *, nested: bool, error: type[CalParseError]
+) -> str | None:
+    """Only Hebrew and Syriac are verified script roles on parallel pages."""
+    values = [value or "" for name, value in attrs if name == "class"]
+    classes = set(values[0].split()) if values else set()
+    scripts = classes & {"heb", "syr"}
+    if (
+        len(values) > 1
+        or classes & {"mand", "ssyr", "psyr", "rom", "uni"}
+        or len(scripts) > 1
+        or (nested and scripts)
+    ):
+        raise error("CAL parallel span has ambiguous script semantics")
+    return next(iter(scripts), None)
 
 
 __all__ = ["cal_biblical_book_id", "cal_biblical_heading_matches"]

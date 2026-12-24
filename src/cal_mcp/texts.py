@@ -90,6 +90,8 @@ _TEXT_SEARCH_EMPTY_ECHO_RE = re.compile(
 _TEXT_SEARCH_REJECTED_RE = re.compile(r'"(.*?)" is not a valid search string')
 _TEXT_INFORMATION_HEADING = "Text Information"
 _TEXT_INFORMATION_MISSING_MARKER = "No information on record for this text."
+# Observed comment.php source spans, independent of text-page cset selectors.
+_LINE_COMMENT_SOURCE_CLASSES = frozenset({"heb", "syr", "mand", "ssyr"})
 _LINE_COMMENTS_EMPTY_MARKER = "NO CITATIONS FOR THIS LINE ARE CURRENTLY BEING USED"
 _LINE_COMMENTS_IGNORED_TAGS = frozenset({"script", "style"})
 _JERUSALEM_TALMUD_FILE_ID = "53300"
@@ -388,6 +390,7 @@ class TextLineCommentsResult:
 class _LineCommentRecordBuilder:
     def __init__(self) -> None:
         self.all_parts: list[str] = []
+        self.separator_parts: list[str] = []
         self.reference_parts: list[str] = []
         self.reference_count = 0
         self.spans: list[tuple[str, list[str]]] = []
@@ -456,8 +459,12 @@ class _LineCommentsHTMLParser(HTMLParser):
         if self._record is None:
             return
 
+        if self._span_parts is not None and tag in {"br", "i", "a", "b"}:
+            raise TextParseError("CAL line-comments record has malformed span nesting")
         if tag == "span":
-            span_class = attr_map.get("class") or ""
+            if self._in_reference or sum(name == "class" for name, _ in attrs) > 1:
+                raise TextParseError("CAL line-comments record has malformed span nesting")
+            span_class = (attr_map.get("class") or "").strip()
             if self._span_parts is not None:
                 # Current CAL romanized source spans may mark exactly one uncertain
                 # reading inline. Flatten only this measured, first-span wrapper.
@@ -486,6 +493,8 @@ class _LineCommentsHTMLParser(HTMLParser):
         if tag == "a":
             if self._anchor_parts is not None:
                 raise TextParseError("CAL line-comments record has nested lexical links")
+            if sum(name == "href" for name, _ in attrs) > 1:
+                raise TextParseError("CAL line-comments record lacks one unique lexical-entry link")
             href = attr_map.get("href") or ""
             parts = []
             self._record.links.append((href, parts))
@@ -529,6 +538,10 @@ class _LineCommentsHTMLParser(HTMLParser):
             self._record = None
             self._in_reference = False
             return
+        if self._span_parts is not None and tag in {"i", "a", "b"}:
+            raise TextParseError("CAL line-comments record has malformed span nesting")
+        if tag == "span" and self._record is not None and self._span_parts is None:
+            raise TextParseError("CAL line-comments record has malformed span nesting")
         if tag == "span" and self._span_parts is not None:
             if self._nested_uncertain:
                 self._nested_uncertain = False
@@ -589,6 +602,8 @@ class _LineCommentsHTMLParser(HTMLParser):
                 record.trailing_parts.append(data)
             else:
                 record.pos_parts.append(data)
+        else:
+            record.separator_parts.append(data)
 
 
 def parse_text_line_comments_page(
@@ -635,9 +650,16 @@ def _parse_line_comment_record(
 ) -> TextLineCommentRecord:
     if builder.reference_count != 1:
         raise TextParseError("CAL line-comments record lacks one unique reference")
+    if re.search(r"[^\s:\u200e\u200f]", "".join(builder.separator_parts)):
+        raise TextParseError("CAL line-comments record has text outside citation spans")
     classes = [span_class for span_class, _parts in builder.spans]
     if not (
-        (classes == ["heb", "rom"] and not builder.uncertain_wrapper_seen)
+        (
+            len(classes) == 2
+            and classes[0] in _LINE_COMMENT_SOURCE_CLASSES
+            and classes[1] == "rom"
+            and not builder.uncertain_wrapper_seen
+        )
         or (classes == ["rom", "rom"] and builder.uncertain_wrapper_seen)
     ):
         raise TextParseError("CAL line-comments record citation spans changed unexpectedly")
