@@ -65,6 +65,8 @@ def validate_entry_key(value: str) -> tuple[str, str]:
     """Bound direct selectors separately from CAL text and analysis notation."""
     if not isinstance(value, str) or len(value) > 256:
         raise CalInputError("lemma_key must be a string of at most 256 characters")
+    if value != value.strip(" "):
+        raise CalInputError("lemma_key cannot have surrounding spaces")
     lemma, _, key = validate_lemma_key(value, allow_cal_capitals=True)
     base = lemma.partition("#")[0]
     letters = _CAL_CODE_LETTERS | _OBSERVED_CAL_KEY_CAPITALS | {"+"}
