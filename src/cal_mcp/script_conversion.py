@@ -1812,31 +1812,52 @@ def _west_code(word: str) -> _ParsedWord:
             raise UnsupportedQueryError(f"Unverified Syriac CAL code {char!r} in {word}")
     if not body:
         raise UnsupportedQueryError("Syriac code needs a letter")
-    if body in {"w_", "b_", "l_", "d_", "k_"}:
-        raise UnsupportedQueryError(f"{word} may be a bound form; its underscore is ambiguous")
     _check_west(parts, word)
     reading = _reading(parts, {c: c for c in "%,;"}, word[len(body) :], len(body))
+    if "".join(_west_cal_order(reading.tokens)) != word:
+        raise UnsupportedQueryError(f"Vowel in {word} must follow its mater in CAL code")
     return _ParsedWord(word, (word,), (replace(reading, cal_code=word),), ())
 
 
 def _check_west(parts: list[tuple[str, str, int]], word: str) -> None:
     letter = ""
     vowel = dot = syame = False
-    for code, token, _ in parts:
+    if (
+        len(parts) == 2
+        and parts[0][1] in {"w", "b", "l", "d", "k"}
+        and parts[1][1] == _SYR_TOKEN + "_"
+    ):
+        raise UnsupportedQueryError(f"{word} may be a bound form; its underscore is ambiguous")
+    letter_index = 0
+    for i, (_code, token, position) in enumerate(parts):
         if token in _SYRIAC:
+            letter_index = i
             letter = token
             vowel = dot = False
         elif not letter:
             raise UnsupportedQueryError(f"Syriac point in {word} needs a preceding letter")
+        elif vowel and token in {_SYAME, _SYR_TOKEN + ".", _SYR_TOKEN + "_"}:
+            raise UnsupportedQueryError(f"Syriac points must precede the vowel in {word}")
         elif token == _SYAME:
             if syame:
                 raise UnsupportedQueryError(f"More than one syame in {word}")
             syame = True
         elif token in {_SYR_TOKEN + ".", _SYR_TOKEN + "_"}:
-            if dot or (letter not in "bgdkpt" and not (letter == "h" and code == ".")):
+            if dot or (
+                letter not in "bgdkpt" and not (letter == "h" and word[position] in {".", "ܿ"})
+            ):
                 raise UnsupportedQueryError(f"Unverified hard or soft point on {letter} in {word}")
             dot = True
         else:
+            if (
+                token == _SYR_TOKEN + "i"
+                and letter == "y"
+                and letter_index
+                and (i + 1 == len(parts) or parts[i + 1][1] != "y")
+            ):
+                raise UnsupportedQueryError(
+                    f"Hbasa on a medial yodh in {word} would move to the preceding letter"
+                )
             if vowel:
                 raise UnsupportedQueryError(f"Two vowels on one letter in {word}")
             vowel = True
@@ -1876,10 +1897,6 @@ def _parse_syriac_with_signs(value: str, left_out: _LeftOut) -> tuple[_ParsedWor
                             )
                             continue
                         syame = True
-                    if mark == "i" and letter == "y" and n and body[end : end + 1] != "ܝ":
-                        raise UnsupportedQueryError(
-                            f"Hbasa on a medial yodh in {word} would move to the preceding letter"
-                        )
                     if mark == "u" and body[end : end + 1] != "ܘ":
                         raise UnsupportedQueryError(f"Esasa in {word} requires a following waw")
                     parts.append((mark, _SYAME if mark == ":" else _SYR_TOKEN + mark, pos))
@@ -2144,6 +2161,9 @@ def _sign_as_typed(token: str, typed: str) -> tuple[str, str]:
     place: part of a CAL code, or a Hebrew presentation form that holds the sign."""
 
     if typed.isascii():
+        if token.startswith(_SYR_TOKEN):
+            point = _SYR_POINTS[token[len(_SYR_TOKEN) :]]
+            return typed, f"CAL `{typed}` ({unicodedata.name(point)})"
         return _cal_code_of(token), _cal_sign_label(token)
     char = _HEBREW_SIGN_AS_TYPED.get(token, typed)
     return char, _describe_character(char)

@@ -11,8 +11,8 @@ from itertools import product
 from urllib.parse import parse_qs, urljoin, urlsplit
 
 from cal_mcp.client import CalFetchResult, CalHttpClient, CalRequest, CalResponse, CalUpstreamError
-from cal_mcp.errors import CalInputError, CalParseError
-from cal_mcp.lemma_key import validate_lemma_key
+from cal_mcp.errors import CalInputError, CalParseError, CalRejectedInputError
+from cal_mcp.lemma_key import validate_entry_key
 from cal_mcp.normalization import (
     CalCodeConversion,
     ConversionExpansionError,
@@ -876,10 +876,9 @@ class LexiconLookupService:
     ) -> LexiconLookupResult:
         if lemma_key is not None:
             try:
-                lemma, _, lemma_key = validate_lemma_key(lemma_key, allow_cal_capitals=True)
+                base, lemma_key = validate_entry_key(lemma_key)
             except NormalizationError as exc:
                 raise CalInputError(f"Invalid lemma_key: {exc}") from exc
-            base = lemma.split("#")[0]
             if query is None:
                 return await self._exact(
                     lemma_key,
@@ -898,7 +897,10 @@ class LexiconLookupService:
             # Aliases still require CAL browse evidence. Exact spellings need no page.
             codes = _conversion_query_candidates(conversion)
             matching = tuple(
-                code for code in codes if code.replace("@", " ") == base.replace("@", " ")
+                code
+                for code in codes
+                if code.replace("@", " ").replace("+", "T")
+                == base.replace("@", " ").replace("+", "T")
             )
             if matching:
                 return await self._exact(lemma_key, normalized, conversion, codes, matching)
@@ -936,6 +938,7 @@ class LexiconLookupService:
         browse_continuations: list[tuple[str, str]] = []
         first_source_url: str | None = None
         first_retrieved_at: datetime | None = None
+        reached_cal = False
         for prefix in browse_prefixes:
             browse_result = await self._client.fetch(
                 CalRequest(
@@ -946,6 +949,7 @@ class LexiconLookupService:
                 parser=parse_browse_page,
                 cache_namespace="lexicon-browse-v1",
             )
+            reached_cal |= not browse_result.cache_hit
             if first_source_url is None:
                 first_source_url = browse_result.source_url
                 first_retrieved_at = browse_result.retrieved_at
@@ -982,7 +986,20 @@ class LexiconLookupService:
             browse_prefixes=browse_prefixes,
         )
 
-        if not matches:
+        if lemma_key is not None:
+            selected = matching_by_key.get(lemma_key)
+            if selected is None:
+                if not browse_continuations:
+                    error = CalRejectedInputError if reached_cal else CalInputError
+                    raise error("lemma_key must identify one of the matching CAL candidates")
+                return LexiconLookupResult(
+                    status=LexiconLookupStatus.TRUNCATED,
+                    matches=matches,
+                    provenance=browse_provenance,
+                    browse_truncated=True,
+                    browse_continuations=tuple(browse_continuations),
+                )
+        elif not matches:
             return LexiconLookupResult(
                 status=(
                     LexiconLookupStatus.TRUNCATED
@@ -993,19 +1010,6 @@ class LexiconLookupService:
                 browse_truncated=bool(browse_continuations),
                 browse_continuations=tuple(browse_continuations),
             )
-
-        if lemma_key is not None:
-            selected = next((item for item in matches if item.lemma_key == lemma_key), None)
-            if selected is None:
-                if browse_continuations:
-                    return LexiconLookupResult(
-                        status=LexiconLookupStatus.TRUNCATED,
-                        matches=matches,
-                        provenance=browse_provenance,
-                        browse_truncated=True,
-                        browse_continuations=tuple(browse_continuations),
-                    )
-                raise CalInputError("lemma_key must identify one of the matching CAL candidates")
         elif len(matches) > 1:
             return LexiconLookupResult(
                 status=LexiconLookupStatus.AMBIGUOUS,
@@ -1619,8 +1623,14 @@ def _browse_prefix(value: str) -> str:
             break
         result.append(char)
         base_characters += 1
-    if not result:
-        raise ValueError("normalized CAL query has no browse prefix")
+    # Lookup and its explicit follow-up share the same prefix boundary.
+    # Text transcriptions permit editorial punctuation that is not a selector.
+    if (
+        not result
+        or any(c.isascii() and not c.isalpha() and c not in ")($&+_.:" for c in result)
+        or not any(c.isalpha() or c in ")($&+" for c in result)
+    ):
+        raise CalInputError("invalid CAL lookup prefix")
     return "".join(result)
 
 

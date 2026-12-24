@@ -46,3 +46,31 @@ def test_points_order_before_mater(form, code):
 def test_hbasa_on_medial_yodh_cannot_round_trip():
     with pytest.raises(UnsupportedQueryError, match="yodh"):
         convert_script("ܒܝܺ", target=S.CAL_CODE, strict=True)
+
+
+def test_omissions_identify_source_signs_without_internal_tokens():
+    word = convert_script("dye$w_(", source=S.SYRIAC_CAL_CODE, target=S.HEBREW).words[0]
+    assert [(s.index, s.character) for s in word.omitted] == [(2, "e"), (5, "_")]
+    assert "RBASA ABOVE" in word.omitted[0].name
+    assert "ESASA ABOVE" in word.omitted[1].name
+    assert all("west:" not in s.name for s in word.omitted)
+
+
+@pytest.mark.parametrize("word", ["biy", "by:i", "bA:", "ba.", "yi:", "by:ia"])
+def test_west_code_cannot_silently_change_spelling(word):
+    with pytest.raises(UnsupportedQueryError):
+        convert_script(word, source=S.SYRIAC_CAL_CODE, target=S.CAL_CODE, strict=True)
+
+
+@pytest.mark.parametrize("form", ["ܒ݂", "ܕ݂", "ܟ݂", "ܗ݁"])
+def test_unresolved_syriac_context(form):
+    with pytest.raises(UnsupportedQueryError):
+        convert_script(form, target=S.CAL_CODE, strict=True)
+
+
+def test_west_source_documented():
+    doc = (Path(__file__).parents[1] / "docs/tools/script-conversion.md").read_text()
+    assert "syriac_cal_code" in next(
+        line for line in doc.splitlines() if line.startswith("- `source`")
+    )
+    assert "West Syriac" in next(line for line in doc.splitlines() if line.startswith("| SEDRA |"))
