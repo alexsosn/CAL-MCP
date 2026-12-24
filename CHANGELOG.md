@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.1 — 2026-12-24 (Syriac, Mandaic and Christian Palestinian Aramaic line comments)
+
+- `cal_text_line_comments` now reads Syriac, Mandaic and Christian Palestinian Aramaic citations followed by Roman-script translations, including IshGen 3:9 and 3:11. The structural diagnostic recognizes the same source spans (#436).
+- All 39 tools retain their existing inputs and outputs.
+
 ## 0.5.0 — 2026-12-23 (exact entries and West Syriac pointing)
 
 All 39 tools remain available. No additional key or dependency is required.

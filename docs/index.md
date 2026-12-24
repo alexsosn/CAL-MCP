@@ -2,7 +2,7 @@
 
 CAL-MCP lets your AI assistant use the [Comprehensive Aramaic Lexicon (CAL)](https://cal.huc.edu/). The assistant asks CAL for what you need and passes on CAL's answer, together with the CAL page it came from and when it was retrieved. CAL-MCP does not copy or store CAL's data, and it does not change CAL's answers.
 
-This documentation describes CAL-MCP **0.5.0**, which has 39 tools. Install it from [PyPI](https://pypi.org/project/cal-mcp/0.5.0/) (see [Installation](installation.md)); the [release notes](https://github.com/alexsosn/CAL-MCP/releases/tag/v0.5.0) and the [changelog](../CHANGELOG.md) list what each version added.
+This documentation describes CAL-MCP **0.5.1**, which has 39 tools. Install it from [PyPI](https://pypi.org/project/cal-mcp/0.5.1/) (see [Installation](installation.md)); the [release notes](https://github.com/alexsosn/CAL-MCP/releases/tag/v0.5.1) and the [changelog](../CHANGELOG.md) list what each version added.
 
 ## Start here
 
