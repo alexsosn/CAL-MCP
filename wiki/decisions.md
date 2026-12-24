@@ -705,3 +705,7 @@ The already-published v0.2.0 artifact is historical and does not implement D-028
 ## D-039 — Separate lexical identity from discovery (#428–431, 2026-12-23)
 
 A known key selects exactly one entry through the existing cached client. When a query accompanies it, a matching converted spelling can bypass discovery. A different spelling needs browse evidence for the alias. Discovery remains bounded and exposes incompleteness independently of the result status. Continuations validate the original lookup prefix and use only the explicit cursor for navigation. Preserve the actual linked target separately from a numbered Targum analysis label. Shared key validation admits attested capital spellings only where the operation supports them. No additional request, paging, cache or persistence policy is introduced.
+
+## D-040 — Read pointed Syriac CAL code as an explicit source (#422, 2026-12-23)
+
+Use `syriac_cal_code` to resolve collisions with Jewish pointing. Read syame plus a verified vowel separately, reserve the soft point for stops, and distinguish internal vowel w_ from ambiguous standalone bound forms. Normalize dedicated hard and soft marks to CAL's Unicode spellings. Keep character positions for omission reports and reject a medial yodh reading if the point would silently move. Other targets continue to report unsupported points. No network use or change to Hebrew parsing.

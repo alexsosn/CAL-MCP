@@ -129,7 +129,15 @@ def test_the_two_etcbc_codes_differ() -> None:
     hebrew, syriac = _word('MLK">', S.ETCBC_HEBREW), _word('MLK">', S.ETCBC_SYRIAC)
     assert hebrew.candidates == ("mlk)",) and syriac.candidates == ("mlk:)",)
     assert _word("BA", S.ETCBC_HEBREW).candidates == ("ba",)
-    assert _word("BA", S.ETCBC_SYRIAC).omitted[0].name == "U+0733 SYRIAC ZQAPHA ABOVE"
+    for typed, expected in [
+        ("BA", "bA"),
+        ("BO", "b."),
+        ("B@", "ba"),
+        ("BE", "be"),
+        ("BI", "bi"),
+        ("BUW", "bw_"),
+    ]:
+        assert _word(typed, S.ETCBC_SYRIAC).candidates == (expected,)
 
 
 def test_codes_are_written_to_any_target() -> None:
@@ -205,19 +213,13 @@ SIGNS_WITHOUT_CAL_CODE = {
         "#": "COMBINING DOT BELOW",
         "^": "COMBINING DOT ABOVE",
         "^!": "SYRIAC TWO VERTICAL DOTS ABOVE",
-        "A": "SYRIAC ZQAPHA ABOVE",
         "A1": "SYRIAC ZQAPHA BELOW",
         "A2": "SYRIAC ZQAPHA DOTTED",
-        "O": "SYRIAC RWAHA",
-        "@": "SYRIAC PTHAHA ABOVE",
         "@1": "SYRIAC PTHAHA BELOW",
         "@2": "SYRIAC PTHAHA DOTTED",
-        "E": "SYRIAC RBASA ABOVE",
         "E1": "SYRIAC RBASA BELOW",
         "E2": "SYRIAC DOTTED ZLAMA HORIZONTAL",
-        "I": "SYRIAC HBASA ABOVE",
         "I1": "SYRIAC HBASA BELOW",
-        "U": "SYRIAC ESASA ABOVE",
         "U1": "SYRIAC ESASA BELOW",
         "#\\": "SYRIAC SUBLINEAR COLON SKEWED RIGHT",
         "=.": "FULL STOP",

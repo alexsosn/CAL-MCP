@@ -494,7 +494,7 @@ def test_one_letter_nabataean_and_palmyrene_words_still_offer_both_forms() -> No
     [
         ("ܗ̣ܘ", "U+0323 COMBINING DOT BELOW in ܗ̣ܘ"),
         ("ܡ̇ܠܟܐ", "U+0307 COMBINING DOT ABOVE in ܡ̇ܠܟܐ"),
-        ("ܡܰܠܟܐ", "U+0730 SYRIAC PTHAHA ABOVE in ܡܰܠܟܐ"),  # SEDRA's West Syriac vowels
+        ("ܡܲܠܟܐ", "U+0732 SYRIAC PTHAHA DOTTED in ܡܲܠܟܐ"),
         ("ܡܠܟܐ܆", "U+0706 SYRIAC COLON SKEWED LEFT in ܡܠܟܐ܆"),
         ("ܒܒܝܬ-ܠܚܡ", "U+002D HYPHEN-MINUS in ܒܒܝܬ-ܠܚܡ"),  # SyrNT compounds
         ("דמלכא,", "U+002C COMMA in דמלכא,"),  # Sefaria's running text
@@ -536,7 +536,7 @@ def test_every_reader_names_the_foreign_character(read: Callable[[str], object])
 
 
 def test_refused_syriac_marks_suggest_the_bare_word_without_applying_it() -> None:
-    for word in ("ܡ݀ܠܟܐ", "ܡܰܠܟܐ"):
+    for word in ("ܡ݀ܠܟܐ", "ܡܲܠܟܐ"):
         with pytest.raises(UnsupportedQueryError, match="Without its marks the word is ܡܠܟܐ,"):
             convert_script(word, target=S.HEBREW, strict=True)
 

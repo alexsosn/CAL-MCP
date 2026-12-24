@@ -174,7 +174,8 @@ mcp = CalMCPServer(
         "CAL code, transliteration and the Hebrew, Syriac, Paleo-Hebrew, Imperial Aramaic, "
         "Palmyrene, Nabataean, Hatran, Samaritan and Mandaic scripts (consonants, plus CAL's "
         "Jewish Aramaic vowel codes and dagesh to and from Hebrew points; ordered candidates; no "
-        "CAL request). For the ASCII codes of ETCBC's corpora and SEDRA, name the source. "
+        "CAL request). Name syriac_cal_code for pointed Syriac CAL input. "
+        "For the ASCII codes of ETCBC's corpora and SEDRA, name the source. "
         "Signs the target has no form for, such as accents, are left out and "
         "listed, and words that cannot be read have an error: if complete is false, tell the "
         "user what is missing. Its output is CAL-MCP's own conversion, never CAL's rendering, "
@@ -281,7 +282,8 @@ async def cal_convert_script(
     """Convert words or running text between CAL's scripts locally, without any CAL request.
 
     Every input is read into CAL-code letters and written into `target`. `source` is
-    detected when omitted, except CAL's Mandaic code and Mandaic transliteration
+    detected when omitted, except vocalized Syriac CAL code (use `syriac_cal_code`),
+    CAL's Mandaic code and Mandaic transliteration
     (`mandaic_cal_code`, `mandaic_transliteration`) and the ASCII codes of ETCBC's corpora
     (`etcbc_hebrew` for BHSA and the Targum, `etcbc_syriac` for the Peshitta and SyrNT) and
     of SEDRA (`sedra_ascii`), which must be named and are never written. The `glypho` text of
@@ -293,7 +295,7 @@ async def cal_convert_script(
     aleph and ayin are written, as in CAL's browser (the default), CAL's texts or the IPA.
 
     Signs without a form in the target are left out: accents, quotation marks and most other
-    punctuation, and vowels outside CAL code and Hebrew. `omitted_signs` lists each kind once
+    punctuation, and unsupported vowels. `omitted_signs` lists each kind once
     with the reason and the count; a word's `omitted` gives their places, with `sign` as the
     position in that list. A letter is never left out: a word with a letter that cannot be
     read or written has no candidates and an `error`. `complete` is true if nothing was left

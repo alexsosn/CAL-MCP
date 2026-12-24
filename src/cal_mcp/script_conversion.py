@@ -57,6 +57,7 @@ class ConversionScript(StrEnum):
     """Scripts and transliterations that ``cal_convert_script`` reads or writes."""
 
     CAL_CODE = "cal_code"
+    SYRIAC_CAL_CODE = "syriac_cal_code"
     MANDAIC_CAL_CODE = "mandaic_cal_code"
     UNICODE_TRANSLITERATION = "unicode_transliteration"
     MANDAIC_TRANSLITERATION = "mandaic_transliteration"
@@ -84,7 +85,12 @@ _ASCII_CODES = {
 # Read only and never auto-detected. A Mandaic word written to `cal_code` or
 # `unicode_transliteration` already uses CAL's Mandaic letters.
 SOURCE_ONLY_SCRIPTS = frozenset(
-    {ConversionScript.MANDAIC_CAL_CODE, ConversionScript.MANDAIC_TRANSLITERATION, *_ASCII_CODES}
+    {
+        ConversionScript.SYRIAC_CAL_CODE,
+        ConversionScript.MANDAIC_CAL_CODE,
+        ConversionScript.MANDAIC_TRANSLITERATION,
+        *_ASCII_CODES,
+    }
 )
 
 
@@ -192,6 +198,11 @@ _HEBREW_WAW = "ו"
 # prova.html also lists `:` among the Syriac diacritics, as syame.
 _SYAME = "syriac:syame"
 _SYRIAC_SYAME = "\u0308"  # COMBINING DIAERESIS, on the letter before it, as CAL writes it (R-114)
+# West Syriac in CAL's paired Philemon renderings. Unicode also has dedicated
+# qushshaya and rukkakha characters, which SEDRA uses in place of CAL's dots.
+_SYR_POINTS = {"a": "ܰ", "A": "ܳ", "e": "ܶ", "i": "ܺ", "u": "ܽ", ".": "ܿ", "_": "ܼ", ":": _SYRIAC_SYAME}
+_SYR_CODES = {v: k for k, v in _SYR_POINTS.items()} | {"݁": ".", "݂": "_"}
+_SYR_TOKEN = "west:"
 # Signs at the end of a word, with CAL's own characters for them (R-114).
 _SIGN_PREFIX = "sign:"
 _MAQAF = _SIGN_PREFIX + "+"
@@ -661,10 +672,10 @@ _SOURCE_TEXTS = {
     ConversionScript.SYRIAC: SourceText(
         name="Syriac",
         is_letter=_letter_in(("\u0700", "\u074f"), also=_SYRIAC_SUPERSCRIPT_ALAPH),
-        marks=frozenset(_SYRIAC_SYAME),
+        marks=frozenset(_SYR_CODES),
         end_signs=frozenset(_SYRIAC_END_SIGNS),
         reasons={"\u070f": "it is the Syriac abbreviation mark, which CAL-MCP does not convert"},
-        mark_reason="CAL-MCP does not convert Syriac vowels and points",
+        mark_reason="this mark has no verified West Syriac CAL mapping",
     ),
     ConversionScript.SAMARITAN: SourceText(
         name="Samaritan",
@@ -699,6 +710,8 @@ def _source_text(script: ConversionScript, value: str, *, named: bool) -> Source
     """What the reader of ``script`` takes from ``value``. A named source settles two signs that
     may otherwise be an aleph or ayin: CAL's `'`, and brackets in transliteration."""
 
+    if script is ConversionScript.SYRIAC_CAL_CODE:
+        script = ConversionScript.CAL_CODE
     text = _SOURCE_TEXTS[script]
     if named and script is ConversionScript.CAL_CODE:
         reason = "it is CAL's abbreviation sign, which CAL-MCP does not convert"
@@ -888,7 +901,7 @@ def convert_script(
                 f"the text contains a surrogate character: U+{ord(char):04X}"
             )
     target = _as_script(target, "target")
-    if target in _ASCII_CODES:
+    if target in _ASCII_CODES or target is ConversionScript.SYRIAC_CAL_CODE:
         raise UnsupportedQueryError(f"{target.value} is a source only: it is read, not written")
     if target in SOURCE_ONLY_SCRIPTS:
         raise UnsupportedQueryError(
@@ -1191,6 +1204,8 @@ def _parse(
         source = ConversionScript.PALEO_HEBREW
     if source is ConversionScript.PALEO_HEBREW:
         return source, _parse_paleo_hebrew(candidate)
+    if source is ConversionScript.SYRIAC_CAL_CODE:
+        return source, tuple(_west_code(word) for word in candidate.split())
     if source is ConversionScript.MANDAIC_CAL_CODE:
         return source, _parse_mandaic_cal_code(candidate)
     if source is ConversionScript.MANDAIC_TRANSLITERATION:
@@ -1773,33 +1788,88 @@ def _reading(
 
 
 def _has_syriac_signs(value: str) -> bool:
-    """Syriac letters with syame or CAL's final punctuation; other text is left to its reader."""
-
-    return any(char in _SYRIAC_END_SIGNS or char == _SYRIAC_SYAME for char in value) and any(
+    return any(char in _SYRIAC_END_SIGNS or char in _SYR_CODES for char in value) and any(
         _SOURCE_TEXTS[ConversionScript.SYRIAC].is_letter(char) for char in value
     )
 
 
-def _parse_syriac_with_signs(value: str, left_out: _LeftOut) -> tuple[_ParsedWord, ...]:
-    """Read Syriac letters through convert_to_cal_code, and the signs that CAL's own pages pair
-    with a code: syame and final punctuation (R-114)."""
+def _west_code(word: str) -> _ParsedWord:
+    """Read only explicitly named Syriac code. Tokens follow script order."""
+    body = word.rstrip("%,;")
+    parts: list[tuple[str, str, int]] = []
+    for index, char in enumerate(body):
+        if char in _SYRIAC:
+            parts.append((char, char, index))
+        elif char in "aAei.:_":
+            if char in "i_" and len(parts) >= 2 and parts[-1][1] == ("y" if char == "i" else "w"):
+                # The mater follows the vowel sign in Unicode. Keep CAL order in cal_code.
+                mater = parts.pop()
+                parts.append((char, _SYR_TOKEN + ("i" if char == "i" else "u"), index))
+                parts.append(mater)
+            else:
+                parts.append((char, _SYAME if char == ":" else _SYR_TOKEN + char, index))
+        else:
+            raise UnsupportedQueryError(f"Unverified Syriac CAL code {char!r} in {word}")
+    if not body:
+        raise UnsupportedQueryError("Syriac code needs a letter")
+    _check_west(parts, word)
+    reading = _reading(parts, {c: c for c in "%,;"}, word[len(body) :], len(body))
+    if "".join(_west_cal_order(reading.tokens)) != word:
+        raise UnsupportedQueryError(f"Vowel in {word} must follow its mater in CAL code")
+    return _ParsedWord(word, (word,), (replace(reading, cal_code=word),), ())
 
+
+def _check_west(parts: list[tuple[str, str, int]], word: str) -> None:
+    letter = ""
+    vowel = dot = syame = False
+    if (
+        len(parts) == 2
+        and parts[0][1] in {"w", "b", "l", "d", "k"}
+        and parts[1][1] == _SYR_TOKEN + "_"
+    ):
+        raise UnsupportedQueryError(f"{word} may be a bound form; its underscore is ambiguous")
+    letter_index = 0
+    for i, (_code, token, position) in enumerate(parts):
+        if token in _SYRIAC:
+            letter_index = i
+            letter = token
+            vowel = dot = False
+        elif not letter:
+            raise UnsupportedQueryError(f"Syriac point in {word} needs a preceding letter")
+        elif vowel and token in {_SYAME, _SYR_TOKEN + ".", _SYR_TOKEN + "_"}:
+            raise UnsupportedQueryError(f"Syriac points must precede the vowel in {word}")
+        elif token == _SYAME:
+            if syame:
+                raise UnsupportedQueryError(f"More than one syame in {word}")
+            syame = True
+        elif token in {_SYR_TOKEN + ".", _SYR_TOKEN + "_"}:
+            if dot or (
+                letter not in "bgdkpt" and not (letter == "h" and word[position] in {".", "ܿ"})
+            ):
+                raise UnsupportedQueryError(f"Unverified hard or soft point on {letter} in {word}")
+            dot = True
+        else:
+            if (
+                token == _SYR_TOKEN + "i"
+                and letter == "y"
+                and letter_index
+                and (i + 1 == len(parts) or parts[i + 1][1] != "y")
+            ):
+                raise UnsupportedQueryError(
+                    f"Hbasa on a medial yodh in {word} would move to the preceding letter"
+                )
+            if vowel:
+                raise UnsupportedQueryError(f"Two vowels on one letter in {word}")
+            vowel = True
+
+
+def _parse_syriac_with_signs(value: str, left_out: _LeftOut) -> tuple[_ParsedWord, ...]:
     words: list[_ParsedWord] = []
     for word in value.split():
         body = word.rstrip("".join(_SYRIAC_END_SIGNS))
-        letters = [index for index, char in enumerate(body) if char != _SYRIAC_SYAME]
+        letters = [index for index, char in enumerate(body) if char not in _SYR_CODES]
         if not letters:
             raise UnsupportedQueryError(f"{word} has no Syriac letter")
-        syame: set[int] = set()  # index in ``word``; each stands on the letter before it
-        for index, char in enumerate(body):
-            if char != _SYRIAC_SYAME:
-                continue
-            if index < letters[0]:
-                left_out.add(word, index, char, "it has no letter before it")
-            elif syame:
-                left_out.add(word, index, char, "its word has another syame, and one is read")
-            else:
-                syame.add(index)
         conversion = convert_to_cal_code(
             "".join(body[index] for index in letters), representation=InputRepresentation.SYRIAC
         )
@@ -1807,23 +1877,51 @@ def _parse_syriac_with_signs(value: str, left_out: _LeftOut) -> tuple[_ParsedWor
         readings: list[_Reading] = []
         for candidate in consonants.candidates:
             parts: list[tuple[str, str, int]] = []
-            for code, index in zip(candidate, letters, strict=True):
-                parts.append((code, code, index))
-                if index + 1 in syame:
-                    parts.append((":", _SYAME, index + 1))
-            readings.append(_reading(parts, _SYRIAC_END_SIGNS, word[len(body) :], len(body)))
+            syame = False
+            for index, char in enumerate(body[: letters[0]]):
+                left_out.add(word, index, char, "it has no letter before it")
+            for n, (letter, index) in enumerate(zip(candidate, letters, strict=True)):
+                parts.append((letter, letter, index))
+                end = letters[n + 1] if n + 1 < len(letters) else len(body)
+                # CAL places points and syame before vowels, including vowels
+                # carried by the next letter. Keep positions in the typed order.
+                positions = sorted(
+                    range(index + 1, end), key=lambda pos: _SYR_CODES[body[pos]] not in "._:"
+                )
+                for pos in positions:
+                    mark = _SYR_CODES[body[pos]]
+                    if mark == ":":
+                        if syame:
+                            left_out.add(
+                                word, pos, body[pos], "its word has another syame, and one is read"
+                            )
+                            continue
+                        syame = True
+                    if mark == "u" and body[end : end + 1] != "ܘ":
+                        raise UnsupportedQueryError(f"Esasa in {word} requires a following waw")
+                    parts.append((mark, _SYAME if mark == ":" else _SYR_TOKEN + mark, pos))
+            _check_west(parts, word)
+            reading = _reading(parts, _SYRIAC_END_SIGNS, word[len(body) :], len(body))
+            readings.append(replace(reading, cal_code="".join(_west_cal_order(reading.tokens))))
         words.append(
             _ParsedWord(
                 word,
-                tuple(reading.cal_code for reading in readings),
+                tuple(r.cal_code for r in readings),
                 tuple(readings),
-                tuple(
-                    replace(ambiguity, index=letters[ambiguity.index])
-                    for ambiguity in consonants.ambiguities
-                ),
+                tuple(replace(a, index=letters[a.index]) for a in consonants.ambiguities),
             )
         )
     return tuple(words)
+
+
+def _west_cal_order(tokens: tuple[str, ...]) -> list[str]:
+    codes = [_cal_code_of(t) for t in tokens]
+    for i, token in enumerate(tokens[:-1]):
+        if token == _SYR_TOKEN + "i" and tokens[i + 1] == "y":
+            codes[i : i + 2] = ["y", "i"]
+        elif token == _SYR_TOKEN + "u" and tokens[i + 1] == "w":
+            codes[i : i + 2] = ["w", "_"]
+    return codes
 
 
 def _reads_as_mandaic(value: str) -> bool:
@@ -2063,6 +2161,9 @@ def _sign_as_typed(token: str, typed: str) -> tuple[str, str]:
     place: part of a CAL code, or a Hebrew presentation form that holds the sign."""
 
     if typed.isascii():
+        if token.startswith(_SYR_TOKEN):
+            point = _SYR_POINTS[token[len(_SYR_TOKEN) :]]
+            return typed, f"CAL `{typed}` ({unicodedata.name(point)})"
         return _cal_code_of(token), _cal_sign_label(token)
     char = _HEBREW_SIGN_AS_TYPED.get(token, typed)
     return char, _describe_character(char)
@@ -2120,6 +2221,8 @@ def _render_letters(
     """Return (letter index, alternatives) per output slot, or raise _NoTargetLetterError."""
 
     slots: list[tuple[int, tuple[str, ...]]] = []
+    if target is ConversionScript.CAL_CODE and any(t.startswith(_SYR_TOKEN) for t in letters):
+        return [(i, (c,)) for i, c in enumerate(_west_cal_order(letters))]
     pointed = any(letter == _DAGESH or _is_vowel_token(letter) for letter in letters)
     last = _last_letters(letters)
     index = 0
@@ -2210,6 +2313,12 @@ def _render_letter(
 ) -> tuple[str, ...]:
     if target is ConversionScript.CAL_CODE:
         return (_cal_code_of(letter),)
+    if letter.startswith(_SYR_TOKEN):
+        if target is ConversionScript.SYRIAC:
+            return (_SYR_POINTS[letter[len(_SYR_TOKEN) :]],)
+        raise _NoTargetLetterError(
+            f"West Syriac point has no form in {_SCRIPT_DISPLAY_NAMES[target]}"
+        )
     if _is_vowel_token(letter):
         vowel = letter[len(_VOWEL_PREFIX) :]
         if target is ConversionScript.HEBREW:
