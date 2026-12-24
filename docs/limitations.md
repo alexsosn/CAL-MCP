@@ -83,7 +83,7 @@ See [Token analysis](tools/token-analysis.md#structured-analysis-with-your-own-c
 
 ## Script conversion is CAL-MCP's, not CAL's
 
-`cal_convert_script` (0.4.0 and later) rewrites text from one script or transliteration into another with CAL-MCP's own tables. It never contacts CAL, and its result is not CAL's rendering: to see how CAL itself writes a text in another script, use [`cal_text_page`](tools/texts.md) with `script`. It converts letters in every script, Hebrew pointing and selected West Syriac signs. Use `source="syriac_cal_code"` for CAL's vocalized Syriac. East Syriac vowels and ambiguous generic dots remain unsupported. A letter a script does not have, such as sin in Syriac, is never replaced by a near letter: that word is not converted. See [Script conversion](tools/script-conversion.md).
+`cal_convert_script` (0.4.0 and later) rewrites text from one script or transliteration into another with CAL-MCP's own tables. It never contacts CAL, and its result is not CAL's rendering: to see how CAL itself writes a text in another script, use [`cal_text_page`](tools/texts.md) with `script`. It converts letters in every script and Hebrew pointing. Version 0.5.0 adds selected West Syriac vowels and points. Use `source="syriac_cal_code"` for CAL's vocalized Syriac. East Syriac vowels and ambiguous generic dots remain unsupported. A letter a script does not have, such as sin in Syriac, is never replaced by a near letter: that word is not converted. See [Script conversion](tools/script-conversion.md).
 
 ## Static/legacy CAL documents are not wrapped automatically
 

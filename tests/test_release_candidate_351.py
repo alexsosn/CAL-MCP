@@ -238,3 +238,9 @@ def test_release_preparation_does_not_claim_publication_to_agents() -> None:
         assert verified is not None
         assert VERSION not in verified.group(0)
         assert "once the release record" in goals
+
+
+def test_west_syriac_support_is_versioned_separately():
+    assert "West Syriac" in _read("docs/index.md")
+    limits = _read("docs/limitations.md")
+    assert "0.5.0 adds" in limits and "syriac_cal_code" in limits
