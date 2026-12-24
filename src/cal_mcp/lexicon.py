@@ -545,6 +545,7 @@ _DIALECT_EXACT = frozenset(
 _DIALECT_PREFIXES = ("BA-", "JBA", "JPA", "OA-", "OfA-", "Qum", "Syr")
 _NOUN_POS_QUALIFIERS = frozenset({"c.", "coll.", "du.", "f.", "m.", "pl.", "sg.", "t."})
 _STEM_TOKENS = frozenset({"G", "D", "C", "N", "Gt", "Dt", "Ct", "Et", "It", "Š", "Št"})
+_MAX_BROWSE_PREFIX_CODEPOINTS = 32
 _MAX_AMBIGUOUS_BROWSE_PREFIXES = 8
 _MAX_AMBIGUOUS_QUERY_CANDIDATES = 64
 _DEDICATED_CAL_CODE_SEARCH_REPRESENTATIONS = frozenset(
@@ -1613,6 +1614,8 @@ def _browse_prefix(value: str) -> str:
     result: list[str] = []
     base_characters = 0
     for char in value:
+        if len(result) > _MAX_BROWSE_PREFIX_CODEPOINTS:
+            break
         if char in {"@", " "}:
             break
         if unicodedata.category(char).startswith("M"):
@@ -1627,6 +1630,7 @@ def _browse_prefix(value: str) -> str:
     # Text transcriptions permit editorial punctuation that is not a selector.
     if (
         not result
+        or len(result) > _MAX_BROWSE_PREFIX_CODEPOINTS
         or any(c.isascii() and not c.isalpha() and c not in ")($&+_.:" for c in result)
         or not any(c.isalpha() or c in ")($&+" for c in result)
     ):
