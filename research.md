@@ -2162,3 +2162,14 @@ The [API guide](https://cal.huc.edu/cal-api-guide.html), fetched 21:34:32 UTC (L
 ## R-119 — West Syriac CAL code and Unicode (2026-12-23, #422)
 
 Compared the ten shared tokens of the existing Philemon 1:1 fixtures `text_page_philemon_62057_current.html` and `text_page_philemon_62057_syriac_current.html` in both directions. The CAL-code fixture alone also contains verse 2, which cannot establish additional paired mappings. Vowels a, A, e, i correspond to U+0730, U+0733, U+0736, U+073A. In yi following a consonant the point precedes the yodh in script. In internal w_ the U+073D stands before waw. CAL's U+073F and U+073C correspond to period and underscore. The SEDRA observations in #422 use U+0741 and U+0742 for the hard and soft points. The existing 37-word paired Peshitta KWIC fixtures also show syame as U+0308 and lklh. with U+073F on he. Generic dots above and below lack a unique reading and East Syriac vowels have no verified pairs here. No new CAL text was fetched or copied.
+
+## R-120 — CAL-MCP v0.5.0 publication and installed-wheel checks (2026-12-24, #432–434)
+
+The [release workflow](https://github.com/alexsosn/CAL-MCP/actions/runs/51576896215) tested the tagged merge `8644349d63c0b1f38aa88b50cc68ead4553abd7c`. Both keyless API and script conversion checks passed with zero CAL attempts. The dependent, independent and representative batches passed 21, 13 and 13 cases in 21, 13 and 12 actual transport attempts respectively, each below the 25-attempt limit. The independent batch reported success for `token_analysis`.
+
+[PyPI](https://pypi.org/project/cal-mcp/0.5.0/) and the [GitHub Release](https://github.com/alexsosn/CAL-MCP/releases/tag/v0.5.0) reported the same SHA-256 digests as the local build of the identical tree.
+
+- `cal_mcp-0.5.0-py3-none-any.whl` — `63029b8f1898fa45f453cfa1e69bd9902798f20470fad81930c21f5e6dccc660`
+- `cal_mcp-0.5.0.tar.gz` — `49b20578dbeac8d99b4fa428ed5fe759cf0a3603cb73f72d8a8dcf6fec1d7a00`
+
+The PyPI description matched the tagged README. In a fresh Python 3.13 environment outside the checkout, the PyPI pin reported `cal-mcp 0.5.0`. The stdio client verified version 0.5.0, all 39 tool identities and the Comprehensive Aramaic Lexicon credit without invoking any CAL tool.
