@@ -63,6 +63,8 @@ def test_cals_peshitta_line_converts_to_cals_syriac_and_back() -> None:
     assert len(codes) == len(syriac) == 37
     assert {"b:ny", "s:pr)", "wpr:y$)", "hw,", "hww%", "lklh."} <= set(codes)
     for code, word in zip(codes, syriac, strict=True):
+        if code != "lklh.":  # The generic CAL reader does not interpret this Syriac dot.
+            assert word in _word(code, S.SYRIAC, source=S.CAL_CODE, strict=True).candidates
         assert word in _word(code, S.SYRIAC, source=S.SYRIAC_CAL_CODE, strict=True).candidates
         assert _word(word, strict=True).candidates == (code,)
 
