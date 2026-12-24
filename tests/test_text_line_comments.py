@@ -375,3 +375,38 @@ def test_unverified_citation_pairs_fail(source: str, translation: str) -> None:
     )
     with pytest.raises(TextParseError, match="citation spans"):
         _parse(_response("", body=body))
+
+
+@pytest.mark.parametrize(
+    ("old", "new"),
+    [
+        ('class="syr"', 'class="wrong" class="syr"'),
+        ("</span>&rlm;", "</span></span>&rlm;"),
+        ('</i> :<span class="syr">', ' :<span class="syr"></i>'),
+        ("king 0</span><br>", "</span>lost translation<br>"),
+        ("king 0</span><br>", "king 0<br>lost</span>"),
+        ('class="syr"', 'class="psyr"'),
+        ("<a href=", '<a href="https://invalid.example/" href='),
+        ("king 0</span>", "king 0</i></span>"),
+        ('class="syr"', 'class="uni"'),
+    ],
+)
+def test_bad_script_record_cannot_return_partial_results(old: str, new: str) -> None:
+    body = _script_comment(_COORDINATE, 2).body.decode()
+    assert old in body
+    with pytest.raises(TextParseError):
+        _parse(_response("", body=body.replace(old, new, 1)))
+
+
+def test_mixed_scripts_preserve_empty_translation_and_order() -> None:
+    body = (
+        _script_comment(_COORDINATE, 2)
+        .body.decode()
+        .replace('class="syr">ܡܠܟܐ', 'class=" mand ">ࡌࡋࡊࡀ', 1)
+        .replace("king 0", " ")
+    )
+    page = _parse(_response("", body=body))
+    assert [(r.source_text, r.translation) for r in page.records] == [
+        ("ࡌࡋࡊࡀ", None),
+        ("ܡܠܟܐ", "king 1"),
+    ]

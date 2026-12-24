@@ -35,6 +35,7 @@ _KNOWN_ERRORS = {
     "CAL line-comments summary contains no semantic records": "missing_records",
     "CAL line-comments empty marker conflicts with summary content": "empty_conflict",
     "CAL line-comments page contains no recognizable records": "unknown_records",
+    "CAL line-comments record has text outside citation spans": "record_text",
     "CAL line-comments record lacks one unique reference": "record_reference",
     "CAL line-comments record citation spans changed unexpectedly": "record_spans",
     "CAL line-comments record lacks one citation/entry break": "record_break",
@@ -105,10 +106,11 @@ class _SummaryTagOutline(HTMLParser):
             if len(self.tags) < 32:
                 self.tags.append(tag if tag in _ALLOWED_SUMMARY_TAGS else "other")
             if tag == "span":
-                tokens = (dict(attrs).get("class") or "").split()
+                tokens = [(value or "").strip() for name, value in attrs if name == "class"]
                 css_class = (
                     tokens[0]
-                    if len(tokens) == 1 and re.fullmatch(r"[A-Za-z][A-Za-z0-9_-]{0,31}", tokens[0])
+                    if len(tokens) == 1
+                    and tokens[0] in _LINE_COMMENT_SOURCE_CLASSES | {"rom", "uncertain"}
                     else "other"
                 )
                 if len(self.spans) < 6:

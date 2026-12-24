@@ -132,6 +132,8 @@ Each record also exposes `has_uncertain_reading: boolean`. This flag is `true` o
 
 CAL's exact `NO CITATIONS FOR THIS LINE ARE CURRENTLY BEING USED` state maps to `no_citations` with an empty record list. It does **not** map to `not_found`: current CAL returns the same state for a deliberately invalid coordinate, so this endpoint alone cannot prove whether the line exists.
 
+A blank translation span gives `translation: null`. A translation outside its span, a break inside the citation or duplicate link targets cause `parser_drift` for the whole page.
+
 Malformed response identity, contradictory empty-state/content combinations, structurally incomplete records, foreign or malformed entry links, repeated/empty lemma selectors, and unrecognized successful markup fail closed as parser drift. `cal_text_page` does not prefetch comments for any line.
 
 ## `cal_text_page`
