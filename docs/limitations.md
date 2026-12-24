@@ -1,6 +1,6 @@
 # Limitations
 
-CAL-MCP is a thin live adapter, not a local replacement for the Comprehensive Aramaic Lexicon. This page describes release 0.4.0; where an older release differs, the section says so.
+CAL-MCP is a thin live adapter, not a local replacement for the Comprehensive Aramaic Lexicon. This page describes release 0.5.0; where an older release differs, the section says so.
 
 ## CAL is a live upstream dependency
 
@@ -27,7 +27,7 @@ CAL-MCP intentionally does not provide:
 - hidden following of returned entry/context links;
 - a persistent CAL cache/database.
 
-Most public operations map to exactly one explicit CAL request. The documented bounded exception is `cal_lexicon_lookup`: a successful exact lookup normally uses two CAL requests (browser discovery followed by the selected entry fetch). Multi-stage workflows otherwise expose each stage as a separate caller-controlled tool.
+Most public operations map to exactly one explicit CAL request. The documented bounded exception is `cal_lexicon_lookup`: direct entry retrieval takes one request, while discovery can use up to eight prefixes and one entry. When `matches_complete` is false, more homographs may exist. Multi-stage workflows otherwise expose each stage as a separate caller-controlled tool.
 
 The shared HTTP client also applies finite timeouts, conservative concurrency/retries, same-origin/redirect boundaries, and a decoded-response size limit. See [Configuration](configuration.md).
 
@@ -83,7 +83,7 @@ See [Token analysis](tools/token-analysis.md#structured-analysis-with-your-own-c
 
 ## Script conversion is CAL-MCP's, not CAL's
 
-`cal_convert_script` (0.4.0 and later) rewrites text from one script or transliteration into another with CAL-MCP's own tables. It never contacts CAL, and its result is not CAL's rendering: to see how CAL itself writes a text in another script, use [`cal_text_page`](tools/texts.md) with `script`. It converts letters in every script, and vowels only between CAL code and Hebrew; Syriac vowels, and Syriac points other than syame, are left out and reported. A letter a script does not have, such as sin in Syriac, is never replaced by a near letter: that word is not converted. See [Script conversion](tools/script-conversion.md).
+`cal_convert_script` (0.4.0 and later) rewrites text from one script or transliteration into another with CAL-MCP's own tables. It never contacts CAL, and its result is not CAL's rendering: to see how CAL itself writes a text in another script, use [`cal_text_page`](tools/texts.md) with `script`. It converts letters in every script and Hebrew pointing. Version 0.5.0 adds selected West Syriac vowels and points. Use `source="syriac_cal_code"` for CAL's vocalized Syriac. East Syriac vowels and ambiguous generic dots remain unsupported. A letter a script does not have, such as sin in Syriac, is never replaced by a near letter: that word is not converted. See [Script conversion](tools/script-conversion.md).
 
 ## Static/legacy CAL documents are not wrapped automatically
 
@@ -93,7 +93,7 @@ This avoids tool proliferation and accidental content redistribution.
 
 ## Which release to install
 
-Install the current release, `cal-mcp==0.4.0`. Releases before 0.2.2 do not fully follow CAL's published access policy. A source checkout can contain changes that are in no release yet. See [Installation](installation.md).
+Install the current release, `cal-mcp==0.5.0`. Releases before 0.2.2 do not fully follow CAL's published access policy. A source checkout can contain changes that are in no release yet. See [Installation](installation.md).
 
 ## Agora is not part of the runtime
 

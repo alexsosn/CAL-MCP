@@ -1,4 +1,4 @@
-"""Release contract for v0.4.0, which adds local conversion between CAL's scripts.
+"""Release contract for v0.5.0, which extends the 39 existing tools.
 
 Pure local inspection: no CAL requests, no PyPI publication, no git tagging.
 """
@@ -18,7 +18,7 @@ from cal_mcp.release_surface import (
 
 ROOT = Path(__file__).resolve().parents[1]
 RELEASE_WORKFLOW = ROOT / ".github/workflows/release.yml"
-VERSION = "0.4.0"
+VERSION = "0.5.0"
 
 
 def _read(path: str) -> str:
@@ -36,20 +36,20 @@ def test_release_version_adds_one_tool_without_mutating_historical_surfaces() ->
     assert len(V04_PUBLIC_TOOLS) == 39
     assert V01_PUBLIC_TOOLS <= V02_PUBLIC_TOOLS <= V03_PUBLIC_TOOLS <= V04_PUBLIC_TOOLS
     assert {"cal_convert_script"} == V04_PUBLIC_TOOLS - V03_PUBLIC_TOOLS
-    # Tools on main after 0.4.0 are listed apart and are not part of the 0.4.0 surface.
+    # Tools on main after 0.5.0 are listed apart and are not part of the 0.5.0 surface.
     assert CURRENT_PUBLIC_TOOLS == V04_PUBLIC_TOOLS | UNRELEASED_PUBLIC_TOOLS
     assert not V04_PUBLIC_TOOLS & UNRELEASED_PUBLIC_TOOLS
 
 
 def test_documentation_describes_the_current_release() -> None:
     changelog = _read("CHANGELOG.md")
-    # 0.4.0 has its own dated heading above 0.3.0. Changes made on main since then go in an
+    # 0.5.0 has its own dated heading above 0.4.0. Changes made on main since then go in an
     # Unreleased section above it, which the checks below leave out.
-    assert re.search(r"^## 0\.4\.0 — \d{4}-\d{2}-\d{2} ", changelog, re.MULTILINE)
-    assert changelog.index("\n## 0.4.0 — ") < changelog.index("\n## 0.3.0 — ")
+    assert re.search(r"^## 0\.5\.0 — \d{4}-\d{2}-\d{2} ", changelog, re.MULTILINE)
+    assert changelog.index("\n## 0.5.0 — ") < changelog.index("\n## 0.4.0 — ")
     if "## Unreleased" in changelog:
-        assert changelog.index("\n## Unreleased") < changelog.index("\n## 0.4.0 — ")
-    section = changelog.split("\n## 0.4.0 — ", 1)[1].split("\n## ", 1)[0]
+        assert changelog.index("\n## Unreleased") < changelog.index("\n## 0.5.0 — ")
+    section = changelog.split("\n## 0.5.0 — ", 1)[1].split("\n## ", 1)[0]
     assert "cal_convert_script" in section
     assert "39" in section
 
@@ -226,10 +226,10 @@ def test_readme_gives_new_users_a_working_upgrade_and_key_setup() -> None:
 
 def test_release_preparation_does_not_claim_publication_to_agents() -> None:
     # PRODUCT_GOALS steers autonomous agents; it is not frozen into the package, so it must
-    # not call 0.4.0 verified or published until the release record confirms PyPI and GitHub.
+    # not call 0.5.0 verified or published until the release record confirms PyPI and GitHub.
     checklist = _read("wiki/release-checklist.md")
     goals = _read("PRODUCT_GOALS.md")
-    marker = "**Preparation, 2026-12-11: v0.4.0.**"
+    marker = "**Preparation, 2026-12-23: v0.5.0.**"
     assert marker in checklist
     if "**Release record" not in checklist.split(marker, 1)[0]:
         assert re.search(rf"published v?{re.escape(VERSION)}", goals, re.IGNORECASE) is None
@@ -238,3 +238,9 @@ def test_release_preparation_does_not_claim_publication_to_agents() -> None:
         assert verified is not None
         assert VERSION not in verified.group(0)
         assert "once the release record" in goals
+
+
+def test_west_syriac_support_is_versioned_separately():
+    assert "West Syriac" in _read("docs/index.md")
+    limits = _read("docs/limitations.md")
+    assert "0.5.0 adds" in limits and "syriac_cal_code" in limits

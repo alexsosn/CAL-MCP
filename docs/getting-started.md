@@ -1,6 +1,6 @@
 # Getting started
 
-You don't call these tools yourself: ask your assistant in plain language. The calls below show what it does, so you can follow and check its steps. This guide describes CAL-MCP 0.4.0; to set it up, see [Installation](installation.md).
+You don't call these tools yourself: ask your assistant in plain language. The calls below show what it does, so you can follow and check its steps. This guide describes CAL-MCP 0.5.0; to set it up, see [Installation](installation.md).
 
 Each tool call is one research step. Start with the narrowest step that answers the question, and pass an identifier CAL returned to a second tool only when you need the next layer of context. [CAL identifiers](concepts/cal-identifiers.md) explains the identifiers.
 
@@ -12,7 +12,7 @@ Use `cal_lexicon_lookup` when you already have an Aramaic form/root/headword or 
 cal_lexicon_lookup(query="br")
 ```
 
-If CAL returns several lemma choices, choose one returned `lemma_key` explicitly rather than guessing a preferred analysis. A follow-up exact lookup may then use that key.
+If CAL returns several lemma choices, choose one returned `lemma_key` explicitly rather than guessing a preferred analysis. For example, call `cal_lexicon_lookup(lemma_key="br N")`. When `matches_complete` is false, more matches may exist.
 
 See [Lexicon](tools/lexicon.md) and [Input and transliteration](concepts/input-and-transliteration.md).
 

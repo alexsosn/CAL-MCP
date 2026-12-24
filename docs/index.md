@@ -2,7 +2,7 @@
 
 CAL-MCP lets your AI assistant use the [Comprehensive Aramaic Lexicon (CAL)](https://cal.huc.edu/). The assistant asks CAL for what you need and passes on CAL's answer, together with the CAL page it came from and when it was retrieved. CAL-MCP does not copy or store CAL's data, and it does not change CAL's answers.
 
-This documentation describes CAL-MCP **0.4.0**, which has 39 tools. Install it from [PyPI](https://pypi.org/project/cal-mcp/0.4.0/) (see [Installation](installation.md)); the [release notes](https://github.com/alexsosn/CAL-MCP/releases/tag/v0.4.0) and the [changelog](../CHANGELOG.md) list what each version added.
+This documentation describes CAL-MCP **0.5.0**, which has 39 tools. Install it from [PyPI](https://pypi.org/project/cal-mcp/0.5.0/) (see [Installation](installation.md)); the [release notes](https://github.com/alexsosn/CAL-MCP/releases/tag/v0.5.0) and the [changelog](../CHANGELOG.md) list what each version added.
 
 ## Start here
 
@@ -44,7 +44,7 @@ This documentation describes CAL-MCP **0.4.0**, which has 39 tools. Install it f
 | CAL research area | Status | Tools |
 | --- | --- | --- |
 | Turn Aramaic typed in a script or in transliteration into CAL code | **Local** | [`cal_convert_to_code`](concepts/input-and-transliteration.md); makes no CAL request |
-| Rewrite words or text from one script or transliteration into another: Hebrew, Syriac, Mandaic, Paleo-Hebrew, Imperial Aramaic, Palmyrene, Nabataean, Hatran, Samaritan, CAL code, transliteration | **Local; new in 0.4.0** | [`cal_convert_script`](tools/script-conversion.md); vowels convert between CAL code and Hebrew; every possible spelling and every sign left out is listed; labelled as CAL-MCP's conversion, not CAL's rendering, and makes no CAL request |
+| Rewrite words or text from one script or transliteration into another: Hebrew, Syriac, Mandaic, Paleo-Hebrew, Imperial Aramaic, Palmyrene, Nabataean, Hatran, Samaritan, CAL code, transliteration | **Local** | [`cal_convert_script`](tools/script-conversion.md); Hebrew pointing and supported West Syriac signs convert to and from CAL code; every possible spelling and every sign left out is listed; labelled as CAL-MCP's conversion, not CAL's rendering, and makes no CAL request |
 | Look up a word, root, headword or form; browse the lexicon by its first letters; open the passage behind a citation | **Available** | [`cal_lexicon_lookup`, `cal_lexicon_citation_context`](tools/lexicon.md) and [`cal_lexicon_browse`](tools/lexicon-browse.md); browsing returns one CAL page at a time |
 | English gloss, specialised gloss-field and citation-text search | **Available** | [`cal_gloss_search`, `cal_gloss_field`, `cal_citation_text_search`](tools/search.md) |
 | Find texts, including the Onkelos/Jonathan and Mandaic catalogues; search texts by topic; read a page in a chosen script; see a text's source and edition; read line comments and translations | **Available** | [`cal_text_catalogue`, `cal_text_search`, `cal_text_information`, `cal_text_page`, `cal_text_line_comments`](tools/texts.md) |
