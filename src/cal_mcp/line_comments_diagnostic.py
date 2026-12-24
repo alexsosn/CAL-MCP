@@ -1,4 +1,4 @@
-"""Opt-in two-request CAL line-comment structure diagnostic for issue #343.
+"""Opt-in two-request CAL line-comment structure diagnostic for issues #343 and #436.
 
 Never archive/print upstream HTML, lexical data, citation text or arbitrary errors.
 Normal test/CI imports do not make CAL requests; only the module CLI does.
@@ -20,6 +20,7 @@ from cal_mcp.client import (
     CalUpstreamError,
 )
 from cal_mcp.texts import (
+    _LINE_COMMENT_SOURCE_CLASSES,
     _LINE_COMMENTS_EMPTY_MARKER,
     TextParseError,
     TextService,
@@ -51,7 +52,14 @@ _KNOWN_ERRORS = {
     "CAL line-comments record closes with unfinished semantic markup": "unfinished_record",
     "CAL line-comments page ends with unfinished semantic markup": "unfinished_page",
 }
-_ALLOWED_EVENTS = {"reference", "span:heb", "span:rom", "br", "anchor", "gloss"}
+_ALLOWED_EVENTS = {
+    "reference",
+    *(f"span:{css}" for css in _LINE_COMMENT_SOURCE_CLASSES),
+    "span:rom",
+    "br",
+    "anchor",
+    "gloss",
+}
 _COORD_RE = re.compile(r"[0-9A-Za-z]{1,64}\Z")
 
 

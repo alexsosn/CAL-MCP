@@ -2173,3 +2173,16 @@ The [release workflow](https://github.com/alexsosn/CAL-MCP/actions/runs/51576896
 - `cal_mcp-0.5.0.tar.gz` — `49b20578dbeac8d99b4fa428ed5fe759cf0a3603cb73f72d8a8dcf6fec1d7a00`
 
 The PyPI description matched the tagged README. In a fresh Python 3.13 environment outside the checkout, the PyPI pin reported `cal-mcp 0.5.0`. The stdio client verified version 0.5.0, all 39 tool identities and the Comprehensive Aramaic Lexicon credit without invoking any CAL tool.
+
+## R-121 — Script classes on line comments (2026-12-24, #436)
+
+A researcher following a line to its lexical evidence could receive parser drift on a valid CAL page. Four bounded, user-requested comment.php checks returned HTTP 200. No citation content was saved.
+
+| Text | Coordinate | Records | Source and translation classes |
+| --- | --- | ---: | --- |
+| IshGen 3:9 | `6310100309` | 4 | `syr`, `rom` |
+| IshGen 3:11 | `6310100311` | 1 | `syr`, `rom` |
+| Mandaic 74401/12 | `74401120782` | 2 | `mand`, `rom` |
+| CPA 55430 | `5543018807` | 1 | `ssyr`, `rom` |
+
+The last two coordinates came from the respective text pages. The first CPA comment request timed out. A separate connection returned the observed structure. These samples establish individual layouts, not an exhaustive CAL class inventory. Keep the existing Hebrew and nested uncertain Roman cases. Accept only the observed source classes followed by `rom`, sharing the source list with the structural diagnostic. Test order, preservation of Unicode and provenance, unknown pairs and the one-request boundary using synthetic records. Verify the four coordinates through the installed server.

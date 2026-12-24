@@ -90,6 +90,8 @@ _TEXT_SEARCH_EMPTY_ECHO_RE = re.compile(
 _TEXT_SEARCH_REJECTED_RE = re.compile(r'"(.*?)" is not a valid search string')
 _TEXT_INFORMATION_HEADING = "Text Information"
 _TEXT_INFORMATION_MISSING_MARKER = "No information on record for this text."
+# Observed comment.php source spans, independent of text-page cset selectors.
+_LINE_COMMENT_SOURCE_CLASSES = frozenset({"heb", "syr", "mand", "ssyr"})
 _LINE_COMMENTS_EMPTY_MARKER = "NO CITATIONS FOR THIS LINE ARE CURRENTLY BEING USED"
 _LINE_COMMENTS_IGNORED_TAGS = frozenset({"script", "style"})
 _JERUSALEM_TALMUD_FILE_ID = "53300"
@@ -637,7 +639,12 @@ def _parse_line_comment_record(
         raise TextParseError("CAL line-comments record lacks one unique reference")
     classes = [span_class for span_class, _parts in builder.spans]
     if not (
-        (classes == ["heb", "rom"] and not builder.uncertain_wrapper_seen)
+        (
+            len(classes) == 2
+            and classes[0] in _LINE_COMMENT_SOURCE_CLASSES
+            and classes[1] == "rom"
+            and not builder.uncertain_wrapper_seen
+        )
         or (classes == ["rom", "rom"] and builder.uncertain_wrapper_seen)
     ):
         raise TextParseError("CAL line-comments record citation spans changed unexpectedly")
