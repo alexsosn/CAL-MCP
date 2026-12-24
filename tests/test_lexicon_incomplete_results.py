@@ -402,3 +402,20 @@ async def test_rejected_selection_distinguishes_live_and_cached_browse(query):
                 await LexiconLookupService(client).lookup(query, lemma_key="br N")
             error = classify_public_tool_error("cal_lexicon_lookup", caught.value)
             assert error.upstream_reached is reached
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("key", [" br N", "br N "])
+async def test_exact_key_never_silently_trims_input(key):
+    async def transport(request, config):
+        pytest.fail("unexpected request")
+
+    async with CalHttpClient(transport=transport) as client:
+        with pytest.raises(CalInputError, match="lemma_key"):
+            await LexiconLookupService(client).lookup(lemma_key=key)
+
+
+def test_native_prefix_limits_include_combining_marks():
+    assert _browse_prefix("מ" + "ִ" * 31) == "מ" + "ִ" * 31
+    with pytest.raises(CalInputError):
+        _browse_prefix("מ" + "ִ" * 32)

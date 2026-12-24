@@ -43,7 +43,7 @@ cal_lexicon_lookup(lemma_key="mn@(lm X")
 cal_lexicon_lookup(query="mn@(lm", lemma_key="mn@(lm X")
 ```
 
-A key can contain up to 256 characters. Separate nonempty components with `@`, keep any bound-form underscore at the end of its component and preserve the original homograph and suffix. CAL's `+` in a key matches `T` (ṭ) in a query. The entry request keeps the key spelling.
+A key can contain up to 256 characters without surrounding spaces. Separate nonempty components with `@`, keep any bound-form underscore at the end of its component and preserve the original homograph and suffix. CAL's `+` in a key matches `T` (ṭ) in a query. The entry request keeps the key spelling.
 
 Both examples open the [CAL entry](https://cal.huc.edu/cal_entry_web.php?lemma=mn%40%28lm+X) in one request on a cache miss. This works even if the entry is several pages into a prefix. A key alone is recorded verbatim in both query fields. Direct lookup has no browse prefixes or continuations. Its `matches` row comes from the entry header, so browse-only aliases and vowel-class formatting may differ.
 
@@ -80,7 +80,7 @@ Therefore:
 
 For finite encoding ambiguity, all complete CAL-code candidates are derived **before** network access. They are grouped by browser prefix. At most eight unique browser-prefix requests are permitted per public lookup; exceeding that cap raises before the first CAL request. Ambiguity occurring after the three-symbol browser prefix therefore adds no request. After browser aggregation the adapter fetches at most one selected entry, so the absolute ambiguity-aware bound is eight browser requests plus one entry request.
 
-For CAL multiword browser input, lookup stops its initial browser prefix at CAL's `@` separator or a word boundary rather than sending that separator as an extra consonant. When CAL itself returns a machine lemma key containing `@`, an exact complete-key comparison can match either the literal `@` or a space-separated query. This matches **only an actual returned CAL key**; the local converter still does not invent `@` when given spaces. Combining marks do not consume an additional browser-symbol slot.
+For CAL multiword browser input, lookup stops its initial browser prefix at CAL's `@` separator or a word boundary rather than sending that separator as an extra consonant. When CAL itself returns a machine lemma key containing `@`, an exact complete-key comparison can match either the literal `@` or a space-separated query. This matches **only an actual returned CAL key**; the local converter still does not invent `@` when given spaces. Combining marks do not consume an additional browser-symbol slot. CAL-MCP limits the full lookup prefix to 32 Unicode code points including all marks.
 
 ## Result states
 
