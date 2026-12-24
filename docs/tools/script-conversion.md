@@ -27,7 +27,7 @@ cal_convert_script(value, target, source=None, transliteration_style=None, stric
 
 - `value` — one or more words, or a piece of text with its vowels, accents and punctuation (see [Running text](#running-text)). Give Aramaic words only: Roman words without a named `source` are read as CAL code where they fit, so English words are converted too.
 - `target` — the script or transliteration to write.
-- `source` — what `value` is written in. Leave it out to detect it. CAL's Mandaic code and Mandaic transliteration (see [Mandaic](#mandaic)) and the ASCII codes of ETCBC and SEDRA (see [ETCBC and SEDRA codes](#etcbc-and-sedra-codes)) are not detected and must be named.
+- `source` — what `value` is written in. Leave it out to detect it. Always name `syriac_cal_code` for [pointed Syriac CAL input](#west-syriac-vowels-and-points). CAL's Mandaic code and Mandaic transliteration (see [Mandaic](#mandaic)) and the ASCII codes of ETCBC and SEDRA (see [ETCBC and SEDRA codes](#etcbc-and-sedra-codes)) are not detected and must be named.
 - `transliteration_style` — how the `unicode_transliteration` target writes aleph and ayin (see [Transliteration styles](#transliteration-styles)). Any other target refuses it.
 - `strict` — by default everything that can be converted is converted, and the rest is reported. With `strict=True` the call fails at the first sign or word that cannot be converted.
 
@@ -164,7 +164,7 @@ Four things to know, because the text alone does not decide them:
 
 ## Vowels
 
-Vowels and dagesh convert between CAL code and Hebrew only; any other target leaves them out and reports them. CAL's coding page ([prova.html](https://cal.huc.edu/prova.html)) names eleven Jewish Aramaic vowel codes, and each has exactly one Unicode Hebrew point of the same name. CAL's own pointed text pages (CAL code and Hebrew of the same verses) fix three more: dagesh, šureq and plene holem.
+Jewish Aramaic vowels and dagesh convert between CAL code and Hebrew only; any other target leaves them out and reports them. CAL's coding page ([prova.html](https://cal.huc.edu/prova.html)) names eleven Jewish Aramaic vowel codes, and each has exactly one Unicode Hebrew point of the same name. CAL's own pointed text pages (CAL code and Hebrew of the same verses) fix three more: dagesh, šureq and plene holem.
 
 | CAL code | Vowel or sign | Hebrew |
 | --- | --- | --- |
@@ -247,7 +247,7 @@ Use `cal_convert_script(value="ܐܰܣܺܝܪܶܗ", target="cal_code")` for `)asyi
 | `.` and `_` | U+073F and U+073C | CAL's points on bgdkpt. SEDRA's U+0741 and U+0742 are also accepted. CAL also shows a dot above he in `lklh.` |
 | `:` | U+0308 | Syame. In this source `:a`, `:A` and `:e` give syame and a vowel. No verified West Syriac mapping for `:o` |
 
-The paired Philemon fragments establish the vowel spellings. CAL writes points and syame before vowels. A ḥbasa on a medial yodh that would move to another letter on reading back is refused. Generic U+0307 and U+0323 cannot reliably identify hard and soft points. East Syriac vowel signs have no verified mapping here. Unsupported signs are reported as omissions when the word can still be read. Invalid combinations give word errors. Use `strict=True` to stop at the first loss.
+The paired Philemon fragments establish the vowel spellings. Write points and syame before vowels in `syriac_cal_code`. Put `i` after its yodh. The converter refuses a spelling that would silently move a vowel when read back. Standalone `b_`, `d_`, `k_`, `l_` and `w_` can be bound forms, so those ambiguous codes are refused in both directions. The dot on he is attested as U+073F, not as U+0741. A ḥbasa on a medial yodh that would move to another letter on reading back is refused. Generic U+0307 and U+0323 cannot reliably identify hard and soft points. East Syriac vowel signs have no verified mapping here. Unsupported signs are reported as omissions when the word can still be read. Invalid combinations give word errors. Use `strict=True` to stop at the first loss.
 
 Christian Palestinian Aramaic is written with Syriac letters plus ܧ (U+0727 SYRIAC LETTER REVERSED PE) for emphatic p. CAL's browser table writes CAL `P` as ܧ, so `P` converts to and from Syriac.
 
@@ -294,10 +294,10 @@ The tool reads text copied from these sources. Pass their Unicode text without a
 
 | Source | What converts | What is left out or not converted |
 | --- | --- | --- |
-| ETCBC corpora (BHSA, Peshitta, SyrNT, DSS, Targum, Samaritan Pentateuch), as Text-Fabric and Agora's Context-Fabric plugin serve them | the Unicode text as stored, with vowels, dagesh, maqaf, sof pasuq and syame | accents and meteg; Syriac points other than syame; DSS words with an editorial sign between letters |
+| ETCBC corpora (BHSA, Peshitta, SyrNT, DSS, Targum, Samaritan Pentateuch), as Text-Fabric and Agora's Context-Fabric plugin serve them | the Unicode text as stored, with vowels, dagesh, maqaf, sof pasuq and syame | accents and meteg; generic single dots and unverified East Syriac signs; DSS words with an editorial sign between letters |
 | Sefaria | Hebrew-script text with vowels, dagesh, maqaf and sof pasuq | accents, punctuation and quotation marks; a word that touches an HTML tag (remove the tags first) |
-| SEDRA | the letters of `syriac` and `western` | the Syriac vowels and points of `western` |
-| SIMTHO | letters, syame and final punctuation | the other points and punctuation |
+| SEDRA | letters, verified West Syriac vowels and dedicated hard and soft points | unsupported signs and ambiguous standalone bound forms |
+| SIMTHO | letters, syame, supported West Syriac signs and final punctuation | generic single dots and other punctuation |
 
 ### ETCBC and SEDRA codes
 
