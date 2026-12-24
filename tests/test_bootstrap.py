@@ -25,7 +25,7 @@ async def _assert_public_tools(client: Client) -> None:
 
     lexicon_schema = tools["cal_lexicon_lookup"].input_schema
     assert set(lexicon_schema["properties"]) == {"query", "lemma_key"}
-    assert lexicon_schema["required"] == ["query"]
+    assert lexicon_schema.get("required", []) == []
 
     gloss_schema = tools["cal_gloss_search"].input_schema
     assert set(gloss_schema["properties"]) == {"query", "all_glosses"}

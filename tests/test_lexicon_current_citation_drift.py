@@ -67,11 +67,6 @@ async def test_current_structural_citations_preserve_three_items_without_hidden_
     assert transport.requests == [
         CalRequest(
             method="GET",
-            path="browseSKEYheaders.php",
-            params=(("first3", '"br"'),),
-        ),
-        CalRequest(
-            method="GET",
             path="cal_entry_web.php",
             params=(("lemma", "br N"),),
         ),

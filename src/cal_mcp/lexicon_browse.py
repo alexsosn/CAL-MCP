@@ -11,9 +11,11 @@ from cal_mcp.lexicon import (
     LemmaRef,
     LexiconParseError,
     _browse_has_explicit_no_match,
+    _browse_prefix,
     _is_lemma_entry_href,
     _lemma_key_from_href,
     _lemma_to_dict,
+    _lookup_conversion,
     _parse_lines,
     _parse_row_lemma_header,
 )
@@ -21,8 +23,10 @@ from cal_mcp.normalization import (
     AmbiguousQueryError,
     CalCodeConversion,
     InputRepresentation,
+    NormalizationStrategy,
     UnsupportedQueryError,
     convert_to_cal_code,
+    normalize_query,
 )
 
 _BROWSE_PATH = "browseSKEYheaders.php"
@@ -227,7 +231,24 @@ class LexiconBrowseService:
         representation: InputRepresentation | None = None,
         continuation: str | None = None,
     ) -> LexiconBrowseResult:
-        conversion, normalized_prefix = _prepare_prefix(prefix, representation)
+        try:
+            conversion, normalized_prefix = _prepare_prefix(prefix, representation)
+            source = conversion.representation
+            strategy = conversion.strategy.value
+        except (UnsupportedQueryError, AmbiguousQueryError):
+            if continuation is None:
+                raise
+            # The cursor alone selects the next page. A lookup prefix may contain
+            # pointing, or be ambiguous in isolation when later marks are absent.
+            origin = normalize_query(prefix, representation=representation)
+            if origin.representation not in _ALLOWED_REPRESENTATIONS or (
+                _browse_prefix(prefix) != prefix or prefix != prefix.strip()
+            ):
+                raise
+            _lookup_conversion(prefix, origin)
+            normalized_prefix = prefix
+            source = origin.representation
+            strategy = NormalizationStrategy.PASS_THROUGH.value
         if continuation is None:
             request = CalRequest(
                 method="GET",
@@ -260,8 +281,8 @@ class LexiconBrowseService:
                 operation="lexicon_browse",
                 original_prefix=prefix,
                 normalized_prefix=normalized_prefix,
-                representation=conversion.representation.value,
-                conversion_strategy=conversion.strategy.value,
+                representation=source.value,
+                conversion_strategy=strategy,
                 continuation=continuation,
             ),
         )

@@ -220,9 +220,9 @@ async def test_lookup_entry_drift_names_the_entry_page_not_the_browse_page(
     assert result.structured_content is not None
     error = result.structured_content["error"]
     assert error["kind"] == "parser_drift", error
-    assert len(requested) == 2
-    assert "cal_entry_web.php" in requested[1]
-    assert error["source_url"] == requested[1]
+    assert len(requested) == 1
+    assert "cal_entry_web.php" in requested[0]
+    assert error["source_url"] == requested[0]
 
 
 @pytest.mark.anyio

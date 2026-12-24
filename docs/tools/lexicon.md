@@ -21,7 +21,7 @@ The conversion is table-driven and grows only after script-specific research and
 ## Lookup tool
 
 ```text
-cal_lexicon_lookup(query, lemma_key=None)
+cal_lexicon_lookup(query=None, lemma_key=None)
 ```
 
 ### `query`
@@ -36,15 +36,36 @@ When the input contains a researched finite orthographic ambiguity, lookup gener
 
 ### `lemma_key`
 
-Optional exact CAL lemma key used only to disambiguate candidates returned for the same query.
+Pass at least one of `query` and `lemma_key`. For a known CAL entry use the key exactly as returned, including case, homograph number and suffix.
 
-Do not invent this value. If a lookup returns `status: "ambiguous"`, select one of the returned `matches[].lemma_key` values and repeat the same query with that key. A key that is not among the current query's matching candidates is rejected.
+```python
+cal_lexicon_lookup(lemma_key="mn@(lm X")
+cal_lexicon_lookup(query="mn@(lm", lemma_key="mn@(lm X")
+```
+
+A key can contain up to 256 characters without surrounding spaces. Separate nonempty components with `@`, keep any bound-form underscore at the end of its component and preserve the original homograph and suffix. CAL's `+` in a key matches `T` (ṭ) in a query. The entry request keeps the key spelling.
+
+Both examples open the [CAL entry](https://cal.huc.edu/cal_entry_web.php?lemma=mn%40%28lm+X) in one request on a cache miss. This works even if the entry is several pages into a prefix. A key alone is recorded verbatim in both query fields. Direct lookup has no browse prefixes or continuations. Its `matches` row comes from the entry header, so browse-only aliases and vowel-class formatting may differ.
+
+With both inputs the direct path applies when a converted spelling matches the key before its homograph and suffix, allowing spaces for `@`. Other spellings, including aliases, still need evidence from CAL's bounded search. A complete list that excludes the key, even an empty list, fails validation. If the page ends early, use the known entry key alone to open it without testing an alias.
+
+#### Which key opens an entry?
+
+| Result | Selector for `cal_lexicon_lookup(lemma_key=...)` |
+| --- | --- |
+| Browse | `rows[].lemma.lemma_key` for entries or `target_lemma_key` for arrows |
+| Lexicon | `matches[].lemma_key` or a non-null `entry.derivatives[].lemma_key` |
+| Gloss search | `matches[].lemma_key` from the linked row |
+| Token analysis | `candidates[].lemma.lemma_key` for the linked target. Keep `analyzed_lemma_key` for the analysis |
+| JSON word analysis | Use the returned lexical `lookup_key` or explicit redirect target. Never construct it from the grammatical label |
+| Text concordance | A non-null `lemma_key` can be tried directly, including observed capitals in names. A concordance row alone cannot establish entry availability. KWIC retains its own restrictions |
+| Targum reflex examples | Use `entry_lemma_key` for the article and `lemma_key` for repeating the reflex request. For example, CAL can link `hpk V04` to `hpk V` |
 
 CAL endpoint names, DOM structure, and PHP form parameters are not part of the MCP contract.
 
 ## Lookup behavior
 
-For deterministic input a lookup uses the minimum bounded CAL flow needed by the current public lexicon interface:
+For deterministic input without a direct key, discovery uses the minimum bounded CAL flow needed by the current public lexicon interface:
 
 1. one lexicon-browser request using at most the first three normalized browser symbols;
 2. exact matching against CAL headwords and aliases returned by that bounded browser page. CAL shows a verb's root in uppercase on those rows (`KTB`, `ˁHR`), so a verb row (lemma key ending ` V`) whose headword is entirely uppercase also matches its lowercase form, and `ktb` finds both `ktb V` and `ktb N`. Matching is otherwise case-sensitive, and `matches` keep CAL's displayed headwords;
@@ -59,11 +80,11 @@ Therefore:
 
 For finite encoding ambiguity, all complete CAL-code candidates are derived **before** network access. They are grouped by browser prefix. At most eight unique browser-prefix requests are permitted per public lookup; exceeding that cap raises before the first CAL request. Ambiguity occurring after the three-symbol browser prefix therefore adds no request. After browser aggregation the adapter fetches at most one selected entry, so the absolute ambiguity-aware bound is eight browser requests plus one entry request.
 
-For CAL multiword browser input, lookup stops its initial browser prefix at CAL's `@` separator or a word boundary rather than sending that separator as an extra consonant. When CAL itself returns a machine lemma key containing `@`, an exact complete-key comparison can match either the literal `@` or a space-separated query. This matches **only an actual returned CAL key**; the local converter still does not invent `@` when given spaces. Combining marks do not consume an additional browser-symbol slot.
+For CAL multiword browser input, lookup stops its initial browser prefix at CAL's `@` separator or a word boundary rather than sending that separator as an extra consonant. When CAL itself returns a machine lemma key containing `@`, an exact complete-key comparison can match either the literal `@` or a space-separated query. This matches **only an actual returned CAL key**; the local converter still does not invent `@` when given spaces. Combining marks do not consume an additional browser-symbol slot. CAL-MCP limits the full lookup prefix to 32 Unicode code points including all marks.
 
 ## Result states
 
-Every normal lookup result has a `status` field.
+Every normal lookup result has a `status` field. `matches_complete` is false when any searched page has a continuation. A `found` result with `matches_complete: false` can have additional homographs. A direct lookup is complete for the requested identifier only. It never proves uniqueness of a spelling.
 
 ### `found`
 
@@ -73,7 +94,7 @@ The entry preserves, where present:
 
 - CAL lemma key;
 - headword variants and pronunciation;
-- part of speech and entry gloss, including compound/current CAL abbreviations and CAL's literal trailing uncertainty marker (for example `n.f.?`) and parenthesized secondary gender (for example `n.m.(f.)`, `n.f./(m.)`) rather than a small closed local POS vocabulary. On an exact entry, CAL renders a verb's vowel class as the vocalized form, so it is returned as `pronunciation` (for example `vb.` with `a/u`). Browse and search rows mark it inside the part of speech (`vb. a/u`). Lookup `matches`, including ambiguous candidates, are browse rows, so a found verb shows `vb. a/u` in `matches` and `vb.` with pronunciation `a/u` in `entry.lemma`. CAL's current entry page marks each header field in a `lemma-header` block: headwords, an optional parenthesized vocalization, an optional part of speech, and the gloss. CAL-MCP reads those fields directly. When CAL renders no part-of-speech field, as for `$yp#2 N` ("a type of marsh reed"), `part_of_speech` is `null`. Any other header shape (an unknown or duplicate field, stray text, an empty field) fails as `parser_drift`; a later line is never taken as the header. Pages in the older layout without that block must start with the header line, apart from the document title. Their header is still read with the text grammar, so a malformed older header whose first line happens to look like `<words> <abbrev.> <text>` cannot be distinguished from a real one;
+- part of speech and entry gloss, including compound/current CAL abbreviations and CAL's literal trailing uncertainty marker (for example `n.f.?`) and parenthesized secondary gender (for example `n.m.(f.)`, `n.f./(m.)`) rather than a small closed local POS vocabulary. On an exact entry, CAL renders a verb's vowel class as the vocalized form, so it is returned as `pronunciation` (for example `vb.` with `a/u`). Browse and search rows mark it inside the part of speech (`vb. a/u`). For discovery, `matches`, including ambiguous candidates, are browse rows, so a found verb shows `vb. a/u` in `matches` and `vb.` with pronunciation `a/u` in `entry.lemma`. CAL's current entry page marks each header field in a `lemma-header` block: headwords, an optional parenthesized vocalization, an optional part of speech, and the gloss. CAL-MCP reads those fields directly. When CAL renders no part-of-speech field, as for `$yp#2 N` ("a type of marsh reed"), `part_of_speech` is `null`. Any other header shape (an unknown or duplicate field, stray text, an empty field) fails as `parser_drift`; a later line is never taken as the header. Pages in the older layout without that block must start with the header line, apart from the document title. Their header is still read with the text grammar, so a malformed older header whose first line happens to look like `<words> <abbrev.> <text>` cannot be distinguished from a real one;
 - numbered and recursively nested sense paths;
 - verb stem/sense headings: every sense of a stem carries that stem's `heading`, made of CAL's stem label, stem name and stem gloss, for example `G pəˁal to write` or `Gt ˀeṯpəˁel to be written`. `grammar` lists the entry's stems as CAL summarises them, for example `G D C Gt`. Each stem's declared sense count must match the senses read, or the entry fails as `parser_drift`;
 - dialect labels, including documented CAL dialect subcodes;
@@ -126,7 +147,7 @@ For `found` and `ambiguous` responses, `browse_truncated: true` likewise warns t
 
 ### `not_found`
 
-No matching candidate is present on the bounded CAL browse results **and no returned page exposes a NEXT PAGE continuation**. `entry` is `null`, `matches` is empty, `browse_truncated` is false, and `browse_continuations` is empty. This is a result about the examined CAL query/prefixes, **not a global assertion about all CAL lexicon spellings**.
+A direct entry request returned HTTP 404. Other HTTP errors and malformed entries remain errors. For discovery, no matching candidate is present on the bounded CAL browse results **and no returned page exposes a NEXT PAGE continuation**. `entry` is `null`, `matches` is empty, `browse_truncated` is false, and `browse_continuations` is empty. This is a result about the examined CAL query/prefixes, **not a global assertion about all CAL lexicon spellings**.
 
 CAL's current explicit `There are no headwords beginning with: <prefix>` browse response is an empty prefix result, not parser drift. If a bare Hebrew `ש` expands to both `$` and `&`, an empty page for one prefix does not prevent a matching candidate from the other. CAL echoes a Hebrew or Syriac prefix in CAL code (`קקק` and `ܩܩܩ` both echo `qqq`), so that single deterministic CAL-code form is also accepted as naming the requested prefix. Missing/unknown result markers still fail closed.
 
@@ -212,7 +233,7 @@ The tools keep these cases separate:
 - **finite encoding ambiguity** — explicit candidate sets, automatically searched within fixed bounds;
 - **candidate expansion overflow** — typed local failure before unbounded computation or CAL traffic;
 - **unsupported conversion input** — typed local failure rather than lossy conversion;
-- **invalid `lemma_key`** — caller error because the key is not one of the current matches;
+- **invalid `lemma_key`** — invalid structure or an incompatible selection among complete candidates;
 - **invalid `full_coordinate`** — caller error before CAL I/O; it must be a positive ASCII-decimal string;
 - **network/timeout/upstream HTTP failure** — typed request-layer failure under the conservative retry policy;
 - **CAL maintenance/error page** — content failure before lexicon parsing;

@@ -131,7 +131,7 @@ async def test_ambiguous_encoding_fetches_only_one_entry_after_explicit_selectio
     assert result.status is LexiconLookupStatus.FOUND
     assert result.entry is not None
     assert result.entry.lemma.lemma_key == "&lm N"
-    assert [request.path for request in requests].count("browseSKEYheaders.php") == 2
+    assert [request.path for request in requests].count("browseSKEYheaders.php") == 0
     assert [request.path for request in requests].count("cal_entry_web.php") == 1
 
 

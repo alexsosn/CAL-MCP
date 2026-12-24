@@ -150,9 +150,11 @@ class CalUpstreamError(CalClientError):
         *,
         retry_after_seconds: int | None = None,
         cooldown_seconds: int | None = None,
+        retrieved_at: datetime | None = None,
     ) -> None:
         self.status_code = status_code
         self.url = url
+        self.retrieved_at = retrieved_at
         self.retry_after_seconds = retry_after_seconds
         self.cooldown_seconds = cooldown_seconds
         super().__init__(f"CAL returned HTTP {status_code} for {url}")
@@ -754,7 +756,9 @@ class CalHttpClient:
                 # the endpoint parser decides whether this body is that answer.
                 return response
             if response.status_code >= 300:
-                raise CalUpstreamError(response.status_code, response.url)
+                raise CalUpstreamError(
+                    response.status_code, response.url, retrieved_at=response.retrieved_at
+                )
             return response
 
         raise AssertionError("bounded retry loop exhausted unexpectedly")

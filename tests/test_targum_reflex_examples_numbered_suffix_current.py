@@ -50,6 +50,7 @@ def test_v04_reflex_with_cal_entry_link_without_the_number_parses() -> None:
     page = _parse(_body(), lemma_key="hpk V04")
 
     assert page.lemma_key == "hpk V04"
+    assert page.entry_lemma_key == "hpk V"
     assert page.source_label == "Onqelos"
     assert page.mt_hebrew_lemma == "הפךְ"
     # CAL's order is kept: Gen 3:24, then Exod 7:15.
@@ -76,6 +77,7 @@ def test_an_entry_link_naming_the_full_key_is_still_accepted() -> None:
     )
 
     assert page.lemma_key == "hpk V04"
+    assert page.entry_lemma_key == "hpk V04"
 
 
 def test_a_homograph_number_is_kept_when_the_suffix_number_is_dropped() -> None:

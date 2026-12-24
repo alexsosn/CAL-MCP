@@ -277,3 +277,8 @@ The normal test suite is offline. Reduced semantic fixtures were captured/rechec
 Issue #101 adds a separate reduced text-catalogue contract for discovering the Onkelos/Jonathan collection as category `51`; it does not add a fifth Targum-specific operation.
 
 These fixtures are reduced parser contracts, not archived CAL pages. Live research was bounded to explicit scholarly examples and did not crawl or prefetch other returned CAL pages.
+
+
+### Opening the linked lexicon entry
+
+In `cal_targum_reflex_examples`, keep `lemma_key` for the reflex workflow. Pass `entry_lemma_key` to `cal_lexicon_lookup` to open the article. CAL may label the link `hpk V04` while linking to `hpk V`. CAL-MCP reports the link target verbatim, including any number CAL retains.

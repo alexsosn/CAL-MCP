@@ -201,3 +201,221 @@ async def test_real_current_cal_xd_multiword_browse_row_is_selected_for_entry() 
         CalRequest(method="GET", path="browseSKEYheaders.php", params=(("first3", '"xd"'),)),
         CalRequest(method="GET", path="cal_entry_web.php", params=(("lemma", "xd@(sr b"),)),
     ]
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("query", ["מִן", "ב_ר", "ܒܲܪ", "mn", "שמלקֶ", "ma"])
+async def test_lookup_to_browse(query: str) -> None:
+    from cal_mcp.lexicon_browse import LexiconBrowseService
+
+    requests = []
+
+    async def transport(request, config):
+        requests.append(request)
+        return response()
+
+    async with CalHttpClient(transport=transport) as client:
+        result = await LexiconLookupService(client).lookup(query)
+        assert result.to_dict()["matches_complete"] is False
+        prefix, cursor = result.browse_continuations[0]
+        page = await LexiconBrowseService(client).browse(prefix, continuation=cursor)
+        assert page.prefix == ("שמל" if query == "שמלקֶ" else query)
+        assert len(requests) == 2
+        assert dict(requests[-1].params) == {"direction": "1", "sortkey": CURSOR}
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    ("query", "key"),
+    [
+        (None, "br#2 N"),
+        ("mn@(lm", "mn@(lm X"),
+        ("mn (lm", "mn@(lm X"),
+        (None, "bwlbrK PN"),
+        (None, "+b N"),
+        ("qṭl", "q+l V"),
+        ("qTl", "q+l V"),
+        ("קטל", "q+l V"),
+        (None, "w_ c"),
+    ],
+)
+async def test_direct_entry(query, key):
+    from test_lexicon_ambiguity_expansion import _entry_response
+
+    requests = []
+
+    async def transport(request, config):
+        requests.append(request)
+        return _entry_response(key, "test")
+
+    async with CalHttpClient(transport=transport) as client:
+        result = await LexiconLookupService(client).lookup(query, lemma_key=key)
+    assert requests == [
+        CalRequest(method="GET", path="cal_entry_web.php", params=(("lemma", key),))
+    ]
+    assert result.entry.lemma.lemma_key == key
+    assert result.provenance.browse_prefixes == ()
+    assert result.to_dict()["matches_complete"] is True
+
+
+@pytest.mark.anyio
+async def test_direct_missing_and_invalid():
+    from dataclasses import replace
+
+    requests = []
+
+    async def transport(request, config):
+        requests.append(request)
+        return replace(
+            response(),
+            status_code=404,
+            url="https://cal.huc.edu/cal_entry_web.php?lemma=br%23999+N",
+        )
+
+    async with CalHttpClient(transport=transport) as client:
+        service = LexiconLookupService(client)
+        for key in [None, "", "br#0 N", "br N&x", "br\tN"]:
+            with pytest.raises(CalInputError):
+                await service.lookup(lemma_key=key)
+        result = await service.lookup(lemma_key="br#999 N")
+    assert result.status.value == "not_found"
+    assert result.provenance.retrieved_at == STAMP
+    assert len(requests) == 1
+
+
+@pytest.mark.anyio
+async def test_exact_selectors_from_other_tools_reach_the_entry_request():
+    from test_lexicon_ambiguity_expansion import _entry_response
+    from test_targum_reflex_examples_numbered_suffix_current import _body, _parse
+    from test_text_concordance_no_data_rows_current import _fixture
+    from test_text_concordance_no_data_rows_current import _parse as concordance
+
+    from cal_mcp.lexicon import parse_lexicon_entry
+    from cal_mcp.lexicon_browse import parse_lexicon_browse_page
+    from cal_mcp.search import parse_gloss_search_page
+    from cal_mcp.token_analysis import parse_token_analysis_page
+
+    def fixture(name):
+        return response((Path(__file__).parent / "fixtures/cal" / name).read_text())
+
+    browse = parse_lexicon_browse_page(fixture("browse_crossrefs_structural.html"))
+    keys = [
+        browse.entries[0].lemma_key,
+        next(r.target_lemma_key for r in browse.rows if r.target_lemma_key),
+        parse_gloss_search_page(fixture("search_gloss_camel.html")).matches[1].lemma.lemma_key,
+        parse_token_analysis_page(fixture("token_analysis_single.html"))
+        .candidates[0]
+        .lemma.lemma_key,
+        parse_lexicon_entry(fixture("entry_br_n.html"), lemma_key="br N").derivatives[1].lemma_key,
+        concordance(_fixture()).lemmas[-2].lemma_key,
+        _parse(_body(), lemma_key="hpk V04").entry_lemma_key,
+    ]
+    requests = []
+
+    async def transport(request, config):
+        requests.append(request)
+        return _entry_response(dict(request.params)["lemma"], "example")
+
+    async with CalHttpClient(transport=transport) as client:
+        for key in keys:
+            result = await LexiconLookupService(client).lookup(lemma_key=key)
+            assert result.entry.lemma.lemma_key == key
+    assert [dict(r.params)["lemma"] for r in requests] == keys
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("partial", [True, False])
+@pytest.mark.parametrize(("count", "status"), [(0, "not_found"), (1, "found"), (2, "ambiguous")])
+async def test_match_scope(partial, count, status):
+    from test_lexicon_ambiguity_expansion import _entry_response
+
+    body = PAGE
+    if not partial:
+        body = body.split('<a href="browseSKEYheaders.php?direction=1')[0] + "</body></html>"
+    if count == 2:
+        body = body.replace(
+            "<body>", '<body><div><a href="/oneentry.php?lemma=byt%232+N">byt n.m.</a></div>'
+        )
+
+    async def transport(request, config):
+        if request.path == "cal_entry_web.php":
+            return _entry_response("byt N", "byt")
+        return response(body)
+
+    async with CalHttpClient(transport=transport) as client:
+        result = await LexiconLookupService(client).lookup("byt" if count else "byth")
+    assert result.status.value == ("truncated" if partial and not count else status)
+    assert result.to_dict()["matches_complete"] is not partial
+    assert len(result.matches) == count
+
+
+@pytest.mark.anyio
+async def test_bad_selectors_never_reach_transport():
+    from cal_mcp.lexicon_browse import LexiconBrowseService
+
+    async def transport(request, config):
+        pytest.fail(f"unexpected request: {request.path}")
+
+    async with CalHttpClient(transport=transport) as client:
+        for stem in ("@br", "b@@r", "br@", "-", "_", "<br>", "br?", "&lem=", "br__", "b" * 10000):
+            with pytest.raises(CalInputError):
+                await LexiconLookupService(client).lookup(lemma_key=stem + " N")
+        for prefix in ("?", "/", "<>", "---", "_", "br?", "b#", "..."):
+            with pytest.raises(CalInputError):
+                await LexiconBrowseService(client).browse(prefix, continuation=CURSOR)
+            with pytest.raises(CalInputError):
+                await LexiconLookupService(client).lookup(prefix)
+
+
+@pytest.mark.anyio
+async def test_empty_complete_page_excludes_incompatible_selection():
+    async def transport(request, config):
+        return response(
+            PAGE.split('<a href="browseSKEYheaders.php?direction=1')[0] + "</body></html>"
+        )
+
+    async with CalHttpClient(transport=transport) as client:
+        with pytest.raises(CalInputError, match="lemma_key"):
+            await LexiconLookupService(client).lookup("zzz", lemma_key="br N")
+
+
+def test_continuation_instructions_expose_both_origins():
+    from cal_mcp.server import cal_lexicon_browse, mcp
+
+    for guidance in (mcp.instructions, cal_lexicon_browse.__doc__):
+        assert "browse_continuations" in guidance and "next_continuation" in guidance
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("query", ["zzz", "byt"])
+async def test_rejected_selection_distinguishes_live_and_cached_browse(query):
+    from cal_mcp.errors import classify_public_tool_error
+
+    async def transport(request, config):
+        return response(
+            PAGE.split('<a href="browseSKEYheaders.php?direction=1')[0] + "</body></html>"
+        )
+
+    async with CalHttpClient(transport=transport) as client:
+        for reached in (True, False):
+            with pytest.raises(CalInputError) as caught:
+                await LexiconLookupService(client).lookup(query, lemma_key="br N")
+            error = classify_public_tool_error("cal_lexicon_lookup", caught.value)
+            assert error.upstream_reached is reached
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("key", [" br N", "br N "])
+async def test_exact_key_never_silently_trims_input(key):
+    async def transport(request, config):
+        pytest.fail("unexpected request")
+
+    async with CalHttpClient(transport=transport) as client:
+        with pytest.raises(CalInputError, match="lemma_key"):
+            await LexiconLookupService(client).lookup(lemma_key=key)
+
+
+def test_native_prefix_limits_include_combining_marks():
+    assert _browse_prefix("מ" + "ִ" * 31) == "מ" + "ִ" * 31
+    with pytest.raises(CalInputError):
+        _browse_prefix("מ" + "ִ" * 32)

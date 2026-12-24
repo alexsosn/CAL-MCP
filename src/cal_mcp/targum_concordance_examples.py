@@ -16,9 +16,9 @@ from cal_mcp.concordance import (
     _hit_to_dict,
     _parse_dialect_form_summaries,
     _parse_kwic_hit_lines,
-    _validate_lemma_key,
 )
 from cal_mcp.errors import CalInputError, CalParseError
+from cal_mcp.lemma_key import validate_lemma_key as _validate_lemma_key
 from cal_mcp.lexicon import _parse_lines
 from cal_mcp.targum import TargumProvenance, _make_provenance, _provenance_to_dict
 

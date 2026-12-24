@@ -40,6 +40,7 @@ Unexpected programming failures remain on the MCP SDK's generic sanitized error 
 
 Invalid public arguments are rejected before a CAL request where the adapter can decide locally. Public caller-validation failures use the shared `CalInputError` family; request-boundary validation uses `CalRequestValidationError`. Both serialize as `invalid_input` with `upstream_reached=false` and `retryable=false`. Some cases are only detectable after CAL answers. They raise `CalRejectedInputError` (a `CalInputError`), serialized as `invalid_input` with `upstream_reached=true`:
 
+- An incompatible lexicon key after a complete browse search, including one with no matches. If all pages came from cache, `upstream_reached` is false.
 - A requested text page beyond the last page, which CAL silently clamps to its last page (the final `Page N of N`, or the only page of an unpaginated text). This raises `CalOutOfRangeError`, a `CalRejectedInputError` whose message names the last page.
 - A citation-text search that CAL explicitly rejects with `"<query>" is not a valid search string` (for example `god` or `the`). The message quotes CAL's rejection. CAL-MCP keeps no local stop-word list, and a rejection quoting any other string is `parser_drift`.
 

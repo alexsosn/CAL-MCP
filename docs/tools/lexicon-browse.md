@@ -17,7 +17,9 @@ A normal result contains the original and normalized prefix, an authoritative or
 
 `entries` contains only the genuine `entry` rows in their relative CAL order. A cross-reference target is not reported as an ordinary entry merely because it is linked, and its source spelling is not inserted into the target lemma's `aliases`. The target entry is never fetched automatically. If you want it, explicitly call `cal_lexicon_lookup` with the returned target lemma key or another caller-selected lemma/headword.
 
-Input is validated locally before CAL I/O. Browse prefixes must normalize to one through three CAL browse consonants (or the documented bound-form separator where supported by the researched browser contract). Unsupported scripts, marks, punctuation, finite orthographic ambiguity, malformed continuation values, or prefixes outside the bounded browse contract fail before a request is sent.
+For `browse_continuations` from lookup, pass the returned prefix unchanged with its cursor. This includes native Hebrew and Syriac prefixes with verified marks or a bound-form underscore, vocalized CAL prefixes and prefixes ambiguous in isolation. The explicit continuation sends only CAL's direction and sort key. Its prefix records the originating search. To open a selected row from any page, pass its key alone to [lexicon lookup](lexicon.md).
+
+For initial browsing, input is validated locally before CAL I/O. Browse prefixes must normalize to one through three CAL browse consonants (or the documented bound-form separator where supported by the researched browser contract). Unsupported scripts, marks, punctuation, finite orthographic ambiguity, malformed continuation values, or prefixes outside the bounded browse contract fail before a request is sent.
 
 Returned NEXT PAGE links are treated as untrusted upstream navigation. CAL-MCP accepts only the canonical CAL browse route with the expected single continuation selector and rejects cross-origin, wrong-route, duplicate-selector, fragment, or extra-control navigation as parser drift. A continuation is opaque adapter input: callers should not synthesize it from URLs or lexicographic guesses.
 
