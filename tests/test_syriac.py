@@ -419,3 +419,35 @@ async def test_invalid_public_inputs_fail_before_transport(
         await getattr(service, method)(*args)
 
     assert transport.requests == []
+
+
+@pytest.mark.parametrize(
+    "span",
+    [
+        '<span class="syr">A<span class="heb">B</span>C</span>',
+        '<span class="syr">A</span><span class="ssyr">B</span>',
+        '<span class="heb syr">A</span>',
+        '<span class="heb" class="syr">A</span>',
+    ],
+)
+def test_parallel_rejects_conflicting_script_markup(span: str) -> None:
+    body = (FIXTURES / "syriac_peshitta_gen_1_1.html").read_text(encoding="utf-8")
+    before, rest = body.split('<span class="syr">', 1)
+    after = rest.split("</span>", 1)[1]
+    with pytest.raises(SyriacParseError):
+        parse_syriac_peshitta_page(
+            _inline_response(before + span + after, "https://cal.huc.edu/showpesh.php"),
+            book="Gen",
+            chapter=1,
+            verse=1,
+        )
+
+
+@pytest.mark.parametrize("tag", ["footer", "nav", "header"])
+def test_parallel_ignores_script_classes_in_navigation(tag: str) -> None:
+    body = (FIXTURES / "syriac_peshitta_gen_1_1.html").read_text(encoding="utf-8")
+    body = body.replace("</body>", f'<{tag}><span class="rom">Legal</span></{tag}></body>')
+    page = parse_syriac_peshitta_page(
+        _inline_response(body, "https://cal.huc.edu/showpesh.php"), book="Gen", chapter=1, verse=1
+    )
+    assert page.status is SyriacPeshittaStatus.FOUND

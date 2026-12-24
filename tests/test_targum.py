@@ -492,3 +492,45 @@ async def test_mcp_exposes_task_level_targum_tools_without_private_cal_parameter
             "charset",
         ):
             assert private not in tools[name].input_schema["properties"]
+
+
+@pytest.mark.parametrize(
+    "span",
+    [
+        '<span class="syr">A<span class="heb">B</span>C</span>',
+        '<span class="syr">A</span><span class="ssyr">B</span>',
+        '<span class="syr">A</span><span class="heb">B</span>',
+        '<span class="heb syr">A</span>',
+        '<span class="heb" class="syr">A</span>',
+    ],
+)
+def test_parallel_rejects_conflicting_script_markup(span: str) -> None:
+    body = (FIXTURES / "targum_parallel_gen_1_1.html").read_text(encoding="utf-8")
+    before, rest = body.split('<span class="syr">', 1)
+    after = rest.split("</span>", 1)[1]
+    with pytest.raises(TargumParseError):
+        parse_targum_parallel_page(
+            _inline_response(before + span + after, "https://cal.huc.edu/showtargum.php"),
+            book="Gen",
+            chapter=1,
+            verse=1,
+        )
+
+
+def test_inline_formatting_does_not_move_reading_text_to_label() -> None:
+    body = (FIXTURES / "targum_parallel_gen_1_1.html").read_text(encoding="utf-8")
+    body = body.replace("ܒܪܫܝܬ", 'A<span class="uncertain">B</span>C')
+    page = parse_targum_parallel_page(
+        _inline_response(body, "https://cal.huc.edu/showtargum.php"), book="Gen", chapter=1, verse=1
+    )
+    assert page.readings[-1].text.startswith("ABC")
+    assert page.readings[-1].label == "Peshitta:"
+
+
+def test_adjacent_same_script_spans_preserve_order() -> None:
+    body = (FIXTURES / "targum_parallel_gen_1_1.html").read_text(encoding="utf-8")
+    body = body.replace("ܒܪܫܝܬ", 'ܒܪ</span><span class="syr">ܫܝܬ')
+    page = parse_targum_parallel_page(
+        _inline_response(body, "https://cal.huc.edu/showtargum.php"), book="Gen", chapter=1, verse=1
+    )
+    assert page.readings[-1].text.startswith("ܒܪܫܝܬ")

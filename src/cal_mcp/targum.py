@@ -10,6 +10,7 @@ from urllib.parse import parse_qs, urljoin, urlsplit
 from cal_mcp.biblical import (
     MT_LINE_BREAK,
     _clean_parallel_mt_text,
+    _parallel_span_script,
     cal_biblical_book_id,
     cal_biblical_heading_matches,
 )
@@ -199,6 +200,7 @@ class _ParallelBlock:
     text_parts: list[str] = field(default_factory=list)
     hrefs: list[str] = field(default_factory=list)
     div_depth: int = 1
+    script_kind: str | None = None
     script_depth: int = 0
     anchor_depth: int = 0
 
@@ -250,8 +252,14 @@ class _ParallelParser(HTMLParser):
             self._block.anchor_depth += 1
             return
         if tag == "span":
-            classes = set((attributes.get("class") or "").split())
-            if classes.intersection({"heb", "syr"}):
+            script = _parallel_span_script(
+                attrs, nested=bool(self._block.script_depth), error=TargumParseError
+            )
+            if script:
+                if self._block.script_kind not in (None, script):
+                    raise TargumParseError("CAL Targum reading has conflicting scripts")
+                self._block.script_kind = script
+            if script or self._block.script_depth:
                 self._block.script_depth += 1
 
     def handle_endtag(self, tag: str) -> None:
@@ -277,6 +285,8 @@ class _ParallelParser(HTMLParser):
         if tag == "div":
             self._block.div_depth -= 1
             if self._block.div_depth == 0:
+                if self._block.script_depth:
+                    raise TargumParseError("CAL Targum block has an unfinished script span")
                 self.blocks.append(self._block)
                 self._block = None
 

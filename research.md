@@ -2186,3 +2186,11 @@ A researcher following a line to its lexical evidence could receive parser drift
 | CPA 55430 | `5543018807` | 1 | `ssyr`, `rom` |
 
 The last two coordinates came from the respective text pages. The first CPA comment request timed out. A separate connection returned the observed structure. These samples establish individual layouts, not an exhaustive CAL class inventory. Keep the existing Hebrew and nested uncertain Roman cases. Accept only the observed source classes followed by `rom`, sharing the source list with the structural diagnostic. Test order, preservation of Unicode and provenance, unknown pairs and the one-request boundary using synthetic records. Verify the four coordinates through the installed server.
+
+## R-122 — Additional script and parallel checks (2026-12-24, #436)
+
+Single-coordinate checks with the installed client confirmed a plain Mandaic line (`744202129`, one mand/rom record), a Hebrew source (`8100110821`, two heb/rom records) and Tel Dan (`1325002`, one rom/rom record with an uncertain wrapper). The expanded candidate also returned found on Gen 1:1 through both parallel tools. An earlier Peshitta probe stopped on a network error. The new installed-wheel check succeeded with one HTTP 200 response.
+
+Offline review reproduced malformed layouts that could lose translations or move reading text into a label. Those were synthetic tests. They do not establish that CAL serves those layouts. Keep parallel script roles separate from the comment.php classes. A Targum reading may contain multiple spans of one script. A different reading in the same response can use a different script.
+
+Two more coordinates selected from existing fixtures, Samaritan `56000112010` and Berakhot `7100101003124`, each returned one record over stdio with a single HTTP 200 response. No new class allowance was needed.

@@ -187,6 +187,8 @@ CAL repeats the verse coordinate at the end of every displayed MT line, inside t
 
 CAL currently reports a nonexistent coordinate through an HTTP-200 page containing an explicit `error in coord` / `error in coordinate` marker. CAL-MCP returns `status: "not_found"` only when that marker occurs without a contradictory valid comparison result. Wrong-reference headings, marker/result contradictions, missing Hebrew or Syriac result semantics, unexpected endpoint families, or cross-origin chapter links fail closed as `SyriacParseError`.
 
+Conflicting script labels within a parallel reading cause `parser_drift`. Inline formatting preserves the order of the text.
+
 The returned Peshitta chapter URL is navigation metadata only. CAL-MCP never follows previous/next verse links or prefetches the chapter.
 
 ## Unicode and rendered-text fidelity

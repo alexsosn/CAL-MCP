@@ -10,6 +10,7 @@ from urllib.parse import parse_qs, urljoin, urlsplit
 from cal_mcp.biblical import (
     MT_LINE_BREAK,
     _clean_parallel_mt_text,
+    _parallel_span_script,
     cal_biblical_book_id,
     cal_biblical_heading_matches,
 )
@@ -273,6 +274,9 @@ class _OpenPeshittaLink:
     parts: list[str] = field(default_factory=list)
 
 
+_PESHITTA_IGNORED_TAGS = _IGNORED_CONTENT_TAGS | {"footer", "nav", "header"}
+
+
 class _PeshittaParser(HTMLParser):
     def __init__(self) -> None:
         super().__init__(convert_charrefs=True)
@@ -288,7 +292,7 @@ class _PeshittaParser(HTMLParser):
         self._ignored_depth = 0
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
-        if tag in _IGNORED_CONTENT_TAGS:
+        if tag in _PESHITTA_IGNORED_TAGS:
             self._ignored_depth += 1
             return
         if self._ignored_depth:
@@ -300,12 +304,11 @@ class _PeshittaParser(HTMLParser):
             self._center_parts = []
             return
         if tag == "span":
-            classes = set((attributes.get("class") or "").split())
-            matched = classes.intersection({"heb", "syr"})
-            if self._script_kind is None and matched:
-                if len(matched) != 1:
-                    raise SyriacParseError("CAL Peshitta span has ambiguous script semantics")
-                self._script_kind = next(iter(matched))
+            script = _parallel_span_script(
+                attrs, nested=self._script_kind is not None, error=SyriacParseError
+            )
+            if script:
+                self._script_kind = script
                 self._script_depth = 1
             elif self._script_kind is not None:
                 self._script_depth += 1
@@ -323,7 +326,7 @@ class _PeshittaParser(HTMLParser):
 
     def handle_endtag(self, tag: str) -> None:
         if self._ignored_depth:
-            if tag in _IGNORED_CONTENT_TAGS:
+            if tag in _PESHITTA_IGNORED_TAGS:
                 self._ignored_depth -= 1
             return
         if tag == "center" and self._center_parts is not None:
