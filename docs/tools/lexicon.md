@@ -43,9 +43,11 @@ cal_lexicon_lookup(lemma_key="mn@(lm X")
 cal_lexicon_lookup(query="mn@(lm", lemma_key="mn@(lm X")
 ```
 
-Both open the [CAL entry](https://cal.huc.edu/cal_entry_web.php?lemma=mn%40%28lm+X) in one request on a cache miss. This works even if the entry is several pages into a prefix. A key alone is recorded verbatim in both query fields. Direct lookup has no browse prefixes or continuations. Its `matches` row comes from the entry header, so browse-only aliases and vowel-class formatting may differ.
+A key can contain up to 256 characters. Separate nonempty components with `@`, keep any bound-form underscore at the end of its component and preserve the original homograph and suffix. CAL's `+` in a key matches `T` (ṭ) in a query. The entry request keeps the key spelling.
 
-With both inputs the direct path applies when a converted spelling matches the key before its homograph and suffix, allowing spaces for `@`. Other spellings, including aliases, still need evidence from CAL's bounded search. A complete list of candidates that excludes the key fails validation. If the page ends early, use the known entry key alone to open it without testing an alias.
+Both examples open the [CAL entry](https://cal.huc.edu/cal_entry_web.php?lemma=mn%40%28lm+X) in one request on a cache miss. This works even if the entry is several pages into a prefix. A key alone is recorded verbatim in both query fields. Direct lookup has no browse prefixes or continuations. Its `matches` row comes from the entry header, so browse-only aliases and vowel-class formatting may differ.
+
+With both inputs the direct path applies when a converted spelling matches the key before its homograph and suffix, allowing spaces for `@`. Other spellings, including aliases, still need evidence from CAL's bounded search. A complete list that excludes the key, even an empty list, fails validation. If the page ends early, use the known entry key alone to open it without testing an alias.
 
 #### Which key opens an entry?
 
