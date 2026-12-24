@@ -184,7 +184,8 @@ mcp = CalMCPServer(
         "orthographic ambiguity is searched across all bounded CAL-code variants rather than "
         "guessed. Use cal_lexicon_browse for one CAL lexicon browse page from a one-letter "
         "jump or a two- or three-character prefix; continue only by passing the returned "
-        "next_continuation in a separate explicit call. Use cal_lexicon_citation_context with "
+        "next_continuation or a prefix and continuation from lookup's browse_continuations "
+        "in a separate explicit call. Use cal_lexicon_citation_context with "
         "a Citation.full_coordinate returned by cal_lexicon_lookup to retrieve that citation's "
         "bounded CAL context explicitly. Use cal_gloss_search for ordinary CAL English-gloss "
         "search, cal_gloss_field for CAL indexed specialized gloss fields, and "
@@ -350,7 +351,8 @@ async def cal_lexicon_browse(
     follow CAL's documented prefix browser. Ordered ``rows`` distinguish genuine entries from
     CAL arrow cross-references; ``entries`` projects only genuine entries. Cross-reference
     source text and target lemma keys are preserved without fetching the target. Use only a
-    returned ``next_continuation`` for a later explicit continuation call.
+    returned ``next_continuation`` or a prefix and continuation pair from lookup's
+    ``browse_continuations`` for a later explicit continuation call.
     """
 
     client = ctx.request_context.lifespan_context.client

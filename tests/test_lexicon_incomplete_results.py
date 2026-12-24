@@ -233,6 +233,9 @@ async def test_lookup_to_browse(query: str) -> None:
         ("mn (lm", "mn@(lm X"),
         (None, "bwlbrK PN"),
         (None, "+b N"),
+        ("qṭl", "q+l V"),
+        ("qTl", "q+l V"),
+        ("קטל", "q+l V"),
         (None, "w_ c"),
     ],
 )
@@ -344,3 +347,58 @@ async def test_match_scope(partial, count, status):
     assert result.status.value == ("truncated" if partial and not count else status)
     assert result.to_dict()["matches_complete"] is not partial
     assert len(result.matches) == count
+
+
+@pytest.mark.anyio
+async def test_bad_selectors_never_reach_transport():
+    from cal_mcp.lexicon_browse import LexiconBrowseService
+
+    async def transport(request, config):
+        pytest.fail(f"unexpected request: {request.path}")
+
+    async with CalHttpClient(transport=transport) as client:
+        for stem in ("@br", "b@@r", "br@", "-", "_", "<br>", "br?", "&lem=", "br__", "b" * 10000):
+            with pytest.raises(CalInputError):
+                await LexiconLookupService(client).lookup(lemma_key=stem + " N")
+        for prefix in ("?", "/", "<>", "---", "_", "br?", "b#", "..."):
+            with pytest.raises(CalInputError):
+                await LexiconBrowseService(client).browse(prefix, continuation=CURSOR)
+            with pytest.raises(CalInputError):
+                await LexiconLookupService(client).lookup(prefix)
+
+
+@pytest.mark.anyio
+async def test_empty_complete_page_excludes_incompatible_selection():
+    async def transport(request, config):
+        return response(
+            PAGE.split('<a href="browseSKEYheaders.php?direction=1')[0] + "</body></html>"
+        )
+
+    async with CalHttpClient(transport=transport) as client:
+        with pytest.raises(CalInputError, match="lemma_key"):
+            await LexiconLookupService(client).lookup("zzz", lemma_key="br N")
+
+
+def test_continuation_instructions_expose_both_origins():
+    from cal_mcp.server import cal_lexicon_browse, mcp
+
+    for guidance in (mcp.instructions, cal_lexicon_browse.__doc__):
+        assert "browse_continuations" in guidance and "next_continuation" in guidance
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("query", ["zzz", "byt"])
+async def test_rejected_selection_distinguishes_live_and_cached_browse(query):
+    from cal_mcp.errors import classify_public_tool_error
+
+    async def transport(request, config):
+        return response(
+            PAGE.split('<a href="browseSKEYheaders.php?direction=1')[0] + "</body></html>"
+        )
+
+    async with CalHttpClient(transport=transport) as client:
+        for reached in (True, False):
+            with pytest.raises(CalInputError) as caught:
+                await LexiconLookupService(client).lookup(query, lemma_key="br N")
+            error = classify_public_tool_error("cal_lexicon_lookup", caught.value)
+            assert error.upstream_reached is reached

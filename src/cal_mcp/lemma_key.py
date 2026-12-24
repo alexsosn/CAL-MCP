@@ -59,3 +59,17 @@ def validate_lemma_key(value: str, *, allow_cal_capitals: bool = False) -> tuple
         base_lemma = stripped
     normalize_query(base_lemma, representation=InputRepresentation.CAL_CODE)
     return lemma, suffix, f"{lemma} {suffix}"
+
+
+def validate_entry_key(value: str) -> tuple[str, str]:
+    """Bound direct selectors separately from CAL text and analysis notation."""
+    if not isinstance(value, str) or len(value) > 256:
+        raise CalInputError("lemma_key must be a string of at most 256 characters")
+    lemma, _, key = validate_lemma_key(value, allow_cal_capitals=True)
+    base = lemma.partition("#")[0]
+    letters = _CAL_CODE_LETTERS | _OBSERVED_CAL_KEY_CAPITALS | {"+"}
+    for part in base.split("@"):
+        stem = part.removesuffix("_")
+        if not stem or not set(stem) <= letters:
+            raise CalInputError("Invalid lemma_key component")
+    return base, key
