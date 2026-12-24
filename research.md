@@ -2194,3 +2194,14 @@ Single-coordinate checks with the installed client confirmed a plain Mandaic lin
 Offline review reproduced malformed layouts that could lose translations or move reading text into a label. Those were synthetic tests. They do not establish that CAL serves those layouts. Keep parallel script roles separate from the comment.php classes. A Targum reading may contain multiple spans of one script. A different reading in the same response can use a different script.
 
 Two more coordinates selected from existing fixtures, Samaritan `56000112010` and Berakhot `7100101003124`, each returned one record over stdio with a single HTTP 200 response. No new class allowance was needed.
+
+## R-123 — CAL-MCP v0.5.1 publication (2026-12-24, #437)
+
+The [release workflow](https://github.com/alexsosn/CAL-MCP/actions/runs/51637122982) passed on `2da5ca1035d33779b7b37c6c43cd488e2eb7ed4e`. The two offline checks used zero CAL requests. The 21, 13 and 13 scenarios used 21, 13 and 12 transport attempts respectively. Token analysis succeeded.
+
+[PyPI](https://pypi.org/project/cal-mcp/0.5.1/), the downloaded [GitHub assets](https://github.com/alexsosn/CAL-MCP/releases/tag/v0.5.1) and local distributions matched by SHA-256.
+
+- `cal_mcp-0.5.1-py3-none-any.whl` — `99f6109985d8c1264ab70b4fc1372c2172ed8fd266f0abdbd3484e88d5f9581d`
+- `cal_mcp-0.5.1.tar.gz` — `470586a853a3c5e366e613c9dc4bde3b8812c19428f8493f01d499287ea4dd4d`
+
+Once the PyPI index refreshed, a clean Python 3.13 install reported 0.5.1 on the CLI and over stdio. The 39 tool names matched the release manifest and server instructions credited CAL. The PyPI description matched the tagged README.
