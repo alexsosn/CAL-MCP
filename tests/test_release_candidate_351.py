@@ -1,4 +1,4 @@
-"""Release contract for v0.5.3, which extends the 39 existing tools.
+"""Release contract for v0.6.0, which has 40 tools.
 
 Pure local inspection: no CAL requests, no PyPI publication, no git tagging.
 """
@@ -14,18 +14,19 @@ from cal_mcp.release_surface import (
     V02_PUBLIC_TOOLS,
     V03_PUBLIC_TOOLS,
     V04_PUBLIC_TOOLS,
+    V06_PUBLIC_TOOLS,
 )
 
 ROOT = Path(__file__).resolve().parents[1]
 RELEASE_WORKFLOW = ROOT / ".github/workflows/release.yml"
-VERSION = "0.5.3"
+VERSION = "0.6.0"
 
 
 def _read(path: str) -> str:
     return (ROOT / path).read_text(encoding="utf-8")
 
 
-def test_release_version_preserves_the_39_tool_surface() -> None:
+def test_release_version_has_the_40_tool_surface() -> None:
     project = tomllib.loads(_read("pyproject.toml"))["project"]
     assert project["name"] == "cal-mcp"
     assert project["readme"] == "README.md"
@@ -36,22 +37,25 @@ def test_release_version_preserves_the_39_tool_surface() -> None:
     assert len(V04_PUBLIC_TOOLS) == 39
     assert V01_PUBLIC_TOOLS <= V02_PUBLIC_TOOLS <= V03_PUBLIC_TOOLS <= V04_PUBLIC_TOOLS
     assert {"cal_convert_script"} == V04_PUBLIC_TOOLS - V03_PUBLIC_TOOLS
-    # Tools on main after 0.5.3 are listed apart and are not part of the 0.5.3 surface.
-    assert CURRENT_PUBLIC_TOOLS == V04_PUBLIC_TOOLS | UNRELEASED_PUBLIC_TOOLS
-    assert not V04_PUBLIC_TOOLS & UNRELEASED_PUBLIC_TOOLS
+    assert {"cal_kwic_api"} == V06_PUBLIC_TOOLS - V04_PUBLIC_TOOLS
+    assert V04_PUBLIC_TOOLS <= V06_PUBLIC_TOOLS
+    assert len(V06_PUBLIC_TOOLS) == 40
+    # Tools on main after 0.6.0 are listed apart and are not part of the 0.6.0 surface.
+    assert CURRENT_PUBLIC_TOOLS == V06_PUBLIC_TOOLS | UNRELEASED_PUBLIC_TOOLS
+    assert not V06_PUBLIC_TOOLS & UNRELEASED_PUBLIC_TOOLS
 
 
 def test_documentation_describes_the_current_release() -> None:
     changelog = _read("CHANGELOG.md")
-    # 0.5.3 has its own dated heading above 0.5.2. Changes made on main since then go in an
+    # 0.6.0 has its own dated heading above 0.5.3. Changes made on main since then go in an
     # Unreleased section above it, which the checks below leave out.
-    assert re.search(r"^## 0\.5\.3 — \d{4}-\d{2}-\d{2} ", changelog, re.MULTILINE)
-    assert changelog.index("\n## 0.5.3 — ") < changelog.index("\n## 0.5.2 — ")
+    assert re.search(r"^## 0\.6\.0 — \d{4}-\d{2}-\d{2} ", changelog, re.MULTILINE)
+    assert changelog.index("\n## 0.6.0 — ") < changelog.index("\n## 0.5.3 — ")
     if "## Unreleased" in changelog:
-        assert changelog.index("\n## Unreleased") < changelog.index("\n## 0.5.3 — ")
-    section = changelog.split("\n## 0.5.3 — ", 1)[1].split("\n## ", 1)[0]
-    assert "mrx" in section
-    assert "39" in section
+        assert changelog.index("\n## Unreleased") < changelog.index("\n## 0.6.0 — ")
+    section = changelog.split("\n## 0.6.0 — ", 1)[1].split("\n## ", 1)[0]
+    assert "cal_kwic_api" in section
+    assert "40 tools" in section
 
     for path in (
         "README.md",
@@ -77,7 +81,7 @@ def test_documentation_describes_the_current_release() -> None:
     readme = _read("README.md")
     installation = _read("docs/installation.md")
     assert "pypi.org/project/cal-mcp/" in readme
-    assert "39 tools" in readme
+    assert "40 tools" in readme
     for document in (readme, installation):
         assert f'pip install "cal-mcp=={VERSION}"' in document
         for older in ("0.1.0", "0.2.0", "0.2.1", "0.2.2", "0.3.0"):
@@ -118,14 +122,14 @@ def test_new_user_pages_name_the_current_release_and_link_the_history() -> None:
     assert "https://cal.huc.edu/automated-access.html" in installation
 
 
-def test_release_tag_pipeline_checks_full_39_49_same_artifact_before_pypi() -> None:
+def test_release_tag_pipeline_checks_full_40_50_same_artifact_before_pypi() -> None:
     workflow = RELEASE_WORKFLOW.read_text(encoding="utf-8")
     assert '    tags:\n      - "v*"' in workflow
     assert "timeout-minutes: 90" in workflow
-    assert "Full 39-tool" in workflow
-    assert "Full 38-tool" not in workflow
-    assert "len(CURRENT_PUBLIC_TOOLS) == 39" in workflow
-    assert "len(names) == len(set(names)) == 49" in workflow
+    assert "Full 40-tool" in workflow
+    assert "Full 39-tool" not in workflow
+    assert "len(CURRENT_PUBLIC_TOOLS) == 40" in workflow
+    assert "len(names) == len(set(names)) == 50" in workflow
     assert "base | extra | dependent | keyless | local == CURRENT_PUBLIC_TOOLS" in workflow
     for module in (
         "cal_mcp.keyless_api_smoke",
@@ -226,10 +230,10 @@ def test_readme_gives_new_users_a_working_upgrade_and_key_setup() -> None:
 
 def test_release_preparation_does_not_claim_publication_to_agents() -> None:
     # PRODUCT_GOALS steers autonomous agents; it is not frozen into the package, so it must
-    # not call 0.5.3 verified or published until the release record confirms PyPI and GitHub.
+    # not call 0.6.0 verified or published until the release record confirms PyPI and GitHub.
     checklist = _read("wiki/release-checklist.md")
     goals = _read("PRODUCT_GOALS.md")
-    marker = "**Preparation, 2026-12-25: v0.5.3.**"
+    marker = "**Preparation, 2026-12-25: v0.6.0.**"
     assert marker in checklist
     if "**Release record" not in checklist.split(marker, 1)[0]:
         assert re.search(rf"published v?{re.escape(VERSION)}", goals, re.IGNORECASE) is None

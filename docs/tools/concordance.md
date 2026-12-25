@@ -189,7 +189,7 @@ Large lemma/dialect combinations can exceed the 2 MiB response ceiling (for exam
 
 ## `cal_kwic_api`
 
-Not yet released. It needs [your own CAL API key](../configuration.md#cal-api-key-optional), and CAL must have opened its `kwic` endpoint for that key; a key issued only for word analysis is refused with HTTP 403.
+Available in 0.6.0 and later. It needs [your own CAL API key](../configuration.md#cal-api-key-optional), and CAL must have opened its `kwic` endpoint for that key; a key issued only for word analysis is refused with HTTP 403.
 
 ```python
 cal_kwic_api(lemma_key="hd) R", text_ids=["54001"], count_only=True)
@@ -201,11 +201,13 @@ CAL also searches the lexicon entries that cross-refer to your lemma, so one cal
 | Argument | Meaning |
 | --- | --- |
 | `lemma_key` | CAL lemma, one space, part of speech: `mlk N`. A verb is `V`, for all its stems; proper names take `PN`, places `GN`. Teth may be `+` or `T`. Use the main lexicon headword for the fullest result. |
-| `dialect_id` | A two-digit CAL dialect code, `6` for all Syriac, or `7` for all Jewish Babylonian Aramaic (70, 71 and 72). |
+| `dialect_id` | `6` for all Syriac, `7` for all Jewish Babylonian Aramaic (70, 71 and 72), or a two-digit CAL dialect code. See below. |
 | `text_ids` | One to eight CAL text numbers of five or more digits. Give either this or `dialect_id`. |
 | `count_only` | `true` returns the totals without occurrences. |
 | `include_variants` | `false` searches only the lemma as given. |
 | `page` | Each page holds 100 occurrences. |
+
+**Dialect codes.** The one-digit ids `1`, `2` and `3` that `cal_kwic_dialects` lists for Old, Imperial and Biblical Aramaic do not work here; CAL's API refuses them. The two-digit code is the first two digits of a CAL text number: Ezra is text 31000 and dialect `31`, Daniel is 32000 and `32`. If you do not know the code, use `text_ids`. Do not guess one, because CAL counts 0 for a code it does not know.
 
 `kwic` in the result is CAL's JSON as CAL sends it, including any fields CAL adds later:
 

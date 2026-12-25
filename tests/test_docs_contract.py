@@ -8,7 +8,7 @@ from urllib.parse import unquote
 import pytest
 from mcp import Client
 
-from cal_mcp.release_surface import CURRENT_PUBLIC_TOOLS, V01_PUBLIC_TOOLS, V04_PUBLIC_TOOLS
+from cal_mcp.release_surface import CURRENT_PUBLIC_TOOLS, V01_PUBLIC_TOOLS, V06_PUBLIC_TOOLS
 
 ROOT = Path(__file__).resolve().parents[1]
 README = ROOT / "README.md"
@@ -64,7 +64,7 @@ def test_readme_release_surface_tracks_public_tools() -> None:
 
     # The README states only the latest release's count; the changelog keeps the history.
     # Tools on main but in no release are marked in the table instead (UNRELEASED_PUBLIC_TOOLS).
-    assert f"{len(V04_PUBLIC_TOOLS)} tools" in readme
+    assert f"{len(V06_PUBLIC_TOOLS)} tools" in readme
     assert f"{PUBLIC_TOOL_COUNT} public tools" not in readme
     assert "`cal_convert_to_code`" in readme
     assert "`cal_lexicon_browse`" in readme
@@ -106,7 +106,7 @@ def test_docs_index_links_every_tool_page_and_records_deferred_capability() -> N
         path.name for path in sorted(TOOLS_DIR.glob("*.md")) if f"tools/{path.name}" not in index
     ]
     assert missing_links == []
-    assert f"{len(V04_PUBLIC_TOOLS)} tools" in index
+    assert f"{len(V06_PUBLIC_TOOLS)} tools" in index
     assert "`cal_convert_to_code`" in index
     assert "`cal_lexicon_browse`" in index
     assert "`cal_lexicon_citation_context`" in index

@@ -729,4 +729,7 @@ Validate KWIC headings against the requested scope and the corresponding lexical
 - **Scope refusal.** A key without the `kwic` scope gets 403. The D-029 pause applies unchanged, since the status does not tell a missing scope from a revoked key.
 - **`source_url`** is CAL's concordance page for the lemma (`dKWIC.php`), where a person can start the search; `api_url` is the actual request.
 
-The tool is in `UNRELEASED_PUBLIC_TOOLS`. The keyed live check passed on 2026-12-25 (R-127). Before a release, repeat it (`tests/test_kwic_api_live.py`) and cover the tool's no-key path in the installed-wheel gate.
+0.6.0 releases the tool in `V06_PUBLIC_TOOLS`. The installed-wheel gate covers its no-key path; the keyed live check (`tests/test_kwic_api_live.py`) is repeated locally before each release.
+
+- **Dialect codes.** The API refuses the one-digit ids `1`, `2` and `3` of `cal_kwic_dialects` (R-130). CAL-MCP explains this and does not translate them, because one such id covers several API codes.
+- **Cancelled searches.** If a caller cancels a search, another caller waiting for the same one gets a non-retryable error instead of a second search.

@@ -2278,3 +2278,18 @@ An install from PyPI reported 0.5.3 with 39 tools and read the `rwm` page live. 
 The dependency `cryptography` has no wheels for Intel Macs since version 49. On such a Mac a clean install builds it from source and needs a working Rust toolchain; without one it fails.
 
 Zenodo archived the release as [10.5281/zenodo.25637621](https://doi.org/10.5281/zenodo.25637621).
+
+## R-130 — Dialect codes of CAL's KWIC API (2026-12-25, #448)
+
+Seventeen count-only searches for `mlk N` through `cal_kwic_api`, one at a time, 14 units. The API guide's KWIC section still matched R-127.
+
+| Scope | Result |
+| --- | --- |
+| dialects `1`, `2`, `3` | 400: `dialect must be 2 digits, or 6 (all Syriac) or 7 (all JBA: 70, 71, 72)`; no unit used |
+| dialect `31`; text 31000 (Ezra) | 45; 45 |
+| dialect `32`; text 32000 (Daniel) | 135; 135 |
+| dialects `11`, `21`, `22`, `23` | 3, 7, 19, 249 |
+| dialects `10`, `30`, `33`, `34` | 0 |
+| dialect `54`; text 54001 (Neofiti Genesis) | 326; 154 |
+
+The public KWIC page offers `1`, `2` and `3` for Old, Imperial/Official and Biblical Aramaic, and `cal_kwic_dialects` returns them. The API uses the first two digits of the text number instead: 31 and 32 match the only texts tested there, and the group codes 70 to 72 follow the same pattern. CAL does not document this.

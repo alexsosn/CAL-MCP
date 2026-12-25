@@ -22,10 +22,10 @@ You need Python 3.11 or newer and an internet connection. The commands below use
 **1. Install CAL-MCP** from [PyPI](https://pypi.org/project/cal-mcp/).
 
 ```bash
-python -m pip install "cal-mcp==0.5.3"
+python -m pip install "cal-mcp==0.6.0"
 ```
 
-If pip refuses with an "externally managed environment" error, install it with [pipx](https://pipx.pypa.io/) instead: `pipx install "cal-mcp==0.5.3"`. Check that it worked with `cal-mcp --version`.
+If pip refuses with an "externally managed environment" error, install it with [pipx](https://pipx.pypa.io/) instead: `pipx install "cal-mcp==0.6.0"`. Check that it worked with `cal-mcp --version`.
 
 **Keep CAL-MCP up to date.** We release fixes regularly. In the environment where you installed it, periodically run `python -m pip install --upgrade cal-mcp` (or `pipx upgrade cal-mcp` for pipx), then restart your assistant.
 
@@ -53,7 +53,7 @@ Behind a proxy or a custom certificate authority? See [Installation](https://git
 
 ## What you can do
 
-You don't need to know the tool names: your assistant picks the right ones. They are listed so that you recognise them when your assistant asks permission to use one. Version 0.5.3 has 39 tools.
+You don't need to know the tool names: your assistant picks the right ones. They are listed so that you recognise them when your assistant asks permission to use one. Version 0.6.0 has 40 tools.
 
 | Area | What you can do | Tools |
 | --- | --- | --- |
@@ -62,7 +62,7 @@ You don't need to know the tool names: your assistant picks the right ones. They
 | English search | Find Aramaic words by their English meaning, search specialised gloss fields, or search the English text of CAL's citations. | `cal_gloss_search`, `cal_gloss_field`, `cal_citation_text_search` |
 | Texts | Find texts by catalogue or by name and description, read a page (in CAL code, transliteration, or Hebrew, Syriac or Mandaic script, where CAL offers it), see a text's edition and source details, and read line comments and translations. | `cal_text_catalogue`, `cal_text_search`, `cal_text_page`, `cal_text_information`, `cal_text_line_comments` |
 | Word analysis | See CAL's analysis of one word in a text. With your own CAL API key (see below), get CAL's full structured analysis of the word, with every sense and dialect. | `cal_token_analysis`, `cal_token_analysis_api` |
-| Concordance | List a text's words by frequency, or see where a word occurs in chosen texts or dialects, in context. With your own CAL API key, count or list a word together with its variant entries, also across all of Syriac (`cal_kwic_api` is not yet released). | `cal_text_concordance`, `cal_kwic_texts`, `cal_kwic_dialects`, `cal_kwic_dialect`, `cal_kwic_full_context`, `cal_kwic_api` |
+| Concordance | List a text's words by frequency, or see where a word occurs in chosen texts or dialects, in context. With your own CAL API key, count or list a word together with its variant entries, also across all of Syriac (0.6.0 and later). | `cal_text_concordance`, `cal_kwic_texts`, `cal_kwic_dialects`, `cal_kwic_dialect`, `cal_kwic_full_context`, `cal_kwic_api` |
 | Bibliography | Find scholarship by author, text or subject, or word; see CAL's list of recent publications. | `cal_bibliography_authors`, `cal_bibliography_author`, `cal_bibliography_keyword`, `cal_bibliography_lemma`, `cal_bibliography_recent` |
 | Dictionaries | See which CAL entries match a page of a printed dictionary. | `cal_dictionary_collation` |
 | Citations from other sources | Find CAL citations from texts that are not in CAL's online corpus. | `cal_external_citation_dialects`, `cal_external_citation_sources`, `cal_external_citations` |
@@ -71,7 +71,7 @@ You don't need to know the tool names: your assistant picks the right ones. They
 
 ## Optional: your own CAL API key
 
-Two tools need a key: `cal_token_analysis_api` and `cal_kwic_api` (not yet released). Every other tool works without one. Both use CAL's JSON API, which needs a personal key from the CAL project. Without a key, they answer with a ready-made email you can send to the CAL project to request one, as CAL's [API guide](https://cal.huc.edu/cal-api-guide.html) describes. Once you have a key, add it to CAL-MCP's settings in your assistant as `CAL_API_KEY`, then restart the assistant. For clients configured with JSON:
+Two tools need a key: `cal_token_analysis_api` and `cal_kwic_api` (0.6.0 and later). Every other tool works without one. Both use CAL's JSON API, which needs a personal key from the CAL project. Without a key, they answer with a ready-made email you can send to the CAL project to request one, as CAL's [API guide](https://cal.huc.edu/cal-api-guide.html) describes. Once you have a key, add it to CAL-MCP's settings in your assistant as `CAL_API_KEY`, then restart the assistant. For clients configured with JSON:
 
 ```json
 {
@@ -96,7 +96,7 @@ For Claude Code and Codex, [Configuration](https://github.com/alexsosn/CAL-MCP/b
 
 ## Versions
 
-The current version is [0.5.3](https://github.com/alexsosn/CAL-MCP/releases/tag/v0.5.3). You can use pronoun keys from the lexicon in KWIC searches and inspect the Neofiti Genesis concordance. You can open a known CAL entry directly, even beyond the first page, and convert pointed West Syriac words to and from CAL code. Already using CAL-MCP? Upgrade with `python -m pip install --upgrade "cal-mcp==0.5.3"`, or `pipx install --force "cal-mcp==0.5.3"` if you installed it with pipx, then restart your assistant. This matters most for older versions: releases before 0.2.2 do not fully follow CAL's Automated Access Policy. The [changelog](https://github.com/alexsosn/CAL-MCP/blob/main/CHANGELOG.md) lists every version.
+The current version is [0.6.0](https://github.com/alexsosn/CAL-MCP/releases/tag/v0.6.0). With your own CAL API key you can now count or list a word together with its variant entries, also across all of Syriac. You can use pronoun keys from the lexicon in KWIC searches and inspect the Neofiti Genesis concordance. You can open a known CAL entry directly, even beyond the first page, and convert pointed West Syriac words to and from CAL code. Already using CAL-MCP? Upgrade with `python -m pip install --upgrade "cal-mcp==0.6.0"`, or `pipx install --force "cal-mcp==0.6.0"` if you installed it with pipx, then restart your assistant. This matters most for older versions: releases before 0.2.2 do not fully follow CAL's Automated Access Policy. The [changelog](https://github.com/alexsosn/CAL-MCP/blob/main/CHANGELOG.md) lists every version.
 
 ## Documentation
 
