@@ -63,7 +63,17 @@ _HEAVY_PAGE_PATHS = frozenset(
 )
 # CAL's authenticated JSON API (R-105, D-031). Only these paths ever get the user's key,
 # answer in JSON, and report their "no data" answer as HTTP 404 with a JSON body.
-_API_PATHS = frozenset({"getlex_api.php"})
+_API_PATHS = frozenset({"getlex_api.php", "kwic_api.php"})
+# A concordance search of a large dialect takes CAL several seconds (R-127). It gets more
+# time, and a search that was cut off once sent is not repeated: it may still be running at
+# CAL and each one costs a unit. Its HTTP 400 explains what was wrong with the search (D-043).
+_API_SEARCH_PATHS = frozenset({"kwic_api.php"})
+# These mean that the search was never sent, so it can be retried as usual.
+_NOT_SENT_EXCEPTIONS = (httpx2.ConnectError, httpx2.ConnectTimeout, httpx2.PoolTimeout)
+# Of the transient statuses only this one says that CAL did not take the search on.
+_NOT_STARTED_STATUS = 503
+_API_SEARCH_READ_TIMEOUT_SECONDS = 30.0
+_API_SEARCH_TOTAL_TIMEOUT_SECONDS = 35.0
 _API_WINDOW_LIMIT = 30
 # At most a minute's worth of API requests may wait; further ones fail locally.
 _API_MAX_PENDING = _API_WINDOW_LIMIT
@@ -95,6 +105,10 @@ class CalRequestValidationError(CalClientError):
 
 class CalNetworkError(CalClientError):
     """Raised when a CAL transport operation cannot complete safely."""
+
+
+class CalSearchInterruptedError(CalNetworkError):
+    """A CAL API search ended after it was sent; it must not be repeated as it is (D-043)."""
 
 
 class CalRateLimitCooldownError(CalClientError):
@@ -220,6 +234,39 @@ class CalFetchResult(Generic[T]):
 def _is_api_path(path: str) -> bool:
     """Whether a validated, normalized request path is CAL's authenticated JSON API."""
     return path.lstrip("/").casefold() in _API_PATHS
+
+
+def _is_api_search_path(path: str) -> bool:
+    """Whether the path is a CAL API search, which is slow and explains a 400."""
+    return path.lstrip("/").casefold() in _API_SEARCH_PATHS
+
+
+def may_have_run_search(path: str, status_code: int) -> bool:
+    """Whether a failed CAL API search may still have run and used a unit (D-043)."""
+    return (
+        _is_api_search_path(path)
+        and status_code in _TRANSIENT_STATUS_CODES
+        and status_code != _NOT_STARTED_STATUS
+    )
+
+
+def _interrupted_search(exc: Exception) -> CalSearchInterruptedError:
+    if isinstance(exc, (TimeoutError, httpx2.TimeoutException)):
+        return CalSearchInterruptedError(
+            "CAL did not finish this search in time, and it may still have used a unit. CAL-MCP "
+            "did not repeat it. Ask for less, for example with count_only or in selected texts"
+        )
+    return CalSearchInterruptedError(
+        "The connection to CAL broke during this search, and it may still have used a unit. "
+        "CAL-MCP did not repeat it; ask the user before trying again"
+    )
+
+
+def _is_api_answer(path: str, status_code: int) -> bool:
+    """Whether an API error status carries a documented JSON answer for the parser."""
+    return (status_code == _API_NOT_FOUND_STATUS and _is_api_path(path)) or (
+        status_code == 400 and _is_api_search_path(path)
+    )
 
 
 def _api_units(value: str | None) -> int | None:
@@ -352,6 +399,11 @@ class _Httpx2Transport:
             connect=config.connect_timeout_seconds,
             read=config.read_timeout_seconds,
         )
+        self._timeout = timeout
+        self._search_timeout = httpx2.Timeout(
+            max(config.read_timeout_seconds, _API_SEARCH_READ_TIMEOUT_SECONDS),
+            connect=config.connect_timeout_seconds,
+        )
         limits = httpx2.Limits(
             max_connections=config.max_concurrency,
             max_keepalive_connections=config.max_concurrency,
@@ -382,13 +434,15 @@ class _Httpx2Transport:
             params=list(request.params),
             content=form_content,
             headers=headers or None,
+            timeout=self._search_timeout if _is_api_search_path(request.path) else self._timeout,
         ) as response:
             units_remaining = _api_units(response.headers.get("x-units-remaining")) if api else None
             units_limit = _api_units(response.headers.get("x-units-limit")) if api else None
-            # The API's documented "no data" answer is a 404 with a JSON body, which the
-            # parser checks; every other error status keeps its body unread.
-            if response.status_code >= 300 and not (
-                api and response.status_code == _API_NOT_FOUND_STATUS
+            # The API's documented "no data" answer is a 404 with a JSON body, and a rejected
+            # search a 400 with one, which the parser checks; every other error status keeps
+            # its body unread.
+            if response.status_code >= 300 and not _is_api_answer(
+                request.path, response.status_code
             ):
                 return CalResponse(
                     status_code=response.status_code,
@@ -715,6 +769,8 @@ class CalHttpClient:
                 response = await self._request_once(request)
                 prior_http_response = True
             except _RETRYABLE_TRANSPORT_EXCEPTIONS as exc:
+                if _is_api_search_path(request.path) and not isinstance(exc, _NOT_SENT_EXCEPTIONS):
+                    raise _interrupted_search(exc) from exc
                 if attempt >= self.config.max_retries:
                     if isinstance(exc, (TimeoutError, httpx2.TimeoutException)):
                         raise CalNetworkError("CAL request timeout") from exc
@@ -722,6 +778,10 @@ class CalHttpClient:
                 await self._backoff(attempt)
                 continue
             except (httpx2.HTTPError, OSError) as exc:
+                if _is_api_search_path(request.path) and isinstance(
+                    exc, httpx2.RemoteProtocolError
+                ):
+                    raise _interrupted_search(exc) from exc
                 raise CalNetworkError("CAL non-retryable transport request failed") from exc
             except CalLocalRequestBudgetError as exc:
                 exc.upstream_reached = prior_http_response
@@ -752,13 +812,16 @@ class CalHttpClient:
                     cooldown_seconds=cooldown,
                 )
             if response.status_code in _TRANSIENT_STATUS_CODES:
-                if attempt < self.config.max_retries:
+                if attempt < self.config.max_retries and not may_have_run_search(
+                    request.path, response.status_code
+                ):
                     await self._backoff(attempt)
                     continue
                 raise CalUpstreamError(response.status_code, response.url)
-            if response.status_code == _API_NOT_FOUND_STATUS and _is_api_path(request.path):
-                # CAL's API answers "no data for this word" with a JSON 404 (R-105):
-                # the endpoint parser decides whether this body is that answer.
+            if _is_api_answer(request.path, response.status_code):
+                # CAL's API answers "no data for this word" with a JSON 404 (R-105) and a
+                # bad search with a JSON 400 (R-127): the endpoint parser decides whether
+                # this body is that answer.
                 return response
             if response.status_code >= 300:
                 raise CalUpstreamError(
@@ -925,7 +988,10 @@ class CalHttpClient:
 
     async def _send(self, request: CalRequest, *, heavy: bool) -> CalResponse:
         async with self._semaphore:
-            async with asyncio.timeout(self.config.total_timeout_seconds):
+            total = self.config.total_timeout_seconds
+            if _is_api_search_path(request.path):
+                total = max(total, _API_SEARCH_TOTAL_TIMEOUT_SECONDS)
+            async with asyncio.timeout(total):
                 if _is_api_path(request.path):
                     self._reserve_api_attempt()
                 else:

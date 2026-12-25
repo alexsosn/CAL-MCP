@@ -2233,6 +2233,33 @@ A clean install from PyPI reported 0.5.2, and its 39 tool names matched the rele
 
 Zenodo now archives each GitHub release. Version 0.5.2 is [10.5281/zenodo.25633908](https://doi.org/10.5281/zenodo.25633908). [10.5281/zenodo.25633907](https://doi.org/10.5281/zenodo.25633907) covers all versions. The title and author come from `CITATION.cff`.
 
+## R-127 — CAL's KWIC JSON endpoint (2026-12-25, #448)
+
+CAL has added `kwic_api.php` to its authenticated JSON API: the occurrences of one lemma in a dialect (`6` for all Syriac, `7` for 70, 71 and 72) or in one to eight texts, 100 per page, or totals only. By default it also searches the lexicon entries that cross-refer to the lemma, and it reports a count per key. A request costs 1 unit, a 404 costs 1 and a 400 costs nothing. CAL says a large dialect may take several seconds. The interface is summarized in [#448](https://github.com/alexsosn/CAL-MCP/issues/448).
+
+**First probe.** Without a key: 401 with a JSON `error`. With a key that lacked the `kwic` scope: 403, `This API key is not authorized for 'kwic'.`, without `X-Units-*` headers.
+
+**Live probe after CAL added the scope** (same day, User-Agent `CAL-MCP/0.5.2`, one request at a time, about 24 units). The [API guide](https://cal.huc.edu/cal-api-guide.html) (Last-Modified 2026-12-25 16:28 GMT) now documents the endpoint, and the answers had exactly its fields.
+
+| Search | Result |
+| --- | --- |
+| `hd) R`, text 54001 | `searched` `hd) R`, `hdh R`, `hz) R`, `(d) R`; total 133, all under `hdh R`; 2 pages |
+| the same with `variants=0` | total 0, `pages` 0 |
+| `hd) R`, dialect 53 | total 1378: 1124 + 254 + 0 + 0 |
+| `mlk N`, dialect 6 | total 6179, 62 pages |
+| `mlk N`, dialect 7 | `scope` `70`, `71`, `72`; total 306 |
+| `mlk N`, dialect 74 (Mandaic) | total 1578 |
+| `hd) P`; `Tb N` | `requested` echoes the submitted spelling, `searched` gives the lexical key |
+| `+b N` | also searches the homograph key `+b#2 N`, so a searched key is not necessarily a synonym |
+| page 99 of 2 | 200 with `page` 99 and no hits |
+| dialect `99`; text `99999` | 200 with 0, not an error; `scope` repeats the unknown number |
+| `zzzzq N` | 404, 1 unit |
+| `mlk` | 400 with CAL's reason, no quota headers |
+
+Answers took 0.7–4.2 s. `coord` and `word_num` of four hits (54001, dialect 70, Mandaic 74401, Peshitta 60040) went to `getlex_api.php` as `coord` and `word`, and each returned the searched lemma, so `word_num` is zero-based. `line` was in CAL code in all four, Mandaic in CAL's Mandaic code.
+
+**Difference from the public pages.** The 133 for `hdh R` in 54001 equals the text concordance's frequency for `hdh P`; the public KWIC page gave 127 (R-124). The cause was not investigated.
+
 ## R-128 — Two unusual parts of speech (2026-12-25)
 
 The [browse page for `mrx`](https://cal.huc.edu/browseSKEYheaders.php?first3=%22mrx%22) marks `mrxqny A` with `<pos>adj,</pos>` where other rows have `adj.`. The parser rejected this row and with it the whole page, so none of its entries could be browsed or looked up by headword. `adj,` is now read in result rows, and `part_of_speech` keeps CAL's text. The page of a word analysis still rejects it; it is not known whether CAL ever prints it there. The [page for `rwm`](https://cal.huc.edu/browseSKEYheaders.php?first3=%22rwm%22) failed in the same way because `rwmyn N` has `n.m./f.(?)`, with the question mark in parentheses. It is now read like `n.f.?`. Any other value without a period still fails as `parser_drift`. These were two of 40 prefixes browsed for a comparison with SEDRA, one page each, ten seconds apart.

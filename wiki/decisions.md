@@ -717,3 +717,16 @@ R-125 supersedes the provisional shared word-analysis spacing for the JSON API. 
 ## D-042 — Preserve lexical and parsing identities (#439–441, 2026-12-25)
 
 Validate KWIC headings against the requested scope and the corresponding lexical or parsing spelling. Do not substitute parsing keys in the outgoing form. Keep exact form summaries literal. Expose a dated local hint only for the token redirect verified in R-124, and omit it when a dialect result's forms already list that key, since the total includes it. Preserve all three spaced concordance selectors as link-only values. Never silently omit malformed rows.
+
+## D-043 — CAL's KWIC JSON API as a separate key-required tool (#448, 2026-12-25)
+
+`cal_kwic_api` calls `kwic_api.php` (R-127) and follows D-031: a separate tool, the user's own key, CAL's JSON passed on whole, no automatic fallback. Pacing is D-041's. The keyless KWIC tools stay as they are. What differs from word analysis:
+
+- **What is checked.** The answer must name the requested lemma (CAL's `T`/`+` and `P`/`R`, `a`/`X`, `n`/`b` spellings count as the same key), the requested dialect or no text that was not asked for, the requested page with a list of `hits`, and a non-negative integer `total` that the hits do not contradict. An empty `scope` is accepted only for texts with a total of 0. Everything else is passed on, and `kwic` is never reinterpreted: `counts` are not summed, and `searched` keys are not declared synonyms.
+- **One page per call.** Paging is always the caller's explicit choice, and the tool description tells the assistant to count first and ask before reading many pages. This keeps the no-bulk boundary.
+- **Slow searches.** This path alone has a 30 s read and 35 s total timeout. A search that times out or loses its connection after it was sent is not retried and is reported as not retryable: it may still be running at CAL, and each one costs a unit. The same holds for HTTP 500, 502 and 504. Only a failed connection or HTTP 503 is retried once. Requests go one at a time, so a slow search holds up other CAL requests until it returns. After a cancelled or timed-out search CAL may still be working while the next request starts; API pacing is the only gap between them.
+- **HTTP 400.** This path alone reads the body, because CAL's text says what was wrong with the search. It becomes an `invalid_input` error.
+- **Scope refusal.** A key without the `kwic` scope gets 403. The D-029 pause applies unchanged, since the status does not tell a missing scope from a revoked key.
+- **`source_url`** is CAL's concordance page for the lemma (`dKWIC.php`), where a person can start the search; `api_url` is the actual request.
+
+The tool is in `UNRELEASED_PUBLIC_TOOLS`. The keyed live check passed on 2026-12-25 (R-127). Before a release, repeat it (`tests/test_kwic_api_live.py`) and cover the tool's no-key path in the installed-wheel gate.

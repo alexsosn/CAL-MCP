@@ -25,6 +25,7 @@ from cal_mcp.concordance import ConcordanceService
 from cal_mcp.dictionary_collation import DictionaryCollationService, DictionarySource
 from cal_mcp.errors import PublicErrorKind, PublicToolError, classify_public_tool_error
 from cal_mcp.external_citations import ExternalCitationService
+from cal_mcp.kwic_api import KwicApiService
 from cal_mcp.lexicon import LexiconLookupService
 from cal_mcp.lexicon_browse import LexiconBrowseService
 from cal_mcp.lexicon_citation_context import LexiconCitationContextService
@@ -210,7 +211,10 @@ mcp = CalMCPServer(
         "cal_kwic_dialect for one explicit dialect (CAL may group hits by related lemma forms; "
         "each hit's form_lemma_key and the result's forms report CAL's grouping), and "
         "cal_kwic_full_context to follow one "
-        "returned KWIC hit using its typed file/target/charset selectors. Use "
+        "returned KWIC hit using its typed file/target/charset selectors. With the user's CAL "
+        "API key, cal_kwic_api searches a lemma together with the entries that cross-refer to "
+        "it, in one dialect, all Syriac, all Jewish Babylonian Aramaic or 1-8 texts; start with "
+        "count_only, and ask the user before reading many pages, since each costs quota. Use "
         "cal_bibliography_authors to discover exact author choices, then "
         "cal_bibliography_author for one selected author. Use cal_bibliography_keyword for "
         "one exact CAL text/subject bibliography tag and cal_bibliography_lemma for one exact "
@@ -818,6 +822,63 @@ async def cal_kwic_dialect(
 
     client = ctx.request_context.lifespan_context.client
     result = await ConcordanceService(client).kwic_dialect(lemma_key, dialect_id)
+    return result.to_dict()
+
+
+@mcp.tool(
+    name="cal_kwic_api",
+    title="Search a lemma's occurrences with the user's CAL API key",
+    structured_output=True,
+)
+async def cal_kwic_api(
+    lemma_key: str,
+    ctx: Context[AppContext],
+    dialect_id: str | None = None,
+    text_ids: list[str] | None = None,
+    count_only: bool = False,
+    include_variants: bool = True,
+    page: int = 1,
+) -> dict[str, object]:
+    """Return CAL's occurrences of one lemma in a dialect or in selected texts, page by page.
+
+    Requires the user's own CAL API key, with access to CAL's kwic endpoint, in the
+    ``CAL_API_KEY`` environment variable of this server. Without a key it makes no CAL request
+    and returns an ``api_key_required`` error with ``key_request`` guidance;
+    ``cal_kwic_texts`` and ``cal_kwic_dialect`` need no key.
+
+    ``lemma_key`` is a CAL lemma, one space and its part of speech (``mlk N``; a verb is ``V``
+    and covers all its stems). Use the main lexicon headword for the fullest result. Give
+    either ``dialect_id`` (a two-digit CAL dialect code, ``6`` for all Syriac, or ``7`` for all
+    Jewish Babylonian Aramaic) or ``text_ids`` (1-8 CAL text numbers of five or more digits),
+    not both. CAL also searches lexicon entries that cross-refer to the lemma, unless
+    ``include_variants`` is false. ``count_only`` returns the totals without occurrences.
+
+    ``kwic`` is CAL's JSON as CAL sends it: ``searched`` keys, ``scope``, ``total`` matching
+    words and ``counts`` per key (one word can match several keys, so counts can add up to more
+    than ``total``); and, without ``count_only``, ``page``, ``pages`` and up to 100 ``hits``
+    with ``coord``, ``word_num``, matching ``lemma`` keys, ``parsing`` and the ``line`` in CAL
+    code. ``coord`` and ``word_num`` are the ``coordinate`` and ``word_index`` of
+    ``cal_token_analysis``. CAL may add fields. CAL leaves out restricted texts and counts 0
+    for a dialect or text number it does not know. ``status`` is ``found``, ``no_hits`` (total
+    0 in this scope) or ``not_found`` (CAL has neither an entry nor an occurrence).
+
+    One explicit call submits one new logical CAL request for one page and costs one unit of
+    the key's daily quota; ``quota`` is what remains, or null for a cached result. Check
+    ``count_only`` first for a common lemma, and ask the user before reading many pages. No
+    further page is fetched automatically. Only a failed connection or HTTP 503 is retried,
+    once; a search that CAL may have started is not repeated. After a 403 or 429 ask the user
+    before trying anything else; CAL-MCP does not switch to the public pages.
+    """
+
+    context = ctx.request_context.lifespan_context
+    result = await KwicApiService(context.client, context.api_key).search(
+        lemma_key,
+        dialect_id=dialect_id,
+        text_ids=text_ids,
+        count_only=count_only,
+        include_variants=include_variants,
+        page=page,
+    )
     return result.to_dict()
 
 

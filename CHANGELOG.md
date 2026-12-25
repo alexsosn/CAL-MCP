@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- `cal_kwic_api` searches a lemma, together with the lexicon entries that cross-refer to it, through CAL's JSON API: in one dialect, all Syriac, all Jewish Babylonian Aramaic, or one to eight texts (#448). It returns totals only, or 100 occurrences per page. It needs your own CAL API key, with CAL's `kwic` endpoint opened for it. The other tools do not change.
+- The email for requesting a key now also asks for the `kwic` endpoint.
+
 ## 0.5.3 — 2026-12-25 (browsing fix)
 
 - Browsing works again for pages where CAL writes a part of speech in an unusual way, such as `adj,` or `n.m./f.(?)`. One such entry made the whole page fail, for example for headwords beginning with `mrx` or `rwm` (#449).

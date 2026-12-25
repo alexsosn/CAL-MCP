@@ -19,14 +19,18 @@ from cal_mcp.client import (
     CalRateLimitCooldownError,
     CalRequestValidationError,
     CalResponseTooLargeError,
+    CalSearchInterruptedError,
     CalUpstreamError,
+    may_have_run_search,
 )
 
 _TRANSIENT_STATUS_CODES = frozenset({500, 502, 503, 504})
 # CAL's word-analysis pages, as source-URL paths (R-024, R-030, R-103).
 _WORD_ANALYSIS_PATHS = frozenset({"/getlex.php", "/bablex.php"})
 # CAL's authenticated JSON API (R-105, D-031).
-_API_PATHS = frozenset({"/getlex_api.php"})
+_API_PATHS = frozenset({"/getlex_api.php", "/kwic_api.php"})
+_KWIC_API_PATH = "/kwic_api.php"
+_KWIC_API_OPERATION = "cal_kwic_api"
 _NO_FALLBACK = (
     "CAL-MCP does not switch to CAL's public word-analysis page instead; "
     "cal_token_analysis works without a key."
@@ -36,6 +40,14 @@ _NO_FALLBACK = (
 _STOP = (
     "CAL-MCP does not switch to CAL's public word-analysis page. Do not retry or work "
     "around it automatically; ask the user."
+)
+_KWIC_NO_FALLBACK = (
+    "CAL-MCP does not switch to CAL's public KWIC pages instead; cal_kwic_texts and "
+    "cal_kwic_dialect work without a key."
+)
+_KWIC_STOP = (
+    "CAL-MCP does not switch to CAL's public KWIC pages. Do not retry or work around it "
+    "automatically; ask the user."
 )
 _MAX_PUBLIC_MESSAGE_CHARS = 500
 _UNEXPECTED_CONTENT_TYPE_PREFIX = "CAL returned unexpected content type "
@@ -107,6 +119,11 @@ def classify_public_tool_error(operation: str, error: BaseException) -> PublicTo
     """Classify only explicitly allowlisted CAL-MCP failures for public serialization."""
 
     if isinstance(error, CalApiKeyRequiredError):
+        keyless = (
+            "cal_kwic_texts and cal_kwic_dialect search CAL's concordance without a key."
+            if operation == _KWIC_API_OPERATION
+            else "cal_token_analysis gives CAL's word analysis without a key."
+        )
         return PublicToolError(
             kind=PublicErrorKind.API_KEY_REQUIRED,
             operation=operation,
@@ -115,8 +132,7 @@ def classify_public_tool_error(operation: str, error: BaseException) -> PublicTo
             message=(
                 f"{operation} needs your own CAL API key, which CAL-MCP reads from the "
                 "CAL_API_KEY environment variable of its server; none is set, so no CAL "
-                "request was made. cal_token_analysis gives CAL's word analysis without a "
-                "key. To ask the CAL project for a key, see key_request."
+                f"request was made. {keyless} To ask the CAL project for a key, see key_request."
             ),
             key_request=KEY_REQUEST,
         )
@@ -159,9 +175,12 @@ def classify_public_tool_error(operation: str, error: BaseException) -> PublicTo
     if isinstance(error, CalNetworkError):
         # The client chains the original transport exception. Share its retryable
         # exception allowlist, so terminal HTTP/OSError failures are not advertised
-        # as retryable while exhausted timeouts and network failures still are.
+        # as retryable while exhausted timeouts and network failures still are. A CAL API
+        # search that was cut off may still run and cost a unit, so it is not (D-043).
         cause = error.__cause__
-        retryable = cause is None or isinstance(cause, _RETRYABLE_TRANSPORT_EXCEPTIONS)
+        retryable = not isinstance(error, CalSearchInterruptedError) and (
+            cause is None or isinstance(cause, _RETRYABLE_TRANSPORT_EXCEPTIONS)
+        )
         return PublicToolError(
             kind=PublicErrorKind.NETWORK,
             operation=operation,
@@ -210,25 +229,37 @@ def classify_public_tool_error(operation: str, error: BaseException) -> PublicTo
                 f"{error.cooldown_seconds} seconds and does not retry automatically. "
             )
         )
-        api = source_url is not None and urlsplit(source_url).path in _API_PATHS
-        if api and error.status_code == 401:
+        path = None if source_url is None else urlsplit(source_url).path
+        api = path in _API_PATHS
+        kwic = path == _KWIC_API_PATH
+        no_fallback = _KWIC_NO_FALLBACK if kwic else _NO_FALLBACK
+        stop = _KWIC_STOP if kwic else _STOP
+        # CAL grants each endpoint separately: a key for word analysis may lack this one.
+        endpoint = "the kwic endpoint" if kwic else "this endpoint"
+        search_may_have_run = path is not None and may_have_run_search(path, error.status_code)
+        if search_may_have_run:
+            message = (
+                f"{message} during this search, and it may still have used a unit. CAL-MCP did "
+                "not repeat it; ask the user before trying again"
+            )
+        elif api and error.status_code == 401:
             message = (
                 "CAL rejected the configured CAL API key (HTTP 401: missing, malformed or "
                 "unknown key). Check the CAL_API_KEY setting of the cal-mcp server. "
-                f"{_NO_FALLBACK} Key guide: {CAL_API_GUIDE_URL}"
+                f"{no_fallback} Key guide: {CAL_API_GUIDE_URL}"
             )
         elif api and error.status_code == 403:
             message = (
                 "CAL refused the configured CAL API key (HTTP 403: key revoked, expired, or "
-                f"not authorized for this endpoint). {paused}Ask the CAL project about the "
-                f"key. {_STOP} Key guide: {CAL_API_GUIDE_URL}"
+                f"not authorized for {endpoint}). {paused}Ask the CAL project about the "
+                f"key. {stop} Key guide: {CAL_API_GUIDE_URL}"
             )
         elif api and error.status_code == 429:
             # Keep the cooldown and Retry-After details built above, in the same order.
             details = message.removeprefix("CAL returned HTTP 429")
             message = (
                 "CAL's API daily quota is used up or its rate limit was hit (HTTP 429; the "
-                f"daily quota resets at 00:00 UTC){details}. {_STOP}"
+                f"daily quota resets at 00:00 UTC){details}. {stop}"
             )
         elif (
             source_url is not None
@@ -256,7 +287,7 @@ def classify_public_tool_error(operation: str, error: BaseException) -> PublicTo
             # An API 429 may be a daily quota that lasts until 00:00 UTC, which CAL does not
             # distinguish from its rate limit: no automatic retry (D-031).
             retryable=(error.status_code == 429 and not api)
-            or error.status_code in _TRANSIENT_STATUS_CODES,
+            or (error.status_code in _TRANSIENT_STATUS_CODES and not search_may_have_run),
             message=_safe_text(message),
             source_url=source_url,
             status_code=error.status_code,

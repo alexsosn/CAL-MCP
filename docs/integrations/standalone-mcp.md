@@ -13,7 +13,7 @@ arguments: none
 transport: stdio
 ```
 
-Optional environment: `CAL_API_KEY`, the user's own CAL API key, read only by `cal_token_analysis_api`. Every other tool works without it. Keep it in the client's environment or secret settings, never in shared metadata; see [Configuration](../configuration.md#cal-api-key-optional).
+Optional environment: `CAL_API_KEY`, the user's own CAL API key, read only for `cal_token_analysis_api` and `cal_kwic_api` (not yet released). Every other tool works without it. Keep it in the client's environment or secret settings, never in shared metadata; see [Configuration](../configuration.md#cal-api-key-optional).
 
 For a source/development environment where the module entry point is preferred:
 
@@ -109,7 +109,7 @@ Successful CAL-backed results preserve an actual CAL source URL and retrieval ti
 
 Follow-ups such as the Targum concordance and Hebrew-reflex examples (`cal_targum_concordance_examples`, `cal_targum_reflex_examples`) take selectors from a previous explicit CAL-backed call; examples are never prefetched. Other CAL URLs are not automatically MCP-followable merely because they are preserved as provenance.
 
-Only `cal_token_analysis_api` needs the user's own CAL API key. `cal_convert_to_code` and `cal_convert_script` run locally and make no CAL request.
+Only `cal_token_analysis_api` and `cal_kwic_api` (not yet released) need the user's own CAL API key. `cal_convert_to_code` and `cal_convert_script` run locally and make no CAL request.
 
 CAL's text-browser **show all** presentation is deliberately **not exposed** as a separate MCP operation because it removes the page bound. Use bounded `cal_text_page(..., page=...)` calls and explicit returned page navigation instead.
 

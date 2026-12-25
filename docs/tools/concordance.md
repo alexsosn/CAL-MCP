@@ -1,6 +1,6 @@
 # CAL concordance and KWIC
 
-CAL-MCP exposes five bounded concordance/KWIC operations over CAL's current public research interfaces. Each valid explicit operation submits at most one new logical CAL request to the shared client. Moving from a concordance row or dialect selector to KWIC, or from one returned KWIC hit to full context, is always a separate explicit caller action; CAL-MCP does not crawl texts, expand dialects, or prefetch full-context pages.
+CAL-MCP exposes five bounded concordance/KWIC operations over CAL's current public research interfaces, and one, [`cal_kwic_api`](#cal_kwic_api), over CAL's JSON API with your own key. Each valid explicit operation submits at most one new logical CAL request to the shared client. Moving from a concordance row or dialect selector to KWIC, or from one returned KWIC hit to full context, is always a separate explicit caller action; CAL-MCP does not crawl texts, expand dialects, or prefetch full-context pages.
 
 ## Which tool to use
 
@@ -11,6 +11,7 @@ CAL-MCP exposes five bounded concordance/KWIC operations over CAL's current publ
 | Discover CAL's current dialect choices for one lemma | `cal_kwic_dialects(lemma_key)` |
 | Find one CAL lemma in one explicit CAL dialect | `cal_kwic_dialect(lemma_key, dialect_id)` |
 | Read CAL's target-centered full text context for one returned KWIC hit | `cal_kwic_full_context(file_id, target_coordinate, charset, subtext_id=None)` |
+| Count or list a lemma and its variant entries in a dialect, in all Syriac or all Jewish Babylonian Aramaic, or in 1–8 texts (needs your CAL API key) | `cal_kwic_api(lemma_key, dialect_id=None, text_ids=None, count_only=False, include_variants=True, page=1)` |
 
 CAL text/dialect identifiers and lemma keys are upstream CAL identifiers. CAL-MCP preserves them for explicit follow-up calls rather than replacing them with adapter-owned IDs.
 
@@ -186,6 +187,49 @@ CAL-MCP does not decide which forms are related. It only reports CAL's grouping.
 
 Large lemma/dialect combinations can exceed the 2 MiB response ceiling (for example `br N` in dialect `6` on 2026-09-24). They fail with the shared response-size error rather than returning a partial result. Use `cal_kwic_texts` with explicit texts to narrow the scope.
 
+## `cal_kwic_api`
+
+Not yet released. It needs [your own CAL API key](../configuration.md#cal-api-key-optional), and CAL must have opened its `kwic` endpoint for that key; a key issued only for word analysis is refused with HTTP 403.
+
+```python
+cal_kwic_api(lemma_key="hd) R", text_ids=["54001"], count_only=True)
+cal_kwic_api(lemma_key="mlk N", dialect_id="6", page=2)
+```
+
+CAL also searches the lexicon entries that cross-refer to your lemma, so one call can find words filed under another key: a search for `hd) R` also finds words filed under `hdh R`.
+
+| Argument | Meaning |
+| --- | --- |
+| `lemma_key` | CAL lemma, one space, part of speech: `mlk N`. A verb is `V`, for all its stems; proper names take `PN`, places `GN`. Teth may be `+` or `T`. Use the main lexicon headword for the fullest result. |
+| `dialect_id` | A two-digit CAL dialect code, `6` for all Syriac, or `7` for all Jewish Babylonian Aramaic (70, 71 and 72). |
+| `text_ids` | One to eight CAL text numbers of five or more digits. Give either this or `dialect_id`. |
+| `count_only` | `true` returns the totals without occurrences. |
+| `include_variants` | `false` searches only the lemma as given. |
+| `page` | Each page holds 100 occurrences. |
+
+`kwic` in the result is CAL's JSON as CAL sends it, including any fields CAL adds later:
+
+| Field | Meaning |
+| --- | --- |
+| `searched` | the lemma keys CAL searched |
+| `scope` | the dialect codes or text numbers searched |
+| `total` | the number of matching words |
+| `counts` | matching words for each key; a word can match several keys, so these can add up to more than `total` |
+| `page`, `pages` | this page and the number of pages |
+| `hits` | for each occurrence: `coord` (the line), `word_num` (the word's position), `lemma` (the keys that matched), `parsing` and `line` (the text of the line) |
+
+`status` is `found`, `no_hits` when CAL knows the lemma but the total in this scope is 0, or `not_found` when CAL has neither an entry nor an occurrence. CAL leaves restricted texts out, so `no_hits` does not prove absence. `quota` is what is left of the key's daily allowance, or `null` for a cached result.
+
+**Cost.** Each page is one request and one unit; a lemma that is not found costs a unit too. A common lemma can run to dozens of pages, so ask for `count_only` first, and read many pages only if you decide to. No page is fetched automatically. A large dialect can take CAL several seconds: this tool waits up to 35 seconds, and retries only a failed connection or HTTP 503. Any other cut-off or failed search is not repeated, because CAL may still count it. Other CAL requests wait until it returns.
+
+**Errors.** When CAL rejects the lemma, dialect or texts (HTTP 400, no unit used), the `invalid_input` error gives CAL's reason. Key, quota and refusal errors have the same kinds and pauses as for [word analysis](token-analysis.md#requests-quota-and-errors). CAL-MCP does not switch to the public pages by itself; `cal_kwic_texts` and `cal_kwic_dialect` work without a key.
+
+**From an occurrence to its analysis.** Pass `coord` as `coordinate` and `word_num` as `word_index` to `cal_token_analysis` or `cal_token_analysis_api`. This matched in Neofiti Genesis, the Peshitta, a Babylonian Aramaic text and a Mandaic text on 2026-12-25. `line` was in CAL code in all four, with CAL's own text signs; for Mandaic it is CAL's Mandaic code. `cal_convert_script` can rewrite it in another script.
+
+**Check the scope.** CAL does not report an unknown dialect or text: dialect `99` and text `99999` simply count 0. Check the numbers you gave before reading `no_hits` as a result. A page after the last one has empty `hits`; compare `page` with `pages`.
+
+**Counts can differ from the public pages.** For `hdh R` in Neofiti Genesis this search counts 133 words and `cal_kwic_texts` 127. The text concordance also gives 133.
+
 ## `cal_kwic_full_context`
 
 ```text
@@ -252,7 +296,7 @@ There is no automatic pagination, continuation, all-text/all-dialect expansion, 
 
 ### Spacing between KWIC and concordance calls
 
-CAL asks automated clients to give KWIC concordances "more spacing" than ordinary pages. Until CAL says which pages need what, every tool on this page uses the same fixed queue as word analyses ([#396](https://github.com/alexsosn/CAL-MCP/issues/396)): one request at a time, each starting strictly more than 10 seconds after the previous KWIC, concordance or word-analysis request returned. So `cal_kwic_full_context` right after `cal_kwic_dialect`, or a second concordance call, waits until more than 10 seconds have passed since the earlier request returned (15 seconds by default if that request failed). Cached results do not wait, and ordinary tools are served meanwhile. At most six of these requests may wait or be in flight together; a seventh fails at once with `local_rate_limit` and no CAL request. If a client sends several of these calls in parallel, they run one after another, so the last ones can take a minute or more and may exceed a client's per-call timeout. The wait cannot be configured. Releases before v0.2.2 do not apply this wait; with them, leave at least 10 seconds between the end of one of these calls and the start of the next yourself. See [Heavy pages such as KWIC concordances](../configuration.md#heavy-pages-such-as-kwic-concordances).
+CAL asks automated clients to give KWIC concordances "more spacing" than ordinary pages. Until CAL says which pages need what, every tool on this page except `cal_kwic_api` uses the same fixed queue as word analyses ([#396](https://github.com/alexsosn/CAL-MCP/issues/396)): one request at a time, each starting strictly more than 10 seconds after the previous KWIC, concordance or word-analysis request returned. So `cal_kwic_full_context` right after `cal_kwic_dialect`, or a second concordance call, waits until more than 10 seconds have passed since the earlier request returned (15 seconds by default if that request failed). Cached results do not wait, and ordinary tools are served meanwhile. At most six of these requests may wait or be in flight together; a seventh fails at once with `local_rate_limit` and no CAL request. If a client sends several of these calls in parallel, they run one after another, so the last ones can take a minute or more and may exceed a client's per-call timeout. The wait cannot be configured. Releases before v0.2.2 do not apply this wait; with them, leave at least 10 seconds between the end of one of these calls and the start of the next yourself. See [Heavy pages such as KWIC concordances](../configuration.md#heavy-pages-such-as-kwic-concordances).
 
 The shared HTTP client still enforces its origin, redirect, timeout, concurrency, retry, cache/single-flight, and maximum-response-size policy. The default decoded response-body ceiling is 2 MiB, with a hard configurable ceiling of 16 MiB. An oversized result raises the shared response-size error before endpoint parsing and is not cached or retried as a transient failure.
 

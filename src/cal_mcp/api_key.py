@@ -92,8 +92,8 @@ class CalApiKeyInvalidError(CalApiKeyError):
 _EMAIL_BODY = """Dear Professor Kaufman,
 
 I would like to request a personal API key for the Comprehensive Aramaic Lexicon to use with \
-CAL-MCP for research and study. If possible, I would appreciate access to the getlex and \
-getlex_line endpoints.
+CAL-MCP for research and study. If possible, I would appreciate access to the getlex, \
+getlex_line and kwic endpoints.
 
 I will comply with CAL's automated-access policy and rate limits, keep my key private, and \
 acknowledge CAL as the source of the data.
