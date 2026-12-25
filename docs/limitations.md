@@ -74,7 +74,7 @@ CAL asks automated tools to leave at least 10 seconds between HTML word analyses
 `cal_token_analysis_api` (0.3.0 and later) reads CAL's [JSON API](https://cal.huc.edu/cal-api-guide.html) only with a personal key that the user asks CAL for and sets as `CAL_API_KEY`; CAL-MCP does not come with one. Its limits:
 
 - **One word per call.** It reads one token with `getlex_api.php`. CAL's line endpoint (`getlex_line_api.php`) is not used, so analysing a line still takes one call per word.
-- **API pacing.** Each client permits 30 JSON API starts per rolling minute, including retries. CAL applies its limit across users of the same key.
+- **API pacing.** Each client permits 30 JSON API starts per rolling minute, including retries. CAL applies its limit across all clients that use the same key.
 - **Daily quota.** CAL counts each request against the key's daily allowance, which resets at 00:00 UTC; `quota` shows what is left. Cached results use none. When the allowance runs out, CAL answers 429; CAL-MCP pauses new requests for at least 60 seconds, does not retry and reports the error as not retryable. A transient server error is retried once, which may use a second unit.
 - **Passed on as CAL sends it.** CAL's API is still changing, so the assistant may see fields that [Token analysis](tools/token-analysis.md#result) does not explain yet; CAL's [API guide](https://cal.huc.edu/cal-api-guide.html) is the reference.
 - **No automatic fallback.** A rejected key, a used-up quota or a refusal is an error; CAL-MCP does not quietly switch to the HTML page. After a 403 or 429, CAL asks clients to stop: ask the user before trying anything else.

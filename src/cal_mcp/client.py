@@ -822,23 +822,27 @@ class CalHttpClient:
             delay = max(delay, starts[-_API_WINDOW_LIMIT] + _ROLLING_WINDOW_SECONDS - now)
         return delay
 
-    async def _reserve_api_attempt(self) -> None:
-        # One client has one key. Count retries but never cache hits (D-041).
-        async with self._api_lock:
+    async def _wait_for_api_slot(self) -> None:
+        # Starts are about 2 s apart, so a full window frees a slot within about 2 s:
+        # wait for it. Like the heavy-page wait, this precedes the semaphore and the
+        # per-attempt timeout, so it neither holds up other pages nor uses up the timeout.
+        # Sleep slightly past the boundary; a sleep can still wake early, so check again.
+        self._reject_during_cooldown()
+        for _ in range(_API_MAX_WAITS):
+            delay = self._api_delay(self._clock())
+            if delay <= 0:
+                return
+            await self._sleep(delay + _TIMER_RESOLUTION_SECONDS + _HEAVY_PAGE_SPACING_STEP_SECONDS)
             self._reject_during_cooldown()
-            # Starts are about 2 s apart, so a full window frees a slot within about 2 s:
-            # wait for it. A sleep can wake just before the boundary, so check again.
-            for _ in range(_API_MAX_WAITS):
-                delay = self._api_delay(self._clock())
-                if delay <= 0:
-                    break
-                await self._sleep(max(delay, _TIMER_RESOLUTION_SECONDS))
-                self._reject_during_cooldown()
-            now = self._clock()
-            self._check_window(self._api_starts, _API_WINDOW_LIMIT, now)
-            if self._before_transport_attempt is not None:
-                self._before_transport_attempt()
-            self._api_starts.append(now)
+
+    def _reserve_api_attempt(self) -> None:
+        # One client has one key. Count retries but never cache hits (D-041).
+        self._reject_during_cooldown()
+        now = self._clock()
+        self._check_window(self._api_starts, _API_WINDOW_LIMIT, now)
+        if self._before_transport_attempt is not None:
+            self._before_transport_attempt()
+        self._api_starts.append(now)
 
     async def _reserve_attempt(self) -> None:
         self._reject_during_cooldown()
@@ -875,7 +879,9 @@ class CalHttpClient:
                 raise CalLocalRequestBudgetError(math.ceil(_ROLLING_WINDOW_SECONDS))
             self._api_pending += 1
             try:
-                return await self._send(request, heavy=False)
+                async with self._api_lock:
+                    await self._wait_for_api_slot()
+                    return await self._send(request, heavy=False)
             finally:
                 self._api_pending -= 1
         if not _is_heavy_page_path(request.path):
@@ -921,7 +927,7 @@ class CalHttpClient:
         async with self._semaphore:
             async with asyncio.timeout(self.config.total_timeout_seconds):
                 if _is_api_path(request.path):
-                    await self._reserve_api_attempt()
+                    self._reserve_api_attempt()
                 else:
                     await self._reserve_attempt()
                 if not heavy:

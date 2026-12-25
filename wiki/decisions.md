@@ -575,9 +575,9 @@ The already-published v0.2.0 artifact is historical and does not implement D-028
 
 **Release gate (0.3.0, 2026-12-08).** The tagged gate checks the tool on the installed wheel without a key: `cal_mcp.keyless_api_smoke` starts the server with `CAL_API_KEY` removed and requires `api_key_required`, the full `key_request` and zero CAL attempts. A keyed live check needs a key, which must not be placed anywhere public, so it stays an opt-in local run before tagging (`tests/test_token_analysis_api_live.py`) unless the CAL maintainer agrees otherwise.
 
-**Open.** Ask CAL which rate limit applies to the API (#403 issue 9).
+**Amended.** D-041 replaces the pacing in item 4: the API has its own limit of 30 starts a minute instead of the heavy-page queue. That answers #403 issue 9.
 
-**Consequences.** Request load does not grow: the tool is opt-in, needs the user's own key, sends one logical request per call and keeps the heavy-page spacing. A user with a key can read every sense, dialect, variant and proper-noun category of a word; a user without one sees how to ask CAL for a key. Data rights are unchanged: the data are CAL's, not stored beyond the session cache, and credited as for every tool.
+**Consequences.** Request load does not grow: the tool is opt-in, needs the user's own key, sends one logical request per call and is paced (since D-041 by its own limit). A user with a key can read every sense, dialect, variant and proper-noun category of a word; a user without one sees how to ask CAL for a key. Data rights are unchanged: the data are CAL's, not stored beyond the session cache, and credited as for every tool.
 
 ## D-032 — A chosen script for text pages, and one script vocabulary (#409, 2026-12-09)
 
@@ -712,7 +712,7 @@ Use `syriac_cal_code` to resolve collisions with Jewish pointing. Read syame plu
 
 ## D-041 — Separate CAL JSON and HTML traffic (#442, 2026-12-25)
 
-R-125 supersedes the provisional shared word-analysis spacing for the JSON API. Each client owns one key and allows at most 30 API starts per rolling 60 seconds with a two-second pacing target. Count actual starts including retries. Cache hits consume no slots. A request waits for the next slot, at most about two seconds behind the previous one; when 30 are already waiting or in flight, another fails locally. Keep HTML pacing and its rolling budget separate. Preserve shared concurrency, smoke budgets, HTTP 403/429 cooldown and key isolation. CAL applies limits per key across processes.
+R-125 supersedes the provisional shared word-analysis spacing for the JSON API. Each client owns one key and allows at most 30 API starts per rolling 60 seconds with a two-second pacing target. Count actual starts including retries. Cache hits consume no slots. A request waits for the next slot, at most about two seconds behind the previous one; when 30 are already waiting or in flight, another fails locally. API requests of one client go one at a time. The wait precedes the shared concurrency slot and the per-attempt timeout, so waiting API calls do not hold up HTML pages. Keep HTML pacing and its rolling budget separate. Preserve shared concurrency, smoke budgets, HTTP 403/429 cooldown and key isolation. CAL applies limits per key across processes.
 
 ## D-042 — Preserve lexical and parsing identities (#439–441, 2026-12-25)
 

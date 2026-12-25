@@ -1158,21 +1158,31 @@ async def test_api_retry_takes_a_slot_and_exact_minute_releases_one() -> None:
 
     for i in range(29):
         await fetch(i)
-    assert recorder.starts == [100 + 2 * i for i in range(30)]
+    assert recorder.starts == pytest.approx([100 + 2 * i for i in range(30)], abs=0.1 * 30)
     await fetch(29)
-    assert recorder.starts[-1] == 160
+    assert 60 <= recorder.starts[-1] - recorder.starts[0] < 62
+
+
+def _json_transport(recorder: Recorder) -> Callable[[CalRequest, CalClientConfig], Any]:
+    from dataclasses import replace
+
+    async def transport(req: CalRequest, cfg: CalClientConfig) -> CalResponse:
+        result = await recorder(req, cfg)
+        if req.path != "getlex_api.php":
+            return result
+        return replace(result, content_type="application/json", body=b"{}")
+
+    return transport
 
 
 def _api_client(
     clock: Clock, recorder: Recorder, **config: Any
 ) -> tuple[CalHttpClient, Callable[[int], Any]]:
-    from dataclasses import replace
-
-    async def transport(req: CalRequest, cfg: CalClientConfig) -> CalResponse:
-        return replace(await recorder(req, cfg), content_type="application/json", body=b"{}")
-
     client = CalHttpClient(
-        config=CalClientConfig(**config), clock=clock, sleep=clock.sleep, transport=transport
+        config=CalClientConfig(**config),
+        clock=clock,
+        sleep=clock.sleep,
+        transport=_json_transport(recorder),
     )
 
     async def fetch(i: int) -> None:
@@ -1210,3 +1220,120 @@ async def test_api_burst_beyond_a_minute_fails_locally() -> None:
     # Refused requests leave the queue, so a later call works.
     await fetch(99)
     assert len(recorder.starts) == 31
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("base", [0.1, 0.7, 100.3, 731.9])
+async def test_full_api_window_waits_when_the_clock_lands_on_the_boundary(base: float) -> None:
+    # An exact sleep used to end the wait one rounding step before the window freed a slot.
+    clock = Clock()
+    clock.now = base
+    recorder = Recorder(clock)
+    _, fetch = _api_client(clock, recorder)
+    for i in range(150):
+        await fetch(i)
+    starts = recorder.starts
+    assert all(later - first >= 60 for first, later in zip(starts, starts[30:], strict=False))
+
+
+@pytest.mark.anyio
+async def test_api_burst_does_not_hold_up_other_pages() -> None:
+    clock = Clock()
+    recorder = Recorder(clock, duration=0.3)
+    client, fetch = _api_client(clock, recorder, max_concurrency=1)
+
+    async def page() -> None:
+        await asyncio.sleep(0)
+        await client.fetch(request(1, "oneentry.php"), parser=body, cache_namespace="html")
+
+    await asyncio.gather(*(fetch(i) for i in range(30)), page())
+    started = recorder.starts[recorder.paths.index("oneentry.php")]
+    assert started - recorder.starts[0] < 10
+
+
+@pytest.mark.anyio
+async def test_waiting_for_an_api_slot_does_not_use_up_the_request_timeout() -> None:
+    clock = Clock()
+    recorder = Recorder(clock)
+
+    async def slow_sleep(seconds: float) -> None:
+        await clock.sleep(seconds)
+        await asyncio.sleep(0.3)  # Real time, longer than the timeout below.
+
+    client = CalHttpClient(
+        config=CalClientConfig(total_timeout_seconds=0.1, max_retries=0, max_concurrency=4),
+        clock=clock,
+        sleep=slow_sleep,
+        transport=_json_transport(recorder),
+    )
+    await client.fetch(request(0, "getlex_api.php"), parser=body, cache_namespace="api")
+    await client.fetch(request(1, "getlex_api.php"), parser=body, cache_namespace="api")
+    assert len(recorder.starts) == 2
+
+
+@pytest.mark.anyio
+async def test_api_attempt_hook_runs_once_per_attempt_and_can_refuse() -> None:
+    clock = Clock()
+    recorder = Recorder(clock)
+    recorder.statuses = [500, 200, 200]
+    calls: list[float] = []
+
+    def hook() -> None:
+        calls.append(clock.now)
+        if len(calls) == 3:
+            raise CalLocalRequestBudgetError(1)
+
+    client = CalHttpClient(
+        config=CalClientConfig(retry_backoff_seconds=0),
+        clock=clock,
+        sleep=clock.sleep,
+        transport=_json_transport(recorder),
+        before_transport_attempt=hook,
+    )
+
+    async def fetch(i: int) -> None:
+        await client.fetch(request(i, "getlex_api.php"), parser=body, cache_namespace="api")
+
+    await fetch(0)
+    assert calls == recorder.starts and len(calls) == 2
+    refused_at = clock.now
+    with pytest.raises(CalLocalRequestBudgetError):
+        await fetch(1)
+    assert len(recorder.starts) == 2
+    # The refused attempt took no slot: the next call starts without a new wait.
+    waited = len(clock.sleeps)
+    await fetch(2)
+    assert len(recorder.starts) == 3 and len(clock.sleeps) == waited
+    assert clock.now - refused_at < 3
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("status", [403, 429])
+async def test_refusal_stops_api_calls_that_are_already_waiting(status: int) -> None:
+    clock = Clock()
+    recorder = Recorder(clock)
+    recorder.statuses = [200, 200]
+    client, fetch = _api_client(clock, recorder, max_concurrency=4)
+    await fetch(0)
+
+    async def refused_page() -> None:
+        await asyncio.sleep(0)
+        recorder.statuses = [status]
+        with pytest.raises(CalUpstreamError):
+            await client.fetch(request(1, "oneentry.php"), parser=body, cache_namespace="html")
+
+    gate = asyncio.Event()
+
+    async def slow_sleep(seconds: float) -> None:
+        await gate.wait()
+        await clock.sleep(seconds)
+
+    client._sleep = slow_sleep
+    waiting = asyncio.create_task(fetch(1))
+    await asyncio.sleep(0)
+    client._next_attempt_at = 0.0
+    await refused_page()
+    gate.set()
+    with pytest.raises(CalRateLimitCooldownError):
+        await waiting
+    assert recorder.paths == ["getlex_api.php", "oneentry.php"]

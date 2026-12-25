@@ -358,10 +358,31 @@ def test_concordance_preserves_linked_prefixed_keys(key: str) -> None:
     )
     page = parse_text_concordance_page(response, requested_text_id="13250", requested_charset="S")
     assert page.lemmas[1].lemma_key == key
+    assert page.lemmas[1].cal_reports_no_data is False
+    marked = replace(
+        response,
+        body=_generated_link_only_row(key).encode(),
+    )
+    page = parse_text_concordance_page(marked, requested_text_id="13250", requested_charset="S")
+    assert (page.lemmas[0].lemma_key, page.lemmas[0].cal_reports_no_data) == (key, True)
+
+
+def _generated_link_only_row(key: str) -> str:
+    return (
+        "<html><body><div>Frequencies of lemmas in text 13250</div><span>"
+        f'1:.......<a href="/showKWIC.php?lemma={key.replace(" ", "+")}&amp;charset=S'
+        f'&amp;texts=13250">{key}</a>: no data found for {key}<br></span></body></html>'
+    )
 
 
 def test_variant_hint_has_token_evidence_and_does_not_change_lemma() -> None:
-    from cal_mcp.lexicon import LemmaRef, LexiconEntry, _entry_to_dict
+    from cal_mcp.lexicon import (
+        LemmaRef,
+        LexiconEntry,
+        LexiconLookupResult,
+        LexiconLookupStatus,
+        _entry_to_dict,
+    )
     from cal_mcp.search import GlossSearchMatch, _gloss_match_to_dict
 
     for key in ["hd) R", "hd) N"]:
@@ -369,6 +390,7 @@ def test_variant_hint_has_token_evidence_and_does_not_change_lemma() -> None:
         for item in (
             _entry_to_dict(LexiconEntry(lemma, ()))["lemma"],
             _gloss_match_to_dict(GlossSearchMatch(lemma)),
+            LexiconLookupResult(LexiconLookupStatus.AMBIGUOUS, (lemma,)).to_dict()["matches"][0],
         ):
             assert item["lemma_key"] == key
             if key == "hd) R":
