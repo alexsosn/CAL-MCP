@@ -2319,3 +2319,16 @@ Checked live with single requests at least three seconds apart:
 **Other keys.** `byt N` has no occurrences in 54001 or 32000 in `kwic_api.php`, so CAL files the common word for "house" there under another key.
 
 **Text 54001 is all of Targum Neofiti,** not only Genesis: the digit after 54001 in a coordinate is the book, and `$nh N` occurs in books 1 to 5. R-124 and R-130 first called it Neofiti Genesis; that is corrected. Dialect 54 also covers other texts, for example 54002.
+
+## R-132 — CAL-MCP v0.6.0 publication (2026-12-25, #455)
+
+The [release workflow](https://github.com/alexsosn/CAL-MCP/actions/runs/51854839381) passed on `e44f455245bd4f295ea52d09a83c2016459aa960`. All 47 live scenarios passed in 46 transport attempts, with a positive token analysis and no 403 or 429. The three keyed live checks passed locally on the same commit before tagging.
+
+[PyPI](https://pypi.org/project/cal-mcp/0.6.0/) and the [GitHub assets](https://github.com/alexsosn/CAL-MCP/releases/tag/v0.6.0) matched by SHA-256.
+
+- `cal_mcp-0.6.0-py3-none-any.whl` — `c1f1c531f07007b546dd8b5143be4a37169d8896ad6f73258a3d44a52338d092`
+- `cal_mcp-0.6.0.tar.gz` — `e55b06926ae23911390e1ec81f261dcec6e07822d4662a8019a9f0bcbc32fce8`
+
+An install from PyPI reported 0.6.0 with 41 tools, and `cal_colloc_api` found the one match for `mlk N` with `swsy N` or `rk$ N` within 30 words in Targum Neofiti.
+
+Zenodo archived the release as [10.5281/zenodo.25642636](https://doi.org/10.5281/zenodo.25642636), the first record with the author's ORCID.
