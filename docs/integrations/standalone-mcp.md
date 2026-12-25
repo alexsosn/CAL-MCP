@@ -1,13 +1,13 @@
 # Standalone MCP
 
-CAL-MCP is designed to run as a normal local MCP server without Agora. The current release is `cal-mcp==0.5.2`, with 39 tools, and its transport is stdio. See [Installation](../installation.md).
+CAL-MCP is designed to run as a normal local MCP server without Agora. The current release is `cal-mcp==0.5.3`, with 39 tools, and its transport is stdio. See [Installation](../installation.md).
 
 For the setup commands of common clients, see [Installation](../installation.md#add-cal-mcp-to-your-assistant). Client configuration syntax differs by client and changes independently of CAL-MCP, so the stable launch contract is the pinned package plus executable, arguments and transport.
 
 Release pin:
 
 ```text
-package: cal-mcp==0.5.2
+package: cal-mcp==0.5.3
 command: cal-mcp
 arguments: none
 transport: stdio
@@ -27,7 +27,7 @@ The client should launch the command in an environment where CAL-MCP and its dep
 
 ## Checking the tool inventory in a connected client
 
-When a client omits a tool, compare its advertised inventory with `tools/list` from the exact executable configured for that server. Release 0.5.2 exposes 39 tools. The example below can list tools without contacting CAL.
+When a client omits a tool, compare its advertised inventory with `tools/list` from the exact executable configured for that server. Release 0.5.3 exposes 39 tools. The example below can list tools without contacting CAL.
 
 For a local Codex plugin, `codex mcp get cal-mcp --json` shows the effective launch command and any local tool allowlist or denylist. The [Codex plugin documentation](https://developers.openai.com/plugins/build/plugins#configure-installed-server-policy) describes plugin-scoped tool controls. When the executable exposes a tool and the current chat omits it, record both inventories and the active plugin configuration for client-side diagnosis. A permitted standalone stdio client can use the tools the installed server advertises.
 
@@ -88,7 +88,7 @@ See [Configuration](../configuration.md) and [Limitations](../limitations.md).
 
 ## Tool discovery
 
-MCP clients should use the server's executable tool schemas rather than relying on hand-maintained parameter lists. Release 0.5.2 has 39 tools, grouped in the [user documentation index](../index.md).
+MCP clients should use the server's executable tool schemas rather than relying on hand-maintained parameter lists. Release 0.5.3 has 39 tools, grouped in the [user documentation index](../index.md).
 
 CAL form field names and PHP endpoint names are not part of the MCP contract.
 
@@ -127,6 +127,6 @@ When the MCP session ends, the client should close or terminate the stdio server
 
 ## Release pin
 
-Downstream coordinates are `cal-mcp==0.5.2`, `command: cal-mcp`, no arguments, and stdio transport. A release is published only after its tagged workflow has checked the exact built wheel over stdio, including bounded live CAL operations; a later repository merge never changes a published release.
+Downstream coordinates are `cal-mcp==0.5.3`, `command: cal-mcp`, no arguments, and stdio transport. A release is published only after its tagged workflow has checked the exact built wheel over stdio, including bounded live CAL operations; a later repository merge never changes a published release.
 
 CAL-MCP does not need Agora and does not import it. For the version Agora's registry pins and how it was checked, see [Agora integration](agora.md).

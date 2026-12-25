@@ -105,11 +105,11 @@ def test_future_package_readme_does_not_repeat_stale_pypi_release_claims() -> No
     assert "active pre-release development" not in readme
     # The README is the PyPI long description, frozen at tag time: pin the release in its
     # final form and warn that releases before 0.2.2 do not follow CAL's published policy.
-    assert 'pip install "cal-mcp==0.5.2"' in readme
+    assert 'pip install "cal-mcp==0.5.3"' in readme
     for older in ("0.1.0", "0.2.1", "0.2.2", "0.3.0"):
         assert f'pip install "cal-mcp=={older}"' not in readme
-    assert "does not list 0.5.2 yet" not in readme
-    assert "https://github.com/alexsosn/CAL-MCP/releases/tag/v0.5.2" in readme
+    assert "does not list 0.5.3 yet" not in readme
+    assert "https://github.com/alexsosn/CAL-MCP/releases/tag/v0.5.3" in readme
     assert "releases before 0.2.2 do not fully follow CAL's Automated Access Policy" in readme
     checklist = _doc("wiki/release-checklist.md")
     assert "long description" in checklist

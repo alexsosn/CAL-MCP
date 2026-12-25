@@ -52,7 +52,7 @@ def test_question_mark_in_parentheses_is_part_of_the_part_of_speech(parser: obje
     assert page.entries[1].lemma_key == "mrxw N"
 
 
-@pytest.mark.parametrize("pos", ["adj,,", ",", "zzz", "(?)", "zzz(?)"])
+@pytest.mark.parametrize("pos", ["adj,,", "zzz,", "n.f.,", ",", "zzz", "(?)", "zzz(?)"])
 def test_unknown_marked_part_of_speech_still_fails_closed(pos: str) -> None:
     with pytest.raises(LexiconParseError):
         parse_lexicon_browse_page(_response(pos))

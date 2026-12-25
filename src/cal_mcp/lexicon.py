@@ -1388,13 +1388,14 @@ def _parse_row_lemma_header(link: _Link, *, lemma_key: str) -> LemmaRef | None:
 def _parse_comma_marked_pos(link: _Link, *, lemma_key: str) -> LemmaRef | None:
     """Read ``<pos>adj,</pos>``, CAL's slip for ``adj.`` on ``mrxqny A`` (R-128).
 
-    The rest of the header must still parse. The part of speech keeps CAL's spelling.
+    Only this one value is accepted. The rest of the header must still parse, and the part
+    of speech keeps CAL's spelling.
     """
 
-    marked = link.marked_pos or ""
-    if not marked.endswith(",") or link.marked_pos_count != 1 or not link.marked_pos_closed:
+    marked = "adj,"
+    if link.marked_pos != marked or link.marked_pos_count != 1 or not link.marked_pos_closed:
         return None
-    dotted = marked[:-1] + "."
+    dotted = "adj."
     text = f"{link.before_marked_pos or ''} {dotted} {link.after_marked_pos or ''}".strip()
     parsed = _parse_lemma_header(text, lemma_key=lemma_key, require_gloss=False)
     if parsed is None:

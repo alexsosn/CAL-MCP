@@ -1,8 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.5.3 — 2026-12-25 (browsing fix)
 
-- Browsing works again for pages where CAL writes a part of speech in an unusual way, such as `adj,` or `n.m./f.(?)`. One such entry made the whole page fail, for example for headwords beginning with `mrx` or `rwm`.
+- Browsing works again for pages where CAL writes a part of speech in an unusual way, such as `adj,` or `n.m./f.(?)`. One such entry made the whole page fail, for example for headwords beginning with `mrx` or `rwm` (#449).
+- All 39 tools keep their inputs and outputs.
 
 ## 0.5.2 — 2026-12-25 (lexical keys and concordances)
 
