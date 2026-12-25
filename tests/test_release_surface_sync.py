@@ -75,8 +75,8 @@ def test_release_gate_covers_every_tool_of_the_release() -> None:
     assert len(release_surface.V04_PUBLIC_TOOLS) == 39
     # A tool added after 0.4.0 makes the current surface larger, so a tag fails at preflight
     # until a release preparation covers it.
-    assert not release_surface.UNRELEASED_PUBLIC_TOOLS
-    assert release_surface.CURRENT_PUBLIC_TOOLS == release_surface.V04_PUBLIC_TOOLS
+    assert {"cal_kwic_api"} == release_surface.UNRELEASED_PUBLIC_TOOLS
+    assert len(release_surface.CURRENT_PUBLIC_TOOLS) == 40
 
     from cal_mcp.keyless_api_smoke import KEYLESS_API_CASE
     from cal_mcp.pre_release_followup_smoke import STEPS

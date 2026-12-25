@@ -13,7 +13,6 @@ from __future__ import annotations
 
 import copy
 import json
-import math
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -22,6 +21,7 @@ from html.parser import HTMLParser
 from typing import Any
 from urllib.parse import parse_qs, urlencode, urlsplit
 
+from cal_mcp.api_json import MAX_DEPTH, CalApiParseError, json_object, mentions
 from cal_mcp.api_key import (
     ApiKeySetting,
     ApiKeyStatus,
@@ -29,7 +29,6 @@ from cal_mcp.api_key import (
     CalApiKeyRequiredError,
 )
 from cal_mcp.client import CAL_BASE_URL, CalHttpClient, CalRequest, CalResponse
-from cal_mcp.errors import CalParseError
 from cal_mcp.token_analysis import (
     TokenAnalysisStatus,
     _validate_coordinate,
@@ -38,12 +37,7 @@ from cal_mcp.token_analysis import (
 
 API_PATH = "getlex_api.php"
 _CACHE_NAMESPACE = "token-analysis-api-v1"
-# CAL sent this line, then blank lines, before every JSON body in the morning of 2026-12-07
-# and had stopped by 19:07 UTC (R-105). Exactly this prefix is still tolerated; any other
-# content before the JSON fails closed.
-_RESPONSE_PREFIX = '<meta http-equiv="Content-Type" content="text/html; charset=utf-8">'
-# Far deeper than CAL's analysis (about 12 levels); only a bound against pathological input.
-_MAX_DEPTH = 64
+TokenAnalysisApiParseError = CalApiParseError
 # Markup in gloss_html and dialect_html: the guide documents <i>, <dial> and <sup>; CAL also
 # sent <b> and <small> (R-105). <br> becomes a space. Any other tag, a comment or an
 # unterminated tag gives a null text field instead, so the text never silently loses words;
@@ -59,10 +53,6 @@ _TAG_START = re.compile(r"<[A-Za-z!/?]")
 _TEXT_FIELDS = {"gloss_html": "gloss_text", "dialect_html": "dialect_text"}
 # CAL echoes the requested word; the result reports it as coordinate and word_index.
 _ECHO_KEYS = ("coord", "word_num")
-
-
-class TokenAnalysisApiParseError(CalParseError):
-    """Raised when CAL's API answer is not a JSON object about the requested word."""
 
 
 class _UnknownMarkup(Exception):
@@ -148,7 +138,7 @@ class TokenAnalysisApiService:
         def parse(response: CalResponse) -> TokenAnalysisApiPage:
             page = parse_token_analysis_api_response(response)
             # CAL's answer is passed on whole, so make sure it cannot carry the key along.
-            if page.analysis is not None and _mentions(page.analysis, key.header_value()):
+            if page.analysis is not None and mentions(page.analysis, key.header_value()):
                 raise TokenAnalysisApiParseError("CAL API answer contains the API key")
             return page
 
@@ -197,7 +187,7 @@ class TokenAnalysisApiService:
 
 
 def parse_token_analysis_api_response(response: CalResponse) -> TokenAnalysisApiPage:
-    payload = _json_object(response.body)
+    payload = json_object(response.body)
     if response.status_code == 404:
         # The documented "no data for this word" answer, {"error": "..."}, passed on whole.
         if type(payload.get("error")) is not str:
@@ -217,58 +207,6 @@ def parse_token_analysis_api_response(response: CalResponse) -> TokenAnalysisApi
     except UnicodeEncodeError as exc:
         raise TokenAnalysisApiParseError("CAL API response has text that is not Unicode") from exc
     return TokenAnalysisApiPage(status, analysis)
-
-
-def _json_object(body: bytes) -> dict[str, Any]:
-    try:
-        text = body.decode("utf-8")
-    except UnicodeDecodeError as exc:
-        raise TokenAnalysisApiParseError("CAL API response is not UTF-8") from exc
-    text = text.removeprefix(_RESPONSE_PREFIX)
-    try:
-        payload = json.loads(
-            text,
-            object_pairs_hook=_unique_keys,
-            parse_constant=_not_json,
-            parse_float=_finite_float,
-        )
-    except (ValueError, RecursionError) as exc:
-        raise TokenAnalysisApiParseError("CAL API response is not the expected JSON") from exc
-    if type(payload) is not dict:
-        raise TokenAnalysisApiParseError("CAL API response is not a JSON object")
-    return payload
-
-
-def _unique_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
-    result = dict(pairs)
-    if len(result) != len(pairs):
-        # json.loads would otherwise keep the last value and hide the first.
-        raise TokenAnalysisApiParseError("CAL API response repeats a JSON key")
-    return result
-
-
-def _not_json(name: str) -> Any:
-    # json.loads accepts NaN, Infinity and -Infinity, which JSON does not allow.
-    raise TokenAnalysisApiParseError("CAL API response is not the expected JSON")
-
-
-def _finite_float(text: str) -> float:
-    value = float(text)
-    if not math.isfinite(value):
-        raise TokenAnalysisApiParseError("CAL API response has a number out of range")
-    return value
-
-
-def _mentions(value: Any, needle: str) -> bool:
-    """Whether a JSON value has ``needle`` in any string or object key."""
-
-    if isinstance(value, str):
-        return needle in value
-    if isinstance(value, list):
-        return any(_mentions(item, needle) for item in value)
-    if isinstance(value, dict):
-        return any(needle in key or _mentions(item, needle) for key, item in value.items())
-    return False
 
 
 def _requested_word(url: str) -> tuple[str, int]:
@@ -291,7 +229,7 @@ def _check_echo(payload: Mapping[str, Any], coordinate: str, word_index: int) ->
 def _with_text(value: Any, *, depth: int) -> Any:
     """CAL's JSON value, with a text field after each markup field that CAL did not send."""
 
-    if depth > _MAX_DEPTH:
+    if depth > MAX_DEPTH:
         raise TokenAnalysisApiParseError("CAL API response nests too deeply")
     if isinstance(value, list):
         return [_with_text(item, depth=depth + 1) for item in value]

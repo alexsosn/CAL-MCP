@@ -55,6 +55,6 @@ V04_PUBLIC_TOOLS: frozenset[str] = V03_PUBLIC_TOOLS | {"cal_convert_script"}
 # Tools on main that no release has published yet. The tagged release gate pins the current
 # tool count and requires every tool to be covered by an installed-wheel smoke case, so a tag
 # fails until a release preparation covers new tools there (wiki/release-checklist.md).
-UNRELEASED_PUBLIC_TOOLS: frozenset[str] = frozenset()
+UNRELEASED_PUBLIC_TOOLS: frozenset[str] = frozenset({"cal_kwic_api"})
 
 CURRENT_PUBLIC_TOOLS: frozenset[str] = V04_PUBLIC_TOOLS | UNRELEASED_PUBLIC_TOOLS

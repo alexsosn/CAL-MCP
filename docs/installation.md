@@ -56,7 +56,7 @@ See [Standalone MCP](integrations/standalone-mcp.md) for the launch contract and
 
 ### Optional: your CAL API key
 
-No key is needed to install or run CAL-MCP, and every tool except `cal_token_analysis_api` works without one. That tool uses CAL's JSON API with a personal key that you request from the CAL project; called without a key, it makes no CAL request and returns a request email you can send. Set the key as the `CAL_API_KEY` environment variable of the `cal-mcp` server in your MCP client's settings and restart the server. Do not paste the key into a chat, a URL or a shared file. See [Configuration](configuration.md#cal-api-key-optional) for an example, how to request a key and how the key is protected.
+No key is needed to install or run CAL-MCP, and every tool except `cal_token_analysis_api` and `cal_kwic_api` (not yet released) works without one. Those two use CAL's JSON API with a personal key that you request from the CAL project; called without a key, they make no CAL request and return a request email you can send. Set the key as the `CAL_API_KEY` environment variable of the `cal-mcp` server in your MCP client's settings and restart the server. Do not paste the key into a chat, a URL or a shared file. See [Configuration](configuration.md#cal-api-key-optional) for an example, how to request a key and how the key is protected.
 
 ## Proxy and CA troubleshooting for MCP clients
 

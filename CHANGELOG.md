@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- `cal_kwic_api` searches a lemma, together with the lexicon entries that cross-refer to it, through CAL's JSON API: in one dialect, all Syriac, all Jewish Babylonian Aramaic, or one to eight texts (#448). It returns totals only, or 100 occurrences per page. It needs your own CAL API key, with CAL's `kwic` endpoint opened for it. The other tools do not change.
+- The email for requesting a key now also asks for the `kwic` endpoint.
+
 ## 0.5.2 — 2026-12-25 (lexical keys and concordances)
 
 - `cal_kwic_texts` and `cal_kwic_dialect` recognize CAL’s parsing codes while retaining the submitted lexical key. Gloss and lexicon results flag an attested variant for `hd) R` (#439, #440).
