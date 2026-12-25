@@ -34,7 +34,7 @@ Keep JSON raw analysis available unchanged. Omitted variants, per-word errors, p
 
 ### 2. Expose relations alongside the current fields
 
-Propose an optional `lemma_relations` array on the evidence-producing results. Preserve original fields including `kwic_variant_hints`. A token observation could be represented as follows, with retrieval time and source URL inherited from the enclosing result.
+Propose an optional `lemma_relations` array on the evidence-producing results. Preserve original fields including `kwic_variant_hints`. As in 0.5.2, a dialect result omits a hint whose key its `forms` already list, because `total` includes those hits. Apply the same rule to any suggested next key. A token observation could be represented as follows, with retrieval time and source URL inherited from the enclosing result.
 
 ```json
 {
