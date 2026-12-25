@@ -302,7 +302,7 @@ If CAL exposes information the typed model does not yet represent, the parser mu
 
 ## 8. Request policy
 
-CAL publishes an [Automated Access Policy](https://cal.huc.edu/automated-access.html) (R-103). The shared client follows it as decided in D-008, D-024, D-028, D-029 and D-030:
+CAL publishes an [Automated Access Policy](https://cal.huc.edu/automated-access.html) (R-103). The shared client follows it as decided in D-008, D-024, D-028, D-029, D-030 and D-041:
 
 ```mermaid
 flowchart TB
@@ -311,7 +311,10 @@ flowchart TB
     CACHE -->|yes| HIT[Return cached parsed result\noriginal retrieval provenance]
     CACHE -->|no| PAUSED{Paused after a CAL 403 or 429?}
     PAUSED -->|yes| SUPP[Typed upstream_http error\nno CAL request]
-    PAUSED -->|no| WA{Heavy page?\nword analysis, KWIC or concordance}
+    PAUSED -->|no| API{Keyed JSON API?}
+    API -->|yes| APISEM[One request at a time;\nabout 2 s between starts; <= 30 starts per 60 s]
+    APISEM --> HTTP
+    API -->|no| WA{Heavy page?\nword analysis, KWIC or concordance}
     WA -->|yes| SPACE[One at a time; start more than 10 s\nafter the previous heavy page returned]
     WA -->|no| SEM
     SPACE --> SEM[One request at a time;\n>= 3 s between starts; <= 8 starts per 60 s]

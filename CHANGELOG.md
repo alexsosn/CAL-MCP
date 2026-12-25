@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.2 — 2026-12-25 (lexical keys and concordances)
+
+- `cal_kwic_texts` and `cal_kwic_dialect` recognize CAL’s parsing codes while retaining the submitted lexical key. Gloss and lexicon results flag an attested variant for `hd) R` (#439, #440).
+- `cal_text_concordance` preserves the spaced keys in Neofiti Genesis (#441).
+- CAL JSON API calls have a separate 30-start rolling minute limit. A call waits about two seconds for the next slot instead of failing. HTML limits remain unchanged (#442).
+- Added configuration help, periodic update instructions and CAL guidance links (#443, #444). All 39 tools remain available.
+
 ## 0.5.1 — 2026-12-24 (Syriac, Mandaic and Christian Palestinian Aramaic line comments)
 
 - `cal_text_line_comments` now reads Syriac, Mandaic and Christian Palestinian Aramaic citations followed by Roman-script translations, including IshGen 3:9 and 3:11. The structural diagnostic recognizes the same source spans (#436).

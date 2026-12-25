@@ -264,3 +264,8 @@ Those are separate capabilities or deliberate non-goals. Use `cal_convert_to_cod
 ## Fixture and reproducibility policy
 
 Normal tests make no CAL requests. Parser tests use deliberately reduced HTML excerpts with source/capture provenance in `tests/fixtures/cal/README.md`; the repository does not archive complete CAL pages. Upstream markup changes should update those fixture contracts only after the new CAL semantics have been checked explicitly.
+
+
+## Finding examples under another spelling
+
+A lemma returned by lookup or English gloss search can include `kwic_variant_hints`. Each hint is local, with a `lemma_key`, `source_url` and `observed_on` date for a documented token analysis. Currently `hd) R` points to `hdh R`. The hint does not modify the entry or assert that all spellings are known. Check CAL's own `cross_reference_from` separately. See [finding examples from English](concordance.md#from-english-glosses-to-examples-in-a-text).

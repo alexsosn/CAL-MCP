@@ -59,13 +59,15 @@ _HEAVY_PAGE_PATHS = frozenset(
         "showtargumKWIC.php",
         "getOMT.php",
         "getNMT.php",
-        # CAL's JSON word analysis (D-031): same spacing until CAL says which limit applies.
-        "getlex_api.php",
     )
 )
 # CAL's authenticated JSON API (R-105, D-031). Only these paths ever get the user's key,
 # answer in JSON, and report their "no data" answer as HTTP 404 with a JSON body.
 _API_PATHS = frozenset({"getlex_api.php"})
+_API_WINDOW_LIMIT = 30
+# At most a minute's worth of API requests may wait; further ones fail locally.
+_API_MAX_PENDING = _API_WINDOW_LIMIT
+_API_MAX_WAITS = 3
 _API_KEY_HEADER = "X-API-Key"
 _JSON_CONTENT_TYPES = frozenset({"application/json"})
 _API_NOT_FOUND_STATUS = 404
@@ -467,6 +469,9 @@ class CalHttpClient:
         # stop, not as a retry-after (D-031).
         self._api_stopped_until = 0.0
         self._recent_transport_starts: deque[float] = deque()
+        self._api_starts: deque[float] = deque()
+        self._api_lock = asyncio.Lock()
+        self._api_pending = 0
         # Heavy pages (word analysis, KWIC, concordance) are sent one at a time, each
         # strictly more than 10 s after the previous one returned; see _request_once.
         self._heavy_page_lock = asyncio.Lock()
@@ -808,6 +813,37 @@ class CalHttpClient:
             remaining = starts[0] + _ROLLING_WINDOW_SECONDS - now
             raise CalLocalRequestBudgetError(max(1, math.ceil(remaining)))
 
+    def _api_delay(self, now: float) -> float:
+        starts = self._api_starts
+        if not starts:
+            return 0.0
+        delay = starts[-1] + _ROLLING_WINDOW_SECONDS / _API_WINDOW_LIMIT - now
+        if len(starts) >= _API_WINDOW_LIMIT:
+            delay = max(delay, starts[-_API_WINDOW_LIMIT] + _ROLLING_WINDOW_SECONDS - now)
+        return delay
+
+    async def _wait_for_api_slot(self) -> None:
+        # Starts are about 2 s apart, so a full window frees a slot within about 2 s:
+        # wait for it. Like the heavy-page wait, this precedes the semaphore and the
+        # per-attempt timeout, so it neither holds up other pages nor uses up the timeout.
+        # Sleep slightly past the boundary; a sleep can still wake early, so check again.
+        self._reject_during_cooldown()
+        for _ in range(_API_MAX_WAITS):
+            delay = self._api_delay(self._clock())
+            if delay <= 0:
+                return
+            await self._sleep(delay + _TIMER_RESOLUTION_SECONDS + _HEAVY_PAGE_SPACING_STEP_SECONDS)
+            self._reject_during_cooldown()
+
+    def _reserve_api_attempt(self) -> None:
+        # One client has one key. Count retries but never cache hits (D-041).
+        self._reject_during_cooldown()
+        now = self._clock()
+        self._check_window(self._api_starts, _API_WINDOW_LIMIT, now)
+        if self._before_transport_attempt is not None:
+            self._before_transport_attempt()
+        self._api_starts.append(now)
+
     async def _reserve_attempt(self) -> None:
         self._reject_during_cooldown()
         interval = self.config.min_request_interval_seconds
@@ -838,6 +874,16 @@ class CalHttpClient:
                 self._next_attempt_at = now + interval
 
     async def _request_once(self, request: CalRequest) -> CalResponse:
+        if _is_api_path(request.path):
+            if self._api_pending >= _API_MAX_PENDING:
+                raise CalLocalRequestBudgetError(math.ceil(_ROLLING_WINDOW_SECONDS))
+            self._api_pending += 1
+            try:
+                async with self._api_lock:
+                    await self._wait_for_api_slot()
+                    return await self._send(request, heavy=False)
+            finally:
+                self._api_pending -= 1
         if not _is_heavy_page_path(request.path):
             return await self._send(request, heavy=False)
         # Heavy pages go one at a time, so a queue of more than a minute's
@@ -880,7 +926,10 @@ class CalHttpClient:
     async def _send(self, request: CalRequest, *, heavy: bool) -> CalResponse:
         async with self._semaphore:
             async with asyncio.timeout(self.config.total_timeout_seconds):
-                await self._reserve_attempt()
+                if _is_api_path(request.path):
+                    self._reserve_api_attempt()
+                else:
+                    await self._reserve_attempt()
                 if not heavy:
                     return await self._transport(request, self.config)
                 try:

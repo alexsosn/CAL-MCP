@@ -13,7 +13,7 @@ from cal_mcp.errors import CalInputError, CalParseError
 from cal_mcp.identifiers import is_cal_subtext_id
 from cal_mcp.lemma_key import _UndocumentedCapitalKeyError
 from cal_mcp.lemma_key import validate_lemma_key as _validate_lemma_key
-from cal_mcp.lexicon import _parse_lines
+from cal_mcp.lexicon import _kwic_hints, _parse_lines
 from cal_mcp.texts import _RAW_TEXT_LT_RE, TextLine, TextToken
 
 _ID_RE = re.compile(r"^[0-9]+$")
@@ -68,6 +68,7 @@ _KWIC_SCRIPTS = {
 }
 _KWIC_CHARSETS = frozenset({"R", "H", "S", "U", "T", "M"})
 _MAX_TEXT_IDS = 8
+_LINK_ONLY_KEYS = frozenset({"l_ plwwT N", "l_ plwy PN", "l_ plywy A"})
 
 
 class ConcordanceParseError(CalParseError):
@@ -204,6 +205,7 @@ class KwicResult:
     def to_dict(self) -> dict[str, object]:
         return {
             "lemma_key": self.lemma_key,
+            **_kwic_hints(self.lemma_key, listed={form.lemma_key for form in self.forms}),
             "scope_kind": self.scope_kind.value,
             "scope_ids": list(self.scope_ids),
             "total": self.total,
@@ -634,6 +636,10 @@ def _parse_text_concordance_link(
     label = _clean_text(link_text)
     if not label:
         raise ConcordanceParseError("CAL concordance lemma link has no label")
+    # Neofiti Genesis has literal spaced prefixes in showKWIC links (R-124).
+    # Preserve the source selector. It is not a two-part search-form key.
+    if raw_key in _LINK_ONLY_KEYS:
+        return raw_key, kwic_url, label, _clean_text(gloss) == f"{_NO_DATA_GLOSS_PREFIX}{label}"
     # CAL marks some rows "no data found for <label>"; their link keys can be malformed
     # (" snqlyTws N", "qrb "), so such a row keeps CAL's row with a null key (R-045).
     no_data = _clean_text(gloss) == f"{_NO_DATA_GLOSS_PREFIX}{label}"
@@ -701,9 +707,10 @@ def parse_kwic_result(
     lines = _parse_lines(response)
     expected_headings = {
         _expected_kwic_heading(key, scope_kind, scope_ids)
-        for key in (canonical_key, _cal_code_tet_spelling(canonical_key))
+        for key in _kwic_heading_keys(canonical_key)
     }
-    if sum(line.text in expected_headings for line in lines) != 1:
+    headings = [line.text for line in lines if line.text.startswith("Looking for ")]
+    if len(headings) != 1 or headings[0] not in expected_headings:
         raise ConcordanceParseError("CAL KWIC heading does not match the requested scope")
 
     table_hits = _parse_kwic_hits(response)
@@ -1764,6 +1771,20 @@ def _parse_empty_scopes(lines: Sequence[object], scope_ids: tuple[str, ...]) -> 
     return tuple(empty)
 
 
+def _kwic_heading_keys(key: str) -> set[str]:
+    """Accept CAL's parsing echo without rewriting the submitted lexical key."""
+    lemma, suffix = key.rsplit(" ", 1)
+    parsing_suffix = {"R": "P", "X": "a", "b": "n"}.get(suffix, suffix)
+    return {
+        f"{stem} {pos}"
+        for stem in (
+            lemma,
+            _cal_code_tet_spelling(lemma),
+        )
+        for pos in (suffix, parsing_suffix)
+    }
+
+
 def _expected_kwic_heading(
     lemma_key: str,
     scope_kind: KwicScopeKind,
@@ -1786,6 +1807,10 @@ def _cal_code_tet_spelling(lemma: str) -> str:
 
 
 def _validate_kwic_lemma_key(value: str) -> tuple[str, str, str]:
+    if isinstance(value, str) and value in _LINK_ONLY_KEYS:
+        raise CalInputError(
+            "This spaced CAL key is link-only. Open the concordance row's kwic_url."
+        )
     try:
         return _validate_lemma_key(value)
     except _UndocumentedCapitalKeyError as exc:

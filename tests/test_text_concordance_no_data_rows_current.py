@@ -181,3 +181,9 @@ def test_table_layout_no_data_row_is_kept_with_null_key() -> None:
         (None, "qrb", True),
         (")b N", ")b N", False),
     ]
+
+
+def test_unknown_spaced_prefix_cannot_override_no_data_marker() -> None:
+    page = _parse(_fixture().replace(b"+snqlyTws+N", b"l_+j+N"))
+    assert page.lemmas[0].cal_reports_no_data
+    assert page.lemmas[0].lemma_key is None

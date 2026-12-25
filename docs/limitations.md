@@ -1,6 +1,6 @@
 # Limitations
 
-CAL-MCP is a thin live adapter, not a local replacement for the Comprehensive Aramaic Lexicon. This page describes release 0.5.1; where an older release differs, the section says so.
+CAL-MCP is a thin live adapter, not a local replacement for the Comprehensive Aramaic Lexicon. This page describes release 0.5.2; where an older release differs, the section says so.
 
 ## CAL is a live upstream dependency
 
@@ -67,14 +67,14 @@ See [Targum Studies](tools/targum.md) and [Syriac Studies](tools/syriac.md) for 
 
 ## Word analysis and concordance are slow by design
 
-CAL asks automated tools to leave at least 10 seconds between word analyses ([Automated Access Policy](https://cal.huc.edu/automated-access.html)). CAL-MCP sends word analyses, KWIC and concordance requests one at a time, each more than 10 seconds after the last, so analysing a passage word by word takes over 10 seconds per word. More than six such requests at once fail locally. If CAL refuses, CAL-MCP reports the error with the CAL link, pauses new CAL requests for at least 60 seconds and does not retry. Releases before 0.2.2 do not keep this spacing. See [Token analysis](tools/token-analysis.md#cal-access-policy-for-word-analysis).
+CAL asks automated tools to leave at least 10 seconds between HTML word analyses ([Automated Access Policy](https://cal.huc.edu/automated-access.html)). CAL-MCP sends HTML word analyses, KWIC and concordance requests one at a time, each more than 10 seconds after the last, so analysing a passage word by word takes over 10 seconds per word. More than six such requests at once fail locally. If CAL refuses, CAL-MCP reports the error with the CAL link, pauses new CAL requests for at least 60 seconds and does not retry. Releases before 0.2.2 do not keep this spacing. See [Token analysis](tools/token-analysis.md#cal-access-policy-for-word-analysis).
 
 ## CAL's JSON API needs your own key
 
 `cal_token_analysis_api` (0.3.0 and later) reads CAL's [JSON API](https://cal.huc.edu/cal-api-guide.html) only with a personal key that the user asks CAL for and sets as `CAL_API_KEY`; CAL-MCP does not come with one. Its limits:
 
 - **One word per call.** It reads one token with `getlex_api.php`. CAL's line endpoint (`getlex_line_api.php`) is not used, so analysing a line still takes one call per word.
-- **Same pacing as word-analysis pages.** Until CAL says which limit applies to the API, its requests share the 10-second word-analysis queue.
+- **API pacing.** Each client permits 30 JSON API starts per rolling minute, including retries. CAL applies its limit across all clients that use the same key.
 - **Daily quota.** CAL counts each request against the key's daily allowance, which resets at 00:00 UTC; `quota` shows what is left. Cached results use none. When the allowance runs out, CAL answers 429; CAL-MCP pauses new requests for at least 60 seconds, does not retry and reports the error as not retryable. A transient server error is retried once, which may use a second unit.
 - **Passed on as CAL sends it.** CAL's API is still changing, so the assistant may see fields that [Token analysis](tools/token-analysis.md#result) does not explain yet; CAL's [API guide](https://cal.huc.edu/cal-api-guide.html) is the reference.
 - **No automatic fallback.** A rejected key, a used-up quota or a refusal is an error; CAL-MCP does not quietly switch to the HTML page. After a 403 or 429, CAL asks clients to stop: ask the user before trying anything else.
@@ -93,7 +93,7 @@ This avoids tool proliferation and accidental content redistribution.
 
 ## Which release to install
 
-Install the current release, `cal-mcp==0.5.1`. Releases before 0.2.2 do not fully follow CAL's published access policy. A source checkout can contain changes that are in no release yet. See [Installation](installation.md).
+Install the current release, `cal-mcp==0.5.2`. Releases before 0.2.2 do not fully follow CAL's published access policy. A source checkout can contain changes that are in no release yet. See [Installation](installation.md).
 
 ## Agora is not part of the runtime
 

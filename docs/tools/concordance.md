@@ -74,6 +74,15 @@ These are the script names `cal_text_page` uses, apart from the older `semitic` 
 
 `text_id` must be an explicit decimal CAL text identifier. Each valid explicit operation submits at most one new logical CAL request to the shared client. To inspect a lemma in context, pass the row's `lemma_key` and explicit text IDs to `cal_kwic_texts` in another call.
 
+## From English glosses to examples in a text
+
+1. Ask `cal_gloss_search(query="this", all_glosses=true)` for candidates. Check the sense and dialect with `cal_lexicon_lookup`. A gloss index need not list every spelling in a text.
+2. Submit the lexical key as returned, for example `cal_kwic_texts(lemma_key="hdyn R", text_ids=["54001"])`. CAL can echo a parsing suffix (`R` as `P`, `X` as `a`, `b` as `n`). The result retains your key. Scope, lemma identity and homograph checks still apply.
+3. **Zero hits do not establish absence.** In Neofiti Genesis, `hd) R` returned zero, but [CAL’s analysis of word 8](https://cal.huc.edu/getlex.php?coord=5400113151&word=8) links the analyzed form `hdh R` to that entry. Try `hdh R` separately. On 2026-12-25 this returned 127 hits in text 54001 and 254 in dialect 53. `hdyn R` returned 327 in 54001.
+4. Check `analyzed_lemma_key` on token candidates and compare the text concordance. KWIC results for `hd) R` include optional `kwic_variant_hints` with a separate key, source URL and observation date. A dialect result whose `forms` already list that key omits the hint: its `total` includes those hits, so do not add a separate search to it. These local hints cover verified examples only. No additional queries run automatically. Compare coordinates before counting distinct lines. Different searches can overlap, and index frequencies can differ from KWIC totals.
+
+For the spaced Neofiti selectors `l_ plwwT N`, `l_ plwy PN` and `l_ plywy A`, open the row’s `kwic_url`. These are exact CAL link values, outside the two-part search form. No row is discarded. Unknown malformed ordinary keys still produce `parser_drift`.
+
 ## `cal_kwic_texts`
 
 ```text

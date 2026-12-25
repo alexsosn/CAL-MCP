@@ -325,6 +325,7 @@ async def cal_lexicon_lookup(
 ) -> dict[str, object]:
     """Look up a CAL root, headword, or full form without guessing between homographs.
 
+    Optional kwic_variant_hints give attested alternate keys for separate searches.
     Supply a query to discover entries or a CAL lemma_key to open an exact entry directly.
     With both, an alias may need a browse check. If matches_complete is false, more
     matches may exist even for found. Never infer uniqueness from an exact selection.
@@ -399,6 +400,8 @@ async def cal_gloss_search(
 ) -> dict[str, object]:
     """Search CAL English glosses without reranking or expanding the query.
 
+    For text examples, check kwic_variant_hints and cross_reference_from. Gloss matches
+    can omit spellings used in texts. Search each evidenced key separately.
     Set ``all_glosses`` to include subsidiary CAL glosses as well as primary glosses.
     For English-to-lemma lookup prefer ``all_glosses=true``: CAL's primary index can omit a
     lemma whose displayed gloss starts with the word (``word#`` misses ``mlh N``, "word,
@@ -691,6 +694,7 @@ async def cal_text_concordance(
 ) -> dict[str, object]:
     """Return CAL's ordered lemma-frequency index for one explicit text.
 
+    For spaced l_ keys use the returned kwic_url, not the two-part KWIC form.
     ``script`` only sets the script of each row's ``kwic_url``: ``semitic`` (default) and
     ``syriac`` request Syriac letters, ``hebrew`` Hebrew script, ``cal_code`` CAL code in Roman
     letters (``$`` for shin) and ``unicode_transliteration`` CAL's transliteration (``š``).
@@ -723,6 +727,8 @@ async def cal_kwic_texts(
 ) -> dict[str, object]:
     """Return ordered CAL KWIC hits for one lemma key in 1-8 explicit texts.
 
+    Submit lexical keys unchanged. CAL may display R as P or X as a. Zero hits do not
+    prove absence. Check kwic_variant_hints and token analyzed_lemma_key separately.
     Duplicate CAL hits remain duplicated and ordered; each hit's ``target_text`` is the
     token CAL highlights, which distinguishes two occurrences on one line. It is CAL's
     highlight as rendered, not verified: in some texts CAL highlights a neighbouring word
@@ -763,6 +769,7 @@ async def cal_kwic_dialects(
 ) -> dict[str, object]:
     """Return CAL's current ordered dialect ID/label choices for one lemma key.
 
+    Use the original lexical key. A dialect choice does not establish a hit count.
     Dialect identifiers are read live from CAL rather than hard-coded. Use a returned
     ``dialect_id`` in a separate ``cal_kwic_dialect`` call.
     """
@@ -784,6 +791,9 @@ async def cal_kwic_dialect(
 ) -> dict[str, object]:
     """Return ordered CAL KWIC hits for one lemma key and one explicit dialect.
 
+    Submit lexical keys unchanged. Zero hits do not rule out other filing keys.
+    Check kwic_variant_hints here and analyzed_lemma_key in token results. total already
+    includes every key in forms: do not add a separate search for one of them.
     CAL reports this search per lemma form and may include related forms it groups with
     the requested key (for example ``nqh N`` hits for ``n)qh N``). Every hit is kept and
     carries CAL's ``form_lemma_key``; ``forms`` lists CAL's per-form counts, and ``total``

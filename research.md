@@ -2205,3 +2205,17 @@ The [release workflow](https://github.com/alexsosn/CAL-MCP/actions/runs/51637122
 - `cal_mcp-0.5.1.tar.gz` — `470586a853a3c5e366e613c9dc4bde3b8812c19428f8493f01d499287ea4dd4d`
 
 Once the PyPI index refreshed, a clean Python 3.13 install reported 0.5.1 on the CLI and over stdio. The 39 tool names matched the release manifest and server instructions credited CAL. The PyPI description matched the tagged README.
+
+## R-124 — Lexical selectors and Neofiti Genesis (2026-12-25, #439–441)
+
+Bounded probes through the project HTTP client used no retries, with at least 12 seconds between successive searches. Text KWIC for 54001 accepted lexical keys but echoed parsing suffixes. The repaired parser preserved the submitted keys. Results for both R and P submissions were 327 for `hdyn`, 0 for `hd)` and 127 for `hdh`. In dialect 53 both `hdh R` and `hdh P` returned 254 and each form summary used the submitted suffix. The R selector returned 21 dialect options. `mn@(lm X` echoed `mn@(lm a` and `mlk b` echoed `mlk n`. The single-letter probe `b b` produced an ERROR heading, which must not pass validation. A literal `m%x% N` probe echoed the original string. Do not rewrite outgoing selectors.
+
+The English all-glosses search for “this” returned `hd) R` but did not expose `hdh R` as a key. The [word analysis](https://cal.huc.edu/getlex.php?coord=5400113151&word=8) gives the analyzed form `hdh R` linked to `hd) R`. The direct lexical entry does not establish a complete list of text filing keys. Use this specific relationship as a dated, attributed local search suggestion. Do not extrapolate spelling rules or expand requests.
+
+[Neofiti Genesis](https://cal.huc.edu/newconcord.php?text=54001&cset=R) returned 3,923 rows including `l_ plwwT N`, `l_ plwy PN` and `l_ plywy A`. Preserve these three otherwise rejected link selectors without deleting any row or relaxing user input. Index frequencies of 334 for `hdyn P` and 133 for `hdh P` differ from KWIC. The probes do not explain this difference.
+
+## R-125 — CAL AI help and API guide (2026-12-25, #442–444)
+
+[CAL’s search menu](https://cal.huc.edu/searching/CAL_search_page.html) links [Using CAL with an AI Assistant](https://cal.huc.edu/AI_assistant_help.html), dated December 24. It points to this project, installation instructions and the API guide. Its installation and local MCP setup examples agree with our README. We did not independently test mobile clients or subscriptions.
+
+The [API guide](https://cal.huc.edu/cal-api-guide.html) still lists getlex_api.php (one word) and getlex_line_api.php (one line, charged by word). It documents about 30 requests per minute per key with limited bursts. Only the word operation is integrated. Verify the cap with simulated time, never a burst against CAL.

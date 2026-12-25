@@ -107,6 +107,7 @@ async def test_requested_form_listed_after_another_form_is_still_listed() -> Non
     [
         "Looking for <b>nqh N</b> in  71",  # another lemma
         "Looking for <b>n)qt) N</b> in  71",  # the related form CAL listed
+        "Looking for <b>n)qh n</b> in  71",  # another part of speech: only b is echoed as n
         "Looking for <b>n)qh N</b> in  6",  # another dialect
     ],
 )
