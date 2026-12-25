@@ -2259,3 +2259,7 @@ CAL has added `kwic_api.php` to its authenticated JSON API: the occurrences of o
 Answers took 0.7–4.2 s. `coord` and `word_num` of four hits (54001, dialect 70, Mandaic 74401, Peshitta 60040) went to `getlex_api.php` as `coord` and `word`, and each returned the searched lemma, so `word_num` is zero-based. `line` was in CAL code in all four, Mandaic in CAL's Mandaic code.
 
 **Difference from the public pages.** The 133 for `hdh R` in 54001 equals the text concordance's frequency for `hdh P`; the public KWIC page gave 127 (R-124). The cause was not investigated.
+
+## R-128 — Two unusual parts of speech (2026-12-25)
+
+The [browse page for `mrx`](https://cal.huc.edu/browseSKEYheaders.php?first3=%22mrx%22) marks `mrxqny A` with `<pos>adj,</pos>` where other rows have `adj.`. The parser rejected this row and with it the whole page, so none of its entries could be browsed or looked up by headword. `adj,` is now read in result rows, and `part_of_speech` keeps CAL's text. The page of a word analysis still rejects it; it is not known whether CAL ever prints it there. The [page for `rwm`](https://cal.huc.edu/browseSKEYheaders.php?first3=%22rwm%22) failed in the same way because `rwmyn N` has `n.m./f.(?)`, with the question mark in parentheses. It is now read like `n.f.?`. Any other value without a period still fails as `parser_drift`. These were two of 40 prefixes browsed for a comparison with SEDRA, one page each, ten seconds apart.

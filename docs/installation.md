@@ -1,6 +1,6 @@
 # Installation
 
-The current release is [v0.5.2](https://github.com/alexsosn/CAL-MCP/releases/tag/v0.5.2), with 39 tools, published on [PyPI](https://pypi.org/project/cal-mcp/0.5.2/). The [changelog](../CHANGELOG.md) lists what each version added.
+The current release is [v0.5.3](https://github.com/alexsosn/CAL-MCP/releases/tag/v0.5.3), with 39 tools, published on [PyPI](https://pypi.org/project/cal-mcp/0.5.3/). The [changelog](../CHANGELOG.md) lists what each version added.
 
 ## Requirements
 
@@ -14,10 +14,10 @@ Installing or starting CAL-MCP does not contact CAL.
 Install the exact current release:
 
 ```bash
-python -m pip install "cal-mcp==0.5.2"
+python -m pip install "cal-mcp==0.5.3"
 ```
 
-If pip refuses with an "externally managed environment" error, install it with [pipx](https://pipx.pypa.io/) instead: `pipx install "cal-mcp==0.5.2"`.
+If pip refuses with an "externally managed environment" error, install it with [pipx](https://pipx.pypa.io/) instead: `pipx install "cal-mcp==0.5.3"`.
 
 Do not use a release before 0.2.2: earlier releases do not fully follow CAL's published [Automated Access Policy](https://cal.huc.edu/automated-access.html). If you must stay on one, make one call at a time, leave at least 10 seconds between the end of one word-analysis, KWIC or concordance call and the start of the next, and stop after any HTTP 403 or 429.
 
@@ -46,7 +46,7 @@ Desktop apps often cannot find commands installed by pip. If the client reports 
 To check the installation without starting the server:
 
 ```bash
-cal-mcp --version   # prints "cal-mcp 0.5.2" and exits
+cal-mcp --version   # prints "cal-mcp 0.5.3" and exits
 cal-mcp --help      # prints usage and exits
 ```
 

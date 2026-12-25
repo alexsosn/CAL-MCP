@@ -1,6 +1,6 @@
 # Limitations
 
-CAL-MCP is a thin live adapter, not a local replacement for the Comprehensive Aramaic Lexicon. This page describes release 0.5.2; where an older release differs, the section says so.
+CAL-MCP is a thin live adapter, not a local replacement for the Comprehensive Aramaic Lexicon. This page describes release 0.5.3; where an older release differs, the section says so.
 
 ## CAL is a live upstream dependency
 
@@ -94,7 +94,7 @@ This avoids tool proliferation and accidental content redistribution.
 
 ## Which release to install
 
-Install the current release, `cal-mcp==0.5.2`. Releases before 0.2.2 do not fully follow CAL's published access policy. A source checkout can contain changes that are in no release yet. See [Installation](installation.md).
+Install the current release, `cal-mcp==0.5.3`. Releases before 0.2.2 do not fully follow CAL's published access policy. A source checkout can contain changes that are in no release yet. See [Installation](installation.md).
 
 ## Agora is not part of the runtime
 

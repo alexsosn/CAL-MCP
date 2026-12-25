@@ -1381,8 +1381,27 @@ def _parse_row_lemma_header(link: _Link, *, lemma_key: str) -> LemmaRef | None:
             gloss="",
         )
     if parsed is None:
-        return None
+        return _parse_comma_marked_pos(link, lemma_key=lemma_key)
     return _apply_marked_pos(parsed, link)
+
+
+def _parse_comma_marked_pos(link: _Link, *, lemma_key: str) -> LemmaRef | None:
+    """Read ``<pos>adj,</pos>``, CAL's slip for ``adj.`` on ``mrxqny A`` (R-128).
+
+    Only this one value is accepted. The rest of the header must still parse, and the part
+    of speech keeps CAL's spelling.
+    """
+
+    marked = "adj,"
+    if link.marked_pos != marked or link.marked_pos_count != 1 or not link.marked_pos_closed:
+        return None
+    dotted = "adj."
+    text = f"{link.before_marked_pos or ''} {dotted} {link.after_marked_pos or ''}".strip()
+    parsed = _parse_lemma_header(text, lemma_key=lemma_key, require_gloss=False)
+    if parsed is None:
+        return None
+    applied = _apply_marked_pos(parsed, replace(link, marked_pos=dotted))
+    return None if applied is None else replace(applied, part_of_speech=marked)
 
 
 def _apply_marked_pos(parsed: LemmaRef, link: _Link) -> LemmaRef | None:
@@ -1451,7 +1470,8 @@ def _split_trailing_parenthetical(value: str) -> tuple[str, str] | None:
 
 
 def _looks_like_pos_token(value: str) -> bool:
-    candidate = value[:-1] if value.endswith("?") else value
+    # CAL marks doubt as ``n.f.?`` or as ``n.m./f.(?)`` (R-128).
+    candidate = value.removesuffix("(?)").removesuffix("?")
     # CAL marks a secondary gender as one trailing parenthesized group, e.g. ``n.m.(f.)`` or
     # ``n.f./(m.)`` (R-062). The literal token is kept; only that single group is allowed.
     secondary = _POS_SECONDARY_GENDER_RE.search(candidate)
