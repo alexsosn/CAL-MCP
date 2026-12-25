@@ -2219,3 +2219,16 @@ The English all-glosses search for “this” returned `hd) R` but did not expos
 [CAL’s search menu](https://cal.huc.edu/searching/CAL_search_page.html) links [Using CAL with an AI Assistant](https://cal.huc.edu/AI_assistant_help.html), dated December 24. It points to this project, installation instructions and the API guide. Its installation and local MCP setup examples agree with our README. We did not independently test mobile clients or subscriptions.
 
 The [API guide](https://cal.huc.edu/cal-api-guide.html) still lists getlex_api.php (one word) and getlex_line_api.php (one line, charged by word). It documents about 30 requests per minute per key with limited bursts. Only the word operation is integrated. Verify the cap with simulated time, never a burst against CAL.
+
+## R-126 — CAL-MCP v0.5.2 publication (2026-12-25, #445)
+
+The [release workflow](https://github.com/alexsosn/CAL-MCP/actions/runs/51801201917) passed on `1dafe052d82675eb8f1c05be25d28186634ad650`. All 47 live scenarios passed in 46 transport attempts, with a positive token analysis.
+
+[PyPI](https://pypi.org/project/cal-mcp/0.5.2/) and the [GitHub assets](https://github.com/alexsosn/CAL-MCP/releases/tag/v0.5.2) matched by SHA-256. A local build of the tagged commit gave the same wheel.
+
+- `cal_mcp-0.5.2-py3-none-any.whl` — `218e6fc5efb6807713b6cc1ff9a1589056a952d12a90076fc0d7593561ac40a2`
+- `cal_mcp-0.5.2.tar.gz` — `eabe2062c9f3b31474a1ab657da73eb8b2b275c247dc9a010f80e244b96ed3b2`
+
+A clean install from PyPI reported 0.5.2, and its 39 tool names matched the release manifest. The PyPI description matched the tagged README. The offline interoperability check of SIMTHO-MCP 0.2.0 passed against this install.
+
+Zenodo now archives each GitHub release. Version 0.5.2 is [10.5281/zenodo.25633908](https://doi.org/10.5281/zenodo.25633908). [10.5281/zenodo.25633907](https://doi.org/10.5281/zenodo.25633907) covers all versions. The title and author come from `CITATION.cff`.
