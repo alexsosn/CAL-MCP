@@ -3,6 +3,7 @@ from __future__ import annotations
 import html
 import re
 import unicodedata
+from collections.abc import Collection
 from dataclasses import dataclass, field, replace
 from datetime import datetime
 from enum import StrEnum
@@ -1788,9 +1789,13 @@ def _lemma_to_dict(lemma: LemmaRef) -> dict[str, object]:
     }
 
 
-def _kwic_hints(key: str) -> dict[str, object]:
-    """Local, attested token-to-entry redirects only. Never infer spellings (R-124)."""
-    if key != "hd) R":
+def _kwic_hints(key: str, *, listed: Collection[str] = ()) -> dict[str, object]:
+    """Local, attested token-to-entry redirects only. Never infer spellings (R-124).
+
+    ``listed`` holds the forms a KWIC total already covers: a hint to search one of them
+    again would invite double counting.
+    """
+    if key != "hd) R" or "hdh R" in listed:
         return {}
     return {
         "kwic_variant_hints": [

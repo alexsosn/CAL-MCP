@@ -1124,12 +1124,15 @@ async def test_api_window_counts_actual_attempts_separately_from_html() -> None:
     await asyncio.gather(*(api(i) for i in range(1, 30)))
     assert len(recorder.starts) == 31
     assert recorder.starts[-1] - recorder.starts[0] < 60
-    with pytest.raises(CalLocalRequestBudgetError):
-        await api(30)
     await client.fetch(request(2), parser=body, cache_namespace="html")
-    clock.now += 60
     await api(30)
     assert len(recorder.starts) == 33
+    api_starts = [
+        start
+        for start, path in zip(recorder.starts, recorder.paths, strict=True)
+        if path == "getlex_api.php"
+    ]
+    assert api_starts[30] - api_starts[0] >= 60
 
 
 @pytest.mark.anyio
@@ -1156,8 +1159,54 @@ async def test_api_retry_takes_a_slot_and_exact_minute_releases_one() -> None:
     for i in range(29):
         await fetch(i)
     assert recorder.starts == [100 + 2 * i for i in range(30)]
-    with pytest.raises(CalLocalRequestBudgetError):
-        await fetch(29)
-    clock.now = 160
     await fetch(29)
     assert recorder.starts[-1] == 160
+
+
+def _api_client(
+    clock: Clock, recorder: Recorder, **config: Any
+) -> tuple[CalHttpClient, Callable[[int], Any]]:
+    from dataclasses import replace
+
+    async def transport(req: CalRequest, cfg: CalClientConfig) -> CalResponse:
+        return replace(await recorder(req, cfg), content_type="application/json", body=b"{}")
+
+    client = CalHttpClient(
+        config=CalClientConfig(**config), clock=clock, sleep=clock.sleep, transport=transport
+    )
+
+    async def fetch(i: int) -> None:
+        await client.fetch(request(i, "getlex_api.php"), parser=body, cache_namespace="api")
+
+    return client, fetch
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("gap", [0.0, 0.1, 0.5, 1.5, 2.0])
+async def test_steady_api_use_waits_for_a_slot_instead_of_failing(gap: float) -> None:
+    clock = Clock()
+    recorder = Recorder(clock, duration=0.3)
+    _, fetch = _api_client(clock, recorder)
+    for i in range(70):
+        await fetch(i)
+        clock.now += gap
+    starts = recorder.starts
+    assert len(starts) == 70
+    # No rolling 60 s holds more than 30 starts, and no wait exceeds the 2 s spacing.
+    assert all(later - first >= 60 for first, later in zip(starts, starts[30:], strict=False))
+    assert max(clock.sleeps, default=0.0) <= 2.01
+
+
+@pytest.mark.anyio
+async def test_api_burst_beyond_a_minute_fails_locally() -> None:
+    clock = Clock()
+    recorder = Recorder(clock)
+    _, fetch = _api_client(clock, recorder)
+    results = await asyncio.gather(*(fetch(i) for i in range(35)), return_exceptions=True)
+    refused = [item for item in results if item is not None]
+    assert len(refused) == 5
+    assert all(isinstance(item, CalLocalRequestBudgetError) for item in refused)
+    assert len(recorder.starts) == 30
+    # Refused requests leave the queue, so a later call works.
+    await fetch(99)
+    assert len(recorder.starts) == 31

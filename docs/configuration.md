@@ -243,7 +243,7 @@ Use exactly the name `CAL_API_KEY`. On macOS and Linux environment names are cas
 
 **Keeping it private.** CAL's keys are personal. CAL-MCP sends yours only in the `X-API-Key` header of requests to CAL's API endpoint, over HTTPS to `cal.huc.edu`, and never to other CAL pages. It never puts the key in a URL, tool result, error, log message or cache key, and the key object prints as `CalApiKey(<redacted>)`. A client configuration file holds the key in plain text, so keep that file out of shared folders and repositories. Never paste the key into a chat with an assistant, an issue or a public repository.
 
-**Pacing and errors.** Starting with 0.5.2, JSON requests have a separate rolling limit of 30 starts in 60 seconds per client, spaced about two seconds apart. Retries count and cache hits do not. CAL enforces its own limit per key across clients. HTTP 403 and 429 still stop both HTML and JSON traffic. CAL reports the remaining daily allowance in each response, and `cal_token_analysis_api` passes it on as `quota`. An HTTP 401 means CAL rejected the key; a 403 or 429 also starts the [60-second pause](#stop-on-http-403-or-429). None of them is retried, and an API 429 is reported as not retryable because it may be the daily quota, which lasts until 00:00 UTC. See [Token analysis](tools/token-analysis.md#requests-quota-and-errors).
+**Pacing and errors.** Starting with 0.5.2, JSON requests have a separate rolling limit of 30 starts in 60 seconds per client, spaced about two seconds apart. A request waits for the next slot instead of failing; only when 30 are already waiting or in flight does another fail locally. Retries count and cache hits do not. CAL enforces its own limit per key across clients. HTTP 403 and 429 still stop both HTML and JSON traffic. CAL reports the remaining daily allowance in each response, and `cal_token_analysis_api` passes it on as `quota`. An HTTP 401 means CAL rejected the key; a 403 or 429 also starts the [60-second pause](#stop-on-http-403-or-429). None of them is retried, and an API 429 is reported as not retryable because it may be the daily quota, which lasts until 00:00 UTC. See [Token analysis](tools/token-analysis.md#requests-quota-and-errors).
 
 ## CAL's Automated Access Policy
 
@@ -253,7 +253,7 @@ CAL's [Automated Access Policy](https://cal.huc.edu/automated-access.html), read
 | --- | --- |
 | Honest, stable User-Agent naming the tool with a contact URL | `CAL-MCP/<version> (+https://github.com/alexsosn/CAL-MCP)` |
 | Honor robots.txt | the `CAL-MCP` group allows `/`; CAL-MCP fetches pages only for explicit tool calls |
-| Requests one at a time, not faster than one every few seconds | one request at a time; at least 3 s between starts; at most 8 starts per 60 s |
+| Requests one at a time, not faster than one every few seconds | one request at a time; for HTML pages, at least 3 s between starts and at most 8 starts per 60 s; for the JSON API, about 2 s between starts and at most 30 per 60 s |
 | More spacing for heavy pages such as KWIC concordances | KWIC and concordance pages share the 10 s word-analysis queue until CAL says otherwise; see [Heavy pages](#heavy-pages-such-as-kwic-concordances) |
 | Parsing-tag pages no closer than 10 s apart | see [Word-analysis spacing](#word-analysis-spacing-fixed) |
 | Stop on 403 or 429 | never retried; at least 60 s pause; see [Stop on HTTP 403 or 429](#stop-on-http-403-or-429) |

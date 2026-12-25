@@ -205,7 +205,7 @@ class KwicResult:
     def to_dict(self) -> dict[str, object]:
         return {
             "lemma_key": self.lemma_key,
-            **_kwic_hints(self.lemma_key),
+            **_kwic_hints(self.lemma_key, listed={form.lemma_key for form in self.forms}),
             "scope_kind": self.scope_kind.value,
             "scope_ids": list(self.scope_ids),
             "total": self.total,
@@ -1780,7 +1780,6 @@ def _kwic_heading_keys(key: str) -> set[str]:
         for stem in (
             lemma,
             _cal_code_tet_spelling(lemma),
-            lemma.replace("%x%", "T").replace("+", "T"),
         )
         for pos in (suffix, parsing_suffix)
     }

@@ -712,8 +712,8 @@ Use `syriac_cal_code` to resolve collisions with Jewish pointing. Read syame plu
 
 ## D-041 — Separate CAL JSON and HTML traffic (#442, 2026-12-25)
 
-R-125 supersedes the provisional shared word-analysis spacing for the JSON API. Each client owns one key and allows at most 30 API starts per rolling 60 seconds with a two-second pacing target. Count actual starts including retries. Cache hits consume no slots. Keep HTML pacing and its rolling budget separate. Preserve shared concurrency, smoke budgets, HTTP 403/429 cooldown and key isolation. CAL applies limits per key across processes.
+R-125 supersedes the provisional shared word-analysis spacing for the JSON API. Each client owns one key and allows at most 30 API starts per rolling 60 seconds with a two-second pacing target. Count actual starts including retries. Cache hits consume no slots. A request waits for the next slot, at most about two seconds behind the previous one; when 30 are already waiting or in flight, another fails locally. Keep HTML pacing and its rolling budget separate. Preserve shared concurrency, smoke budgets, HTTP 403/429 cooldown and key isolation. CAL applies limits per key across processes.
 
 ## D-042 — Preserve lexical and parsing identities (#439–441, 2026-12-25)
 
-Validate KWIC headings against the requested scope and the corresponding lexical or parsing spelling. Do not substitute parsing keys in the outgoing form. Keep exact form summaries literal. Expose a dated local hint only for the token redirect verified in R-124. Preserve all three spaced concordance selectors as link-only values. Never silently omit malformed rows.
+Validate KWIC headings against the requested scope and the corresponding lexical or parsing spelling. Do not substitute parsing keys in the outgoing form. Keep exact form summaries literal. Expose a dated local hint only for the token redirect verified in R-124, and omit it when a dialect result's forms already list that key, since the total includes it. Preserve all three spaced concordance selectors as link-only values. Never silently omit malformed rows.

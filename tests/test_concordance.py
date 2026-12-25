@@ -327,7 +327,7 @@ async def test_invalid_concordance_requests_fail_before_transport(
 
 @pytest.mark.parametrize(
     ("key", "echo"),
-    [("hdyn R", "hdyn P"), ("mn@(lm X", "mn@(lm a"), ("b b", "b n"), ("m%x% N", "mT N")],
+    [("hdyn R", "hdyn P"), ("mn@(lm X", "mn@(lm a"), ("mlk b", "mlk n"), ("m+ N", "mT N")],
 )
 def test_kwic_accepts_parsing_echo_only_for_same_scope(key: str, echo: str) -> None:
     from dataclasses import replace
@@ -410,6 +410,47 @@ def test_dialect_echo_preserves_lexical_summary_and_rejects_other_keys() -> None
             parse(data.replace(b"hdh P", wrong))
     with pytest.raises(ConcordanceParseError):
         parse(data + b"<div>Looking for wrong N in 53</div>")
+
+
+def test_literal_percent_key_accepts_only_its_literal_echo() -> None:
+    # CAL echoed "m%x% N" unchanged (R-124).
+    from dataclasses import replace
+
+    response = _fixture_response("kwic_texts_empty.html", "https://cal.huc.edu/showdialectKWIC.php")
+
+    def parse(echo: bytes) -> int:
+        return parse_kwic_result(
+            replace(response, body=response.body.replace(b"qzxk N", echo)),
+            lemma_key="m%x% N",
+            scope_kind=KwicScopeKind.TEXTS,
+            scope_ids=("13250",),
+        ).total
+
+    assert parse(b"m%x% N") == 0
+    with pytest.raises(ConcordanceParseError):
+        parse(b"mT N")
+
+
+def test_variant_hint_is_omitted_when_the_dialect_total_already_includes_it() -> None:
+    from cal_mcp.concordance import ConcordanceProvenance, KwicForm, KwicResult
+
+    def result(*forms: KwicForm) -> dict[str, object]:
+        return KwicResult(
+            lemma_key="hd) R",
+            scope_kind=KwicScopeKind.DIALECT,
+            scope_ids=("53",),
+            total=sum(form.total for form in forms),
+            hits=(),
+            empty_scope_ids=(),
+            provenance=ConcordanceProvenance(
+                "CAL", "https://cal.huc.edu/", datetime(2026, 12, 25, tzinfo=UTC), "kwic_dialect"
+            ),
+            forms=forms,
+        ).to_dict()
+
+    assert "kwic_variant_hints" not in result(KwicForm("hd) R", 1124), KwicForm("hdh R", 254))
+    assert "kwic_variant_hints" not in result(KwicForm("hd) R", 1), KwicForm("hdh R", 0))
+    assert "kwic_variant_hints" in result(KwicForm("hd) R", 1124))
 
 
 def test_unverified_spaced_concordance_key_is_not_whitelisted() -> None:

@@ -792,7 +792,8 @@ async def cal_kwic_dialect(
     """Return ordered CAL KWIC hits for one lemma key and one explicit dialect.
 
     Submit lexical keys unchanged. Zero hits do not rule out other filing keys.
-    Check kwic_variant_hints here and analyzed_lemma_key in token results.
+    Check kwic_variant_hints here and analyzed_lemma_key in token results. total already
+    includes every key in forms: do not add a separate search for one of them.
     CAL reports this search per lemma form and may include related forms it groups with
     the requested key (for example ``nqh N`` hits for ``n)qh N``). Every hit is kept and
     carries CAL's ``form_lemma_key``; ``forms`` lists CAL's per-form counts, and ``total``

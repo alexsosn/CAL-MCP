@@ -4,7 +4,7 @@
 
 - `cal_kwic_texts` and `cal_kwic_dialect` recognize CAL’s parsing codes while retaining the submitted lexical key. Gloss and lexicon results flag an attested variant for `hd) R` (#439, #440).
 - `cal_text_concordance` preserves the spaced keys in Neofiti Genesis (#441).
-- CAL JSON API calls have a separate 30-start rolling minute limit. HTML limits remain unchanged (#442).
+- CAL JSON API calls have a separate 30-start rolling minute limit. A call waits about two seconds for the next slot instead of failing. HTML limits remain unchanged (#442).
 - Added configuration help, periodic update instructions and CAL guidance links (#443, #444). All 39 tools remain available.
 
 ## 0.5.1 — 2026-12-24 (Syriac, Mandaic and Christian Palestinian Aramaic line comments)
