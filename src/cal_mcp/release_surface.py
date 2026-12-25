@@ -52,9 +52,12 @@ V03_PUBLIC_TOOLS: frozenset[str] = V02_PUBLIC_TOOLS | {"cal_token_analysis_api"}
 # The v0.4.0 surface adds local conversion between scripts and transliterations.
 V04_PUBLIC_TOOLS: frozenset[str] = V03_PUBLIC_TOOLS | {"cal_convert_script"}
 
+# The v0.6.0 surface adds the CAL JSON API concordance search, which needs the user's own key.
+V06_PUBLIC_TOOLS: frozenset[str] = V04_PUBLIC_TOOLS | {"cal_kwic_api"}
+
 # Tools on main that no release has published yet. The tagged release gate pins the current
 # tool count and requires every tool to be covered by an installed-wheel smoke case, so a tag
 # fails until a release preparation covers new tools there (wiki/release-checklist.md).
-UNRELEASED_PUBLIC_TOOLS: frozenset[str] = frozenset({"cal_kwic_api"})
+UNRELEASED_PUBLIC_TOOLS: frozenset[str] = frozenset()
 
-CURRENT_PUBLIC_TOOLS: frozenset[str] = V04_PUBLIC_TOOLS | UNRELEASED_PUBLIC_TOOLS
+CURRENT_PUBLIC_TOOLS: frozenset[str] = V06_PUBLIC_TOOLS | UNRELEASED_PUBLIC_TOOLS

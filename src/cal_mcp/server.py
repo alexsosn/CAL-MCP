@@ -169,6 +169,12 @@ mcp = CalMCPServer(
     "cal-mcp",
     description="Read-only MCP adapter for the Comprehensive Aramaic Lexicon.",
     instructions=(
+        # First, because some clients cut long instructions (Claude Code at 4096 characters).
+        "Results include CAL provenance and retrieval "
+        "time. In user-facing answers, explicitly credit the Comprehensive Aramaic Lexicon "
+        "(CAL), cite the actual source_url and retrieved_at for CAL evidence, and distinguish "
+        "CAL results from your own interpretations. Do not retry refusals or work around CAL "
+        "rate limits. Do not crawl, prefetch, or mirror CAL. "
         "Use cal_convert_to_code for local-only conversion of supported Aramaic Unicode or "
         "transliteration input into explicit bounded CAL-code candidates; this tool performs "
         "no CAL request. Use cal_convert_script to convert words or running text locally between "
@@ -242,11 +248,7 @@ mcp = CalMCPServer(
         "Follow-ups are always explicit tool calls; there is no hidden text, dialect, "
         "lexicon-page, bibliography-tag, dictionary-page, Targum-version, or full-context "
         "traversal. Ambiguous analyses and author prefixes remain ordered CAL alternatives "
-        "rather than guessed preferred readings. Results include CAL provenance and retrieval "
-        "time. In user-facing answers, explicitly credit the Comprehensive Aramaic Lexicon "
-        "(CAL), cite the actual source_url and retrieved_at for CAL evidence, and distinguish "
-        "CAL results from your own interpretations. Do not retry refusals or work around CAL "
-        "rate limits. Do not crawl, prefetch, or mirror CAL."
+        "rather than guessed preferred readings."
     ),
     version=__version__,
     lifespan=app_lifespan,
@@ -841,33 +843,27 @@ async def cal_kwic_api(
 ) -> dict[str, object]:
     """Return CAL's occurrences of one lemma in a dialect or in selected texts, page by page.
 
-    Requires the user's own CAL API key, with access to CAL's kwic endpoint, in the
-    ``CAL_API_KEY`` environment variable of this server. Without a key it makes no CAL request
-    and returns an ``api_key_required`` error with ``key_request`` guidance;
-    ``cal_kwic_texts`` and ``cal_kwic_dialect`` need no key.
+    Requires the user's own CAL API key, with access to CAL's kwic endpoint, in this server's
+    ``CAL_API_KEY`` environment variable. Without one it makes no CAL request and returns
+    ``api_key_required`` with ``key_request`` guidance; ``cal_kwic_texts`` and
+    ``cal_kwic_dialect`` need no key. After a 403 or 429 ask the user before trying anything else.
 
     ``lemma_key`` is a CAL lemma, one space and its part of speech (``mlk N``; a verb is ``V``
-    and covers all its stems). Use the main lexicon headword for the fullest result. Give
-    either ``dialect_id`` (a two-digit CAL dialect code, ``6`` for all Syriac, or ``7`` for all
-    Jewish Babylonian Aramaic) or ``text_ids`` (1-8 CAL text numbers of five or more digits),
-    not both. CAL also searches lexicon entries that cross-refer to the lemma, unless
-    ``include_variants`` is false. ``count_only`` returns the totals without occurrences.
+    for all its stems). Give either ``text_ids`` (1-8 CAL text numbers) or ``dialect_id``:
+    ``6`` for all Syriac, ``7`` for all Jewish Babylonian Aramaic, or a two-digit code, the first
+    two digits of a CAL text number (``31`` for Ezra, 31000). The ids 1, 2 and 3 of
+    ``cal_kwic_dialects`` do not work here. Never guess: CAL counts 0 for an unknown code or text.
+    CAL also searches entries that cross-refer to the lemma, unless ``include_variants`` is false.
 
-    ``kwic`` is CAL's JSON as CAL sends it: ``searched`` keys, ``scope``, ``total`` matching
-    words and ``counts`` per key (one word can match several keys, so counts can add up to more
-    than ``total``); and, without ``count_only``, ``page``, ``pages`` and up to 100 ``hits``
-    with ``coord``, ``word_num``, matching ``lemma`` keys, ``parsing`` and the ``line`` in CAL
-    code. ``coord`` and ``word_num`` are the ``coordinate`` and ``word_index`` of
-    ``cal_token_analysis``. CAL may add fields. CAL leaves out restricted texts and counts 0
-    for a dialect or text number it does not know. ``status`` is ``found``, ``no_hits`` (total
-    0 in this scope) or ``not_found`` (CAL has neither an entry nor an occurrence).
+    One call asks for one page of up to 100 hits and costs one unit of the key's daily quota
+    (none if cached). Use ``count_only`` first for a common lemma, and ask the user before reading
+    many pages. A search CAL may have started is not repeated.
 
-    One explicit call submits one new logical CAL request for one page and costs one unit of
-    the key's daily quota; ``quota`` is what remains, or null for a cached result. Check
-    ``count_only`` first for a common lemma, and ask the user before reading many pages. No
-    further page is fetched automatically. Only a failed connection or HTTP 503 is retried,
-    once; a search that CAL may have started is not repeated. After a 403 or 429 ask the user
-    before trying anything else; CAL-MCP does not switch to the public pages.
+    ``kwic`` is CAL's JSON: ``searched`` keys, ``scope``, ``total``, ``counts`` per key (they can
+    add up to more than ``total``), and ``page``, ``pages`` and ``hits``. A hit's ``coord`` and
+    ``word_num`` are the ``coordinate`` and ``word_index`` of ``cal_token_analysis``. CAL leaves
+    out restricted texts. ``status`` is ``found``, ``no_hits`` (0 in this scope) or ``not_found``
+    (neither an entry nor an occurrence). ``quota`` is null for a cached result.
     """
 
     context = ctx.request_context.lifespan_context

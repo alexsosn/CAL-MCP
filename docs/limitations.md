@@ -1,6 +1,6 @@
 # Limitations
 
-CAL-MCP is a thin live adapter, not a local replacement for the Comprehensive Aramaic Lexicon. This page describes release 0.5.3; where an older release differs, the section says so.
+CAL-MCP is a thin live adapter, not a local replacement for the Comprehensive Aramaic Lexicon. This page describes release 0.6.0; where an older release differs, the section says so.
 
 ## CAL is a live upstream dependency
 
@@ -74,7 +74,7 @@ CAL asks automated tools to leave at least 10 seconds between HTML word analyses
 `cal_token_analysis_api` (0.3.0 and later) reads CAL's [JSON API](https://cal.huc.edu/cal-api-guide.html) only with a personal key that the user asks CAL for and sets as `CAL_API_KEY`; CAL-MCP does not come with one. Its limits:
 
 - **One word per call.** It reads one token with `getlex_api.php`. CAL's line endpoint (`getlex_line_api.php`) is not used, so analysing a line still takes one call per word.
-- **One page per search.** [`cal_kwic_api`](tools/concordance.md#cal_kwic_api) (not yet released) returns 100 occurrences per call and fetches no further page by itself. CAL must open its `kwic` endpoint for your key separately.
+- **One page per search.** [`cal_kwic_api`](tools/concordance.md#cal_kwic_api) (0.6.0 and later) returns 100 occurrences per call and fetches no further page by itself. CAL must open its `kwic` endpoint for your key separately.
 - **API pacing.** Each client permits 30 JSON API starts per rolling minute, including retries. CAL applies its limit across all clients that use the same key.
 - **Daily quota.** CAL counts each request against the key's daily allowance, which resets at 00:00 UTC; `quota` shows what is left. Cached results use none. When the allowance runs out, CAL answers 429; CAL-MCP pauses new requests for at least 60 seconds, does not retry and reports the error as not retryable. A transient server error is retried once, which may use a second unit; `cal_kwic_api` repeats a search only if CAL never started it.
 - **Passed on as CAL sends it.** CAL's API is still changing, so the assistant may see fields that [Token analysis](tools/token-analysis.md#result) does not explain yet; CAL's [API guide](https://cal.huc.edu/cal-api-guide.html) is the reference.
@@ -94,7 +94,7 @@ This avoids tool proliferation and accidental content redistribution.
 
 ## Which release to install
 
-Install the current release, `cal-mcp==0.5.3`. Releases before 0.2.2 do not fully follow CAL's published access policy. A source checkout can contain changes that are in no release yet. See [Installation](installation.md).
+Install the current release, `cal-mcp==0.6.0`. Releases before 0.2.2 do not fully follow CAL's published access policy. A source checkout can contain changes that are in no release yet. See [Installation](installation.md).
 
 ## Agora is not part of the runtime
 

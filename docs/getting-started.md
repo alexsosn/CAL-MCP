@@ -1,6 +1,6 @@
 # Getting started
 
-You don't call these tools yourself: ask your assistant in plain language. The calls below show what it does, so you can follow and check its steps. This guide describes CAL-MCP 0.5.3; to set it up, see [Installation](installation.md).
+You don't call these tools yourself: ask your assistant in plain language. The calls below show what it does, so you can follow and check its steps. This guide describes CAL-MCP 0.6.0; to set it up, see [Installation](installation.md).
 
 Each tool call is one research step. Start with the narrowest step that answers the question, and pass an identifier CAL returned to a second tool only when you need the next layer of context. [CAL identifiers](concepts/cal-identifiers.md) explains the identifiers.
 
@@ -76,7 +76,8 @@ Use the smallest scope you know. KWIC stands for keyword in context: each hit sh
 - `cal_text_concordance` — frequency index for one explicit CAL text;
 - `cal_kwic_texts` — one lemma across an explicit set of text IDs;
 - `cal_kwic_dialects` — discover current dialect-level counts for one lemma;
-- `cal_kwic_dialect` — retrieve one selected dialect's KWIC hits.
+- `cal_kwic_dialect` — retrieve one selected dialect's KWIC hits;
+- `cal_kwic_api` — with your own CAL API key, count or list a lemma together with the entries that cross-refer to it, in texts, one dialect or all Syriac.
 
 Take lemma, text and dialect identifiers from earlier results where possible. For the full context of one hit, pass that hit's selectors to `cal_kwic_full_context`; a hit with text coordinates can also be read with `cal_text_page`. Neither happens automatically.
 

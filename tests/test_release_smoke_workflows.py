@@ -1,4 +1,4 @@
-"""Tag publishing gates all 39 tools; manual drift smoke remains representative."""
+"""Tag publishing gates all 40 tools; manual drift smoke remains representative."""
 
 from __future__ import annotations
 

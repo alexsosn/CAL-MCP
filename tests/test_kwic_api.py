@@ -669,3 +669,88 @@ async def test_tool_passes_every_argument_on(
         result = await client.call_tool(OPERATION, {"lemma_key": "hd) R", **arguments})
     assert result.is_error is False
     assert [request.params for request in transport.requests] == [(("lemma", "hd) R"), *params)]
+
+
+# --- fixes from the review before 0.6.0 ------------------------------------------------------
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("dialect_id", ["1", "2", "3"])
+async def test_one_digit_dialects_of_the_keyless_tool_are_explained(dialect_id: str) -> None:
+    # cal_kwic_dialects lists these ids, but CAL's API refuses them (R-130).
+    service, transport = _service(_answer(TOTALS))
+    with pytest.raises(CalInputError, match="cal_kwic_dialects") as caught:
+        await service.search("mlk N", dialect_id=dialect_id)
+    assert "text_ids" in str(caught.value)
+    assert transport.requests == []
+
+
+@pytest.mark.anyio
+async def test_a_page_within_the_result_must_have_hits() -> None:
+    service, _ = _service(_answer({**HITS, "page": 2, "pages": 2, "hits": []}))
+    with pytest.raises(CalParseError):
+        await service.search("hd) R", text_ids=["54001"], page=2)
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("page", [100_001, 10**30])
+async def test_an_absurd_page_makes_no_request(page: int) -> None:
+    service, transport = _service(_answer(HITS))
+    with pytest.raises(CalInputError):
+        await service.search("hd) R", text_ids=["54001"], page=page)
+    assert transport.requests == []
+
+
+@pytest.mark.anyio
+async def test_an_empty_reason_for_a_400_fails_as_drift() -> None:
+    service, _ = _service(_answer({"error": " "}, status_code=400))
+    with pytest.raises(CalParseError):
+        await service.search("mlk N", dialect_id="99")
+
+
+@pytest.mark.anyio
+async def test_an_error_with_status_200_is_not_called_another_lemma() -> None:
+    service, _ = _service(_answer({"error": "Server busy"}))
+    with pytest.raises(CalParseError, match="an error with status 200"):
+        await service.search("mlk N", dialect_id="53")
+
+
+@pytest.mark.anyio
+async def test_a_cancelled_search_is_not_sent_again_for_another_caller() -> None:
+    sent = asyncio.Event()
+    requests: list[CalRequest] = []
+
+    async def transport(request: CalRequest, config: CalClientConfig) -> CalResponse:
+        del config
+        requests.append(request)
+        sent.set()
+        await asyncio.Event().wait()
+        raise AssertionError("unreachable")
+
+    service = KwicApiService(CalHttpClient(transport=transport), CONFIGURED)
+    first = asyncio.create_task(service.search("mlk N", dialect_id="6", count_only=True))
+    await sent.wait()
+    second = asyncio.create_task(service.search("mlk N", dialect_id="6", count_only=True))
+    await asyncio.sleep(0)
+    await asyncio.sleep(0)
+    first.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await first
+    with pytest.raises(CalNetworkError) as caught:
+        await asyncio.wait_for(second, 5)
+    public = classify_public_tool_error(OPERATION, caught.value)
+    assert public is not None
+    assert public.retryable is False
+    assert len(requests) == 1
+
+
+@pytest.mark.anyio
+async def test_the_tool_text_fits_clients_that_cut_long_descriptions() -> None:
+    server_module = importlib.import_module("cal_mcp.server")
+    # Claude Code cuts server instructions at 4096 characters, so the credit rule comes first.
+    opening = server_module.mcp.instructions[:1000]
+    assert "credit the Comprehensive Aramaic Lexicon" in opening
+    assert "Do not crawl, prefetch, or mirror CAL" in opening
+    async with Client(server_module.mcp) as client:
+        tools = {tool.name: tool for tool in (await client.list_tools()).tools}
+    assert len(tools[OPERATION].description or "") <= 2000

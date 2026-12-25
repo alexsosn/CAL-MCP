@@ -254,7 +254,7 @@ def _interrupted_search(exc: Exception) -> CalSearchInterruptedError:
     if isinstance(exc, (TimeoutError, httpx2.TimeoutException)):
         return CalSearchInterruptedError(
             "CAL did not finish this search in time, and it may still have used a unit. CAL-MCP "
-            "did not repeat it. Ask for less, for example with count_only or in selected texts"
+            "did not repeat it. Ask for less: totals only (count_only), one dialect or a few texts"
         )
     return CalSearchInterruptedError(
         "The connection to CAL broke during this search, and it may still have used a unit. "
@@ -610,6 +610,11 @@ class CalHttpClient:
             try:
                 return cast(CalFetchResult[T], await asyncio.shield(future))
             except _SingleFlightLeaderCancelled:
+                if _is_api_search_path(normalized.path):
+                    raise CalSearchInterruptedError(
+                        "An identical search was cancelled and may still have used a unit. "
+                        "CAL-MCP did not repeat it; ask the user before trying again"
+                    ) from None
                 replacement_leader = True
                 continue
 

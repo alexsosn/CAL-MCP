@@ -32,6 +32,7 @@ from cal_mcp.lemma_key import validate_lemma_key
 API_PATH = "kwic_api.php"
 _CACHE_NAMESPACE = "kwic-api-v1"
 _MAX_TEXTS = 8
+_MAX_PAGE = 100_000
 _DIALECT_RE = re.compile(r"[0-9]{2}|[67]")
 _TEXT_RE = re.compile(r"[0-9]{5,12}")
 # The dialects CAL searches for its group 7 (R-127). Group 6 is answered as "6".
@@ -101,8 +102,8 @@ class KwicApiService:
     ) -> KwicApiResult:
         _validate_key(lemma_key)
         texts = _validate_scope(dialect_id, text_ids)
-        if type(page) is not int or page < 1:
-            raise CalInputError("page must be a positive integer")
+        if type(page) is not int or not 1 <= page <= _MAX_PAGE:
+            raise CalInputError(f"page must be an integer from 1 to {_MAX_PAGE}")
         if count_only and page != 1:
             raise CalInputError("count_only returns totals without pages; omit page")
         if self._api_key.status is ApiKeyStatus.INVALID:
@@ -179,8 +180,10 @@ def _validate_scope(
     if text_ids is None:
         if not isinstance(dialect_id, str) or _DIALECT_RE.fullmatch(dialect_id) is None:
             raise CalInputError(
-                "dialect_id must be a two-digit CAL dialect code, 6 (all Syriac) or "
-                "7 (all Jewish Babylonian Aramaic)"
+                "dialect_id must be a two-digit CAL dialect code, 6 (all Syriac) or 7 (all "
+                "Jewish Babylonian Aramaic). The one-digit ids 1, 2 and 3 of cal_kwic_dialects "
+                "do not work here: use text_ids, or the first two digits of a CAL text number "
+                "(31 for Ezra, text 31000). Do not guess a code: CAL counts 0 for an unknown one"
             )
         return None
     if isinstance(text_ids, (str, bytes)):
@@ -210,7 +213,7 @@ def _parse_answer(
         raise CalApiParseError("CAL API response cannot be passed on as JSON") from exc
     if status_code in (400, 404):
         error = payload.get("error")
-        if type(error) is not str:
+        if type(error) is not str or not error.strip():
             raise CalApiParseError(f"CAL API {status_code} has no error text")
         if status_code == 400:
             raise CalRejectedInputError(f"CAL rejected the search: {error}")
@@ -218,6 +221,8 @@ def _parse_answer(
     if status_code != 200:
         raise CalApiParseError(f"unexpected CAL API status {status_code}")
 
+    if "requested" not in payload and "error" in payload:
+        raise CalApiParseError("CAL API sent an error with status 200")
     requested = payload.get("requested")
     if type(requested) is not str or _key_identity(requested) != _key_identity(lemma_key):
         raise CalApiParseError("CAL API answered for a different lemma")
@@ -246,8 +251,10 @@ def _parse_answer(
         hits = payload.get("hits")
         if type(hits) is not list:
             raise CalApiParseError("CAL API answer has no list of hits")
-        # A page after the last one is empty, so only the first must have hits.
-        if (hits and not total) or (total and page == 1 and not hits):
+        # A page after the last one is empty; the first and any page up to `pages` are not.
+        pages = payload.get("pages")
+        within = page == 1 or (type(pages) is int and page <= pages)
+        if (hits and not total) or (total and within and not hits):
             raise CalApiParseError("CAL API answer has hits that contradict its total")
     return (KwicApiStatus.FOUND if total else KwicApiStatus.NO_HITS), payload
 

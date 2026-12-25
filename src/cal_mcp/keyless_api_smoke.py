@@ -1,9 +1,10 @@
-"""Keyless installed-wheel check of ``cal_token_analysis_api`` for the tagged release gate.
+"""Keyless installed-wheel check of the two CAL JSON API tools for the tagged release gate.
 
 The release workflow never holds a CAL API key (D-031), so it cannot call CAL's JSON API.
-Instead it starts the installed server without ``CAL_API_KEY`` and requires the documented
-``api_key_required`` answer, with its key-request guidance, and no CAL request at all. A keyed
-live check stays an opt-in local run (``tests/test_token_analysis_api_live.py``).
+Instead it starts the installed server without ``CAL_API_KEY`` and requires each tool's
+documented ``api_key_required`` answer, with its key-request guidance, and no CAL request at
+all. Keyed live checks stay opt-in local runs (``tests/test_token_analysis_api_live.py`` and
+``tests/test_kwic_api_live.py``).
 """
 
 from __future__ import annotations
@@ -33,23 +34,31 @@ KEYLESS_API_CASE = SmokeCase(
     {"coordinate": "11200204", "word_index": 6},
     needs_provenance=False,
 )
+KEYLESS_KWIC_API_CASE = SmokeCase(
+    "kwic_api_keyless",
+    "cal_kwic_api",
+    {"lemma_key": "mlk N", "dialect_id": "6", "count_only": True},
+    needs_provenance=False,
+)
+KEYLESS_API_CASES = (KEYLESS_API_CASE, KEYLESS_KWIC_API_CASE)
 
 _EXPECTED_ERROR: Mapping[str, object] = {
     "kind": "api_key_required",
-    "operation": KEYLESS_API_CASE.tool,
     "upstream_reached": False,
     "retryable": False,
     "source_url": None,
     "status_code": None,
 }
-_ERROR_FIELDS = frozenset({*_EXPECTED_ERROR, "message", "key_request"})
+_ERROR_FIELDS = frozenset({*_EXPECTED_ERROR, "operation", "message", "key_request"})
 
 
-def evaluate_keyless_result(tool: Tool, result: CallToolResult) -> SmokeOutcome:
+def evaluate_keyless_result(
+    tool: Tool, result: CallToolResult, case: SmokeCase = KEYLESS_API_CASE
+) -> SmokeOutcome:
     """Accept only the documented no-key error; never copy error text into the report."""
 
-    name = KEYLESS_API_CASE.name
-    if tool.name != KEYLESS_API_CASE.tool:
+    name = case.name
+    if tool.name != case.tool:
         return SmokeOutcome(name, "harness", "wrong tool selected")
     schema = tool.output_schema
     payload = result.structured_content
@@ -65,7 +74,8 @@ def evaluate_keyless_result(tool: Tool, result: CallToolResult) -> SmokeOutcome:
     error = payload.get("error")
     if set(payload) != {"error"} or not isinstance(error, dict) or set(error) != _ERROR_FIELDS:
         return SmokeOutcome(name, "harness", "malformed MCP structured error")
-    if any(error[field] != value for field, value in _EXPECTED_ERROR.items()):
+    expected = {**_EXPECTED_ERROR, "operation": case.tool}
+    if any(error[field] != value for field, value in expected.items()):
         return SmokeOutcome(name, "harness", "not the documented api_key_required error")
     message = error["message"]
     if not isinstance(message, str) or CAL_API_KEY_ENV not in message:
@@ -84,28 +94,28 @@ def server_environment(environ: Mapping[str, str], *, report_path: str) -> dict[
     return environment
 
 
-async def run_keyless(executable: str) -> tuple[SmokeOutcome, int]:
+async def run_keyless(executable: str) -> tuple[list[SmokeOutcome], int]:
     with TemporaryDirectory(prefix="cal-mcp-keyless-api-smoke-") as directory:
         report_path = Path(directory) / "attempts.json"
         env = server_environment(os.environ, report_path=str(report_path))
         async with Client(StdioServerParameters(command=executable, env=env)) as client:
             listed = {tool.name: tool for tool in (await client.list_tools()).tools}
-            tool = listed.get(KEYLESS_API_CASE.tool)
-            if tool is None:
-                outcome = SmokeOutcome(
-                    KEYLESS_API_CASE.name, "harness", "required public MCP tool missing"
-                )
-            else:
-                result = await client.call_tool(
-                    KEYLESS_API_CASE.tool, dict(KEYLESS_API_CASE.arguments)
-                )
-                outcome = evaluate_keyless_result(tool, result)
-        return outcome, _read_actual_attempts(report_path)
+            outcomes = []
+            for case in KEYLESS_API_CASES:
+                tool = listed.get(case.tool)
+                if tool is None:
+                    outcomes.append(
+                        SmokeOutcome(case.name, "harness", "required public MCP tool missing")
+                    )
+                    continue
+                result = await client.call_tool(case.tool, dict(case.arguments))
+                outcomes.append(evaluate_keyless_result(tool, result, case))
+        return outcomes, _read_actual_attempts(report_path)
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Keyless installed CAL-MCP check of cal_token_analysis_api (no CAL request)"
+        description="Keyless installed CAL-MCP check of the CAL JSON API tools (no CAL request)"
     )
     parser.add_argument("--executable", help="exact installed cal-mcp executable on PATH")
     arguments = parser.parse_args()
@@ -115,16 +125,20 @@ def main() -> None:
         raise SystemExit(1)
 
     try:
-        outcome, actual_attempts = asyncio.run(run_keyless(executable))
+        outcomes, actual_attempts = asyncio.run(run_keyless(executable))
     except Exception:
         print(json.dumps({"status": "failed", "category": "harness"}), file=sys.stderr)
         raise SystemExit(1) from None
 
-    passed = outcome.category == "ok" and actual_attempts == 0
+    passed = (
+        [outcome.case for outcome in outcomes] == [case.name for case in KEYLESS_API_CASES]
+        and all(outcome.category == "ok" for outcome in outcomes)
+        and actual_attempts == 0
+    )
     report = {
         "status": "passed" if passed else "failed",
         "actual_cal_transport_attempts": actual_attempts,
-        "cases": [asdict(outcome)],
+        "cases": [asdict(outcome) for outcome in outcomes],
     }
     print(json.dumps(report, ensure_ascii=False, sort_keys=True))
     if not passed:
