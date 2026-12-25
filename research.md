@@ -2263,3 +2263,18 @@ Answers took 0.7–4.2 s. `coord` and `word_num` of four hits (54001, dialect 70
 ## R-128 — Two unusual parts of speech (2026-12-25)
 
 The [browse page for `mrx`](https://cal.huc.edu/browseSKEYheaders.php?first3=%22mrx%22) marks `mrxqny A` with `<pos>adj,</pos>` where other rows have `adj.`. The parser rejected this row and with it the whole page, so none of its entries could be browsed or looked up by headword. `adj,` is now read in result rows, and `part_of_speech` keeps CAL's text. The page of a word analysis still rejects it; it is not known whether CAL ever prints it there. The [page for `rwm`](https://cal.huc.edu/browseSKEYheaders.php?first3=%22rwm%22) failed in the same way because `rwmyn N` has `n.m./f.(?)`, with the question mark in parentheses. It is now read like `n.f.?`. Any other value without a period still fails as `parser_drift`. These were two of 40 prefixes browsed for a comparison with SEDRA, one page each, ten seconds apart.
+
+## R-129 — CAL-MCP v0.5.3 publication (2026-12-25, #450)
+
+The [release workflow](https://github.com/alexsosn/CAL-MCP/actions/runs/51820050469) passed on `4cbf26dd3996a8d11ac8a6f8e5758598e91cf8e3`. All 47 live scenarios passed in 46 transport attempts, with a positive token analysis.
+
+[PyPI](https://pypi.org/project/cal-mcp/0.5.3/) and the [GitHub assets](https://github.com/alexsosn/CAL-MCP/releases/tag/v0.5.3) matched by SHA-256.
+
+- `cal_mcp-0.5.3-py3-none-any.whl` — `f24d74559b27937f37241500434e18745b9e685386ebca7878e1748ce3abd8a8`
+- `cal_mcp-0.5.3.tar.gz` — `8896a64fdafac56590b641b3a50eaa2b289e46d2c79f31d0dcb9990de810e17a`
+
+An install from PyPI reported 0.5.3 with 39 tools and read the `rwm` page live. The offline interoperability check with SIMTHO-MCP 0.3.0 passed.
+
+The dependency `cryptography` has no wheels for Intel Macs since version 49. On such a Mac a clean install builds it from source and needs a working Rust toolchain; without one it fails.
+
+Zenodo archived the release as [10.5281/zenodo.25637621](https://doi.org/10.5281/zenodo.25637621).
