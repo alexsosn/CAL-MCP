@@ -5,6 +5,7 @@ type: software
 authors:
   - given-names: Oleksandr
     family-names: Sosnovshchenko
+    orcid: "https://orcid.org/0009-0004-3846-8829"
 repository-code: "https://github.com/alexsosn/CAL-MCP"
 license: MIT
 abstract: "A read-only Model Context Protocol adapter providing programmatic access to the Comprehensive Aramaic Lexicon for AI-assisted research."

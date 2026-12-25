@@ -207,9 +207,9 @@ CAL's policy says: "Heavy pages, such as KWIC concordances, need more spacing. C
 
 v0.3.0 and later read this setting. `cal_token_analysis_api` needs v0.3.0 or later, and `cal_kwic_api` and `cal_colloc_api` v0.6.0 or later.
 
-CAL issues personal keys for its [JSON API](https://cal.huc.edu/cal-api-guide.html). With a key, [`cal_token_analysis_api`](tools/token-analysis.md#structured-analysis-with-your-own-cal-api-key) returns CAL's structured analysis of a word, and [`cal_kwic_api`](tools/concordance.md#cal_kwic_api) (0.6.0 and later) searches a lemma's occurrences, and [`cal_colloc_api`](tools/concordance.md#cal_colloc_api) (0.6.0 and later) finds lemmas near one another. Every other tool works without one, and CAL-MCP never needs a key to start.
+CAL issues personal keys for its [JSON API](https://cal.huc.edu/cal-api-guide.html). With a key, [`cal_token_analysis_api`](tools/token-analysis.md#structured-analysis-with-your-own-cal-api-key) returns CAL's structured analysis of a word, [`cal_kwic_api`](tools/concordance.md#cal_kwic_api) (0.6.0 and later) searches a lemma's occurrences and [`cal_colloc_api`](tools/concordance.md#cal_colloc_api) (0.6.0 and later) finds lemmas near one another. Every other tool works without one, and CAL-MCP never needs a key to start.
 
-**Getting a key.** Ask the CAL project, as the [API guide](https://cal.huc.edu/cal-api-guide.html) says. When either tool is called without a key, its `api_key_required` error carries a `key_request` field with CAL's contact address, a subject and a request email to fill in with your name, affiliation and intended use. CAL-MCP never sends it for you.
+**Getting a key.** Ask the CAL project, as the [API guide](https://cal.huc.edu/cal-api-guide.html) says. When any of these tools is called without a key, its `api_key_required` error carries a `key_request` field with CAL's contact address, a subject and a request email to fill in with your name, affiliation and intended use. CAL-MCP never sends it for you.
 
 **Access to each endpoint.** CAL opens each API endpoint for a key separately. Word analysis needs `getlex`; `cal_kwic_api` needs `kwic`; `cal_colloc_api` needs `colloc`. If your key was issued before one of these existed, ask the CAL project to add it. Until then CAL answers 403, which also pauses all CAL requests for at least 60 seconds.
 

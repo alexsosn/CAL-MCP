@@ -206,6 +206,13 @@ async def test_the_same_word_may_stand_in_two_positions() -> None:
     assert result.to_dict()["status"] == "found"
 
 
+async def test_eight_alternatives_are_accepted() -> None:
+    keys = [f"{letter} N" for letter in "bgdhwzxy"]
+    service, transport = _service({**TOTALS, "requested": ["mlk N", "|".join(keys)]})
+    await service.search([["mlk N"], keys], count_only=True, **NEOFITI)
+    assert transport.requests[0].params[1] == ("lemma2", "|".join(keys))
+
+
 async def test_cals_spelling_and_order_of_alternatives_are_accepted() -> None:
     service, _ = _service({**TOTALS, "requested": ["hd) P", "+b N|mlk N"]})
     await service.search([["hd) R"], ["mlk N", "Tb N"]], count_only=True, **NEOFITI)

@@ -259,9 +259,9 @@ cal_colloc_api(words=[["$nh N"], ["yld V"]], any_order=False, text_ids=["54001"]
 | `scope`, `within`, `order` | the dialects or texts, the distance, and `either` or `forward` |
 | `total`, `page`, `pages` | the number of matches, this page and the number of pages |
 | `hits` | for each match: `distance`; `words`, with `lemma`, `coord` (the line), `word_num` (the position) and `parsing`; and `lines`, the text of each line involved |
-| `not_in_lexicon` | alternatives without a lexicon entry, often a typing error; present only when there are any |
+| `not_in_lexicon` | alternatives without a lexicon entry, often a typing error; present only when there are any. CAL does not list proper names here |
 
-`status` is `found`, `no_hits`, or `not_found` when CAL knows none of the lemmas of one position. If it knows some of them, it searches those, so look at `not_in_lexicon` in every result. `quota` is as for `cal_kwic_api`.
+`status` is `found`, `no_hits`, or `not_found` when CAL knows none of the lemmas of one position. If it knows some of them, it searches those, so look at `not_in_lexicon` in every result; a mistyped proper name is not reported there. `quota` is as for `cal_kwic_api`.
 
 **How CAL counts.** Each occurrence of the first word gives at most one match, the closest. So exchanging the words can change the total. In one case on 2026-12-25 CAL listed the same match twice, for a word to which it gives two analyses. CAL counts the second part of a compound together with the first, so `distance` can differ from the difference between two `word_num` values.
 
