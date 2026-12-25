@@ -165,6 +165,9 @@ async def test_every_option_reaches_cal() -> None:
         [["mlk N"], []],
         [["mlk N"], ["swsy"]],
         [["mlk N"], ["swsy N|rk$ N"]],
+        [["mlk N"], ["swsy|rk$ N"]],
+        [["mlk| N"], ["swsy N"]],
+        [["|mlk N"], ["swsy N"]],
         [["mlk N"], ["swsy N", "swsy N"]],
         [["mlk N"], ["Tb N", "+b N"]],
         [["mlk N"], [f"{letter} N" for letter in "bgdhwzxyk"]],
@@ -346,6 +349,36 @@ async def test_the_total_timeout_covers_a_slow_search(monkeypatch: pytest.Monkey
     service, _ = _service(HITS)
     await service.search(WORDS, **NEOFITI)
     assert limits == [55.0]
+
+
+@pytest.mark.parametrize("path", ["kwic_api.php", "colloc_api.php"])
+async def test_longer_configured_timeouts_are_kept(
+    monkeypatch: pytest.MonkeyPatch, path: str
+) -> None:
+    config = CalClientConfig(read_timeout_seconds=80.0, total_timeout_seconds=90.0)
+    seen: list[httpx2.Request] = []
+    totals: list[float] = []
+    real = asyncio.timeout
+
+    def answer(request: httpx2.Request) -> httpx2.Response:
+        seen.append(request)
+        return httpx2.Response(200, json={})
+
+    def record(seconds: float) -> Any:
+        totals.append(seconds)
+        return real(seconds)
+
+    transport = client_module._Httpx2Transport(config, api_key=CalApiKey(SECRET))
+    await transport._client.aclose()
+    transport._client = httpx2.AsyncClient(transport=httpx2.MockTransport(answer))
+    monkeypatch.setattr(client_module.asyncio, "timeout", record)
+    client = CalHttpClient(config=config, transport=transport)
+    await client.fetch(
+        CalRequest(method="GET", path=path), parser=lambda response: None, cache_namespace="t"
+    )
+    await transport._client.aclose()
+    assert seen[0].extensions["timeout"]["read"] == 80.0
+    assert totals == [90.0]
 
 
 def test_the_missing_key_message_and_request_cover_the_endpoint() -> None:

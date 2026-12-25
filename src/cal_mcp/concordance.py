@@ -636,7 +636,7 @@ def _parse_text_concordance_link(
     label = _clean_text(link_text)
     if not label:
         raise ConcordanceParseError("CAL concordance lemma link has no label")
-    # Neofiti Genesis has literal spaced prefixes in showKWIC links (R-124).
+    # Targum Neofiti has literal spaced prefixes in showKWIC links (R-124).
     # Preserve the source selector. It is not a two-part search-form key.
     if raw_key in _LINK_ONLY_KEYS:
         return raw_key, kwic_url, label, _clean_text(gloss) == f"{_NO_DATA_GLOSS_PREFIX}{label}"

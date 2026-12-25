@@ -26,7 +26,7 @@ def _read(path: str) -> str:
     return (ROOT / path).read_text(encoding="utf-8")
 
 
-def test_release_version_has_the_40_tool_surface() -> None:
+def test_release_version_has_the_41_tool_surface() -> None:
     project = tomllib.loads(_read("pyproject.toml"))["project"]
     assert project["name"] == "cal-mcp"
     assert project["readme"] == "README.md"
@@ -123,7 +123,7 @@ def test_new_user_pages_name_the_current_release_and_link_the_history() -> None:
     assert "https://cal.huc.edu/automated-access.html" in installation
 
 
-def test_release_tag_pipeline_checks_full_40_50_same_artifact_before_pypi() -> None:
+def test_release_tag_pipeline_checks_full_41_51_same_artifact_before_pypi() -> None:
     workflow = RELEASE_WORKFLOW.read_text(encoding="utf-8")
     assert '    tags:\n      - "v*"' in workflow
     assert "timeout-minutes: 90" in workflow

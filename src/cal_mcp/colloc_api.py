@@ -129,6 +129,9 @@ def _validate_words(words: Sequence[Sequence[str]]) -> tuple[tuple[str, ...], ..
             )
         for key in alternatives:
             validate_search_key(key)
+            # CAL's separator would turn one key into several.
+            if "|" in key:
+                raise CalInputError("give alternative lemma keys as separate list items")
         if len({key_identity(key) for key in alternatives}) != len(alternatives):
             raise CalInputError("an item of words must not repeat a lemma key")
         positions.append(tuple(alternatives))

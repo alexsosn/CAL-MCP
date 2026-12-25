@@ -2206,13 +2206,13 @@ The [release workflow](https://github.com/alexsosn/CAL-MCP/actions/runs/51637122
 
 Once the PyPI index refreshed, a clean Python 3.13 install reported 0.5.1 on the CLI and over stdio. The 39 tool names matched the release manifest and server instructions credited CAL. The PyPI description matched the tagged README.
 
-## R-124 — Lexical selectors and Neofiti Genesis (2026-12-25, #439–441)
+## R-124 — Lexical selectors and Targum Neofiti (2026-12-25, #439–441)
 
 Bounded probes through the project HTTP client used no retries, with at least 12 seconds between successive searches. Text KWIC for 54001 accepted lexical keys but echoed parsing suffixes. The repaired parser preserved the submitted keys. Results for both R and P submissions were 327 for `hdyn`, 0 for `hd)` and 127 for `hdh`. In dialect 53 both `hdh R` and `hdh P` returned 254 and each form summary used the submitted suffix. The R selector returned 21 dialect options. `mn@(lm X` echoed `mn@(lm a` and `mlk b` echoed `mlk n`. The single-letter probe `b b` produced an ERROR heading, which must not pass validation. A literal `m%x% N` probe echoed the original string. Do not rewrite outgoing selectors.
 
 The English all-glosses search for “this” returned `hd) R` but did not expose `hdh R` as a key. The [word analysis](https://cal.huc.edu/getlex.php?coord=5400113151&word=8) gives the analyzed form `hdh R` linked to `hd) R`. The direct lexical entry does not establish a complete list of text filing keys. Use this specific relationship as a dated, attributed local search suggestion. Do not extrapolate spelling rules or expand requests.
 
-[Neofiti Genesis](https://cal.huc.edu/newconcord.php?text=54001&cset=R) returned 3,923 rows including `l_ plwwT N`, `l_ plwy PN` and `l_ plywy A`. Preserve these three otherwise rejected link selectors without deleting any row or relaxing user input. Index frequencies of 334 for `hdyn P` and 133 for `hdh P` differ from KWIC. The probes do not explain this difference.
+[Targum Neofiti](https://cal.huc.edu/newconcord.php?text=54001&cset=R) returned 3,923 rows including `l_ plwwT N`, `l_ plwy PN` and `l_ plywy A`. Preserve these three otherwise rejected link selectors without deleting any row or relaxing user input. Index frequencies of 334 for `hdyn P` and 133 for `hdh P` differ from KWIC. The probes do not explain this difference.
 
 ## R-125 — CAL AI help and API guide (2026-12-25, #442–444)
 
@@ -2290,7 +2290,7 @@ Seventeen count-only searches for `mlk N` through `cal_kwic_api`, one at a time,
 | dialect `32`; text 32000 (Daniel) | 135; 135 |
 | dialects `11`, `21`, `22`, `23` | 3, 7, 19, 249 |
 | dialects `10`, `30`, `33`, `34` | 0 |
-| dialect `54`; text 54001 (Neofiti Genesis) | 326; 154 |
+| dialect `54`; text 54001 (Targum Neofiti) | 326; 154 |
 
 The public KWIC page offers `1`, `2` and `3` for Old, Imperial/Official and Biblical Aramaic, and `cal_kwic_dialects` returns them. The API uses the first two digits of the text number instead: 31 and 32 match the only texts tested there, and the group codes 70 to 72 follow the same pattern. CAL does not document this.
 
@@ -2312,6 +2312,10 @@ Checked live with single requests at least three seconds apart:
 | two very common words, dialect 6 | 400: `every lemma is too common for this scope; choose a narrower dialect or texts` |
 | a page after the last | 200 with empty `hits` |
 
-**Independent recount.** All occurrences of `$nh N` (373) and `yld V` (228) in Neofiti Genesis were read through `kwic_api.php` and paired by `coord` and `word_num`. The recount gave the same 64 places in either order and the same 62 forward, with the same distances. CAL's totals are one higher because it lists one match twice: the word at 5400111123, number 8, has two analyses, both with the lemma `$nh N`.
+**Independent recount.** All occurrences of `$nh N` (373) and `yld V` (228) in Targum Neofiti were read through `kwic_api.php` and paired by `coord` and `word_num`. The recount gave the same 64 places in either order and the same 62 forward, with the same distances. CAL's totals are one higher because it lists one match twice: the word at 5400111123, number 8, has two analyses, both with the lemma `$nh N`.
 
 **Verses.** The guide says that in verse-based texts all the words must be in one verse. No Neofiti match crossed a verse. In Daniel (32000) 5 of 46 matches joined neighbouring verses, for example 2:25 and 2:26. CAL does not say which texts count as verse-based.
+
+**Other keys.** `byt N` has no occurrences in 54001 or 32000 in `kwic_api.php`, so CAL files the common word for "house" there under another key.
+
+**Text 54001 is all of Targum Neofiti,** not only Genesis: the digit after 54001 in a coordinate is the book, and `$nh N` occurs in books 1 to 5. R-124 and R-130 first called it Neofiti Genesis; that is corrected. Dialect 54 also covers other texts, for example 54002.

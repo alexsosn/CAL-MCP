@@ -907,8 +907,9 @@ async def cal_colloc_api(
     ``[["mlk N"], ["swsy N", "rk$ N"]]`` is "king" near either word for "horse". To search by
     meaning, find the keys with ``cal_gloss_search`` and tell the user which you chose.
     ``within`` (1-50) is the largest distance between the outermost words; adjacent words are 1
-    apart. With ``any_order`` false they must come in the given order. ``dialect_id``,
-    ``text_ids``, ``count_only``, ``include_variants`` and ``page`` work as in ``cal_kwic_api``.
+    apart, two lemmas in one written word 0. With ``any_order`` false they must come in the given
+    order. ``dialect_id``, ``text_ids``, ``count_only``, ``include_variants`` and ``page`` work
+    as in ``cal_kwic_api``.
 
     One call asks for one page of up to 100 matches and costs one unit of the key's daily quota
     (none if cached). Prefer ``text_ids`` or one dialect: all Syriac can take 30 seconds or
@@ -918,9 +919,9 @@ async def cal_colloc_api(
     ``distance``, ``words`` (``coord`` and ``word_num`` fit ``cal_token_analysis``) and
     ``lines``. Each occurrence of the first word gives at most one match. Matches can cross
     verses, so compare the ``coord`` values if the user wants one verse. ``status`` is ``found``,
-    ``no_hits`` or ``not_found`` (a lemma CAL does not know). Before reporting ``no_hits`` as
-    absence, check ``not_in_lexicon`` and that each key occurs there (``cal_kwic_api`` with
-    ``count_only``): CAL may file the word under another key.
+    ``no_hits`` or ``not_found`` (CAL knows no lemma of one position). ``not_in_lexicon`` lists
+    probable typos. Before reporting ``no_hits`` as absence, check that each key occurs
+    there (``cal_kwic_api`` with ``count_only``): CAL may file the word under another key.
     """
 
     context = ctx.request_context.lifespan_context
