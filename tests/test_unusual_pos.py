@@ -1,4 +1,4 @@
-"""Two unusual parts of speech in CAL (R-127). They must not hide the whole page."""
+"""Two unusual parts of speech in CAL (R-128). They must not hide the whole page."""
 
 from __future__ import annotations
 
