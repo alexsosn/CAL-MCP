@@ -21,6 +21,7 @@ from cal_mcp.api_key import ApiKeySetting, CalApiKey
 from cal_mcp.biblical import BIBLICAL_BOOK_LABELS
 from cal_mcp.bibliography import BibliographyService
 from cal_mcp.client import CalClientConfig, CalHttpClient
+from cal_mcp.colloc_api import CollocApiService
 from cal_mcp.concordance import ConcordanceService
 from cal_mcp.dictionary_collation import DictionaryCollationService, DictionarySource
 from cal_mcp.errors import PublicErrorKind, PublicToolError, classify_public_tool_error
@@ -220,7 +221,9 @@ mcp = CalMCPServer(
         "returned KWIC hit using its typed file/target/charset selectors. With the user's CAL "
         "API key, cal_kwic_api searches a lemma together with the entries that cross-refer to "
         "it, in one dialect, all Syriac, all Jewish Babylonian Aramaic or 1-8 texts; start with "
-        "count_only, and ask the user before reading many pages, since each costs quota. Use "
+        "count_only, and ask the user before reading many pages, since each costs quota. "
+        "cal_colloc_api, with the same key, finds where two or three lemmas stand near one "
+        "another; to search by English meaning, find the lemmas with cal_gloss_search first. Use "
         "cal_bibliography_authors to discover exact author choices, then "
         "cal_bibliography_author for one selected author. Use cal_bibliography_keyword for "
         "one exact CAL text/subject bibliography tag and cal_bibliography_lemma for one exact "
@@ -869,6 +872,64 @@ async def cal_kwic_api(
     context = ctx.request_context.lifespan_context
     result = await KwicApiService(context.client, context.api_key).search(
         lemma_key,
+        dialect_id=dialect_id,
+        text_ids=text_ids,
+        count_only=count_only,
+        include_variants=include_variants,
+        page=page,
+    )
+    return result.to_dict()
+
+
+@mcp.tool(
+    name="cal_colloc_api",
+    title="Find CAL lemmas near one another (user's CAL API key)",
+    structured_output=True,
+)
+async def cal_colloc_api(
+    words: list[list[str]],
+    ctx: Context[AppContext],
+    within: int = 5,
+    any_order: bool = True,
+    dialect_id: str | None = None,
+    text_ids: list[str] | None = None,
+    count_only: bool = False,
+    include_variants: bool = True,
+    page: int = 1,
+) -> dict[str, object]:
+    """Return the places where two or three lemmas occur near one another in CAL's texts.
+
+    Requires the user's own CAL API key, with access to CAL's colloc endpoint, in this server's
+    ``CAL_API_KEY`` environment variable. Without one it makes no CAL request and returns
+    ``api_key_required``. After a 403 or 429 ask the user before trying anything else.
+
+    ``words`` has two or three positions, each a list of 1-8 alternative CAL lemma keys:
+    ``[["mlk N"], ["swsy N", "rk$ N"]]`` is "king" near either word for "horse". To search by
+    meaning, find the keys with ``cal_gloss_search`` and tell the user which you chose.
+    ``within`` (1-50) is the largest distance between the outermost words; adjacent words are 1
+    apart, two lemmas in one written word 0. With ``any_order`` false they must come in the given
+    order. ``dialect_id``, ``text_ids``, ``count_only``, ``include_variants`` and ``page`` work
+    as in ``cal_kwic_api``.
+
+    One call asks for one page of up to 100 matches and costs one unit of the key's daily quota
+    (none if cached). Prefer ``text_ids`` or one dialect: all Syriac can take 30 seconds or
+    more. Ask the user before reading many pages. A search CAL may have started is not repeated.
+
+    ``collocations`` is CAL's JSON: ``searched`` keys, ``scope``, ``total``, and ``hits`` with
+    ``distance``, ``words`` (``coord`` and ``word_num`` fit ``cal_token_analysis``) and
+    ``lines``. Each occurrence of the first word gives at most one match. Matches can cross
+    verses, so compare the ``coord`` values if the user wants one verse. ``status`` is ``found``,
+    ``no_hits`` or ``not_found`` (CAL knows no lemma of one position). ``not_in_lexicon`` lists
+    probable typos, but not in proper names. Before reporting ``no_hits`` as absence, check that
+    each key occurs there (``cal_kwic_api`` with ``count_only``): CAL may file the word under
+    another key.
+    """
+
+    context = ctx.request_context.lifespan_context
+    result = await CollocApiService(context.client, context.api_key).search(
+        words,
+        within=within,
+        any_order=any_order,
         dialect_id=dialect_id,
         text_ids=text_ids,
         count_only=count_only,

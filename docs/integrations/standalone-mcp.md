@@ -1,6 +1,6 @@
 # Standalone MCP
 
-CAL-MCP is designed to run as a normal local MCP server without Agora. The current release is `cal-mcp==0.6.0`, with 40 tools, and its transport is stdio. See [Installation](../installation.md).
+CAL-MCP is designed to run as a normal local MCP server without Agora. The current release is `cal-mcp==0.6.0`, with 41 tools, and its transport is stdio. See [Installation](../installation.md).
 
 For the setup commands of common clients, see [Installation](../installation.md#add-cal-mcp-to-your-assistant). Client configuration syntax differs by client and changes independently of CAL-MCP, so the stable launch contract is the pinned package plus executable, arguments and transport.
 
@@ -13,7 +13,7 @@ arguments: none
 transport: stdio
 ```
 
-Optional environment: `CAL_API_KEY`, the user's own CAL API key, read only for `cal_token_analysis_api` and `cal_kwic_api` (0.6.0 and later). Every other tool works without it. Keep it in the client's environment or secret settings, never in shared metadata; see [Configuration](../configuration.md#cal-api-key-optional).
+Optional environment: `CAL_API_KEY`, the user's own CAL API key, read only for `cal_token_analysis_api`, `cal_kwic_api` and `cal_colloc_api` (the last two in 0.6.0 and later). Every other tool works without it. Keep it in the client's environment or secret settings, never in shared metadata; see [Configuration](../configuration.md#cal-api-key-optional).
 
 For a source/development environment where the module entry point is preferred:
 
@@ -27,7 +27,7 @@ The client should launch the command in an environment where CAL-MCP and its dep
 
 ## Checking the tool inventory in a connected client
 
-When a client omits a tool, compare its advertised inventory with `tools/list` from the exact executable configured for that server. Release 0.6.0 exposes 40 tools. The example below can list tools without contacting CAL.
+When a client omits a tool, compare its advertised inventory with `tools/list` from the exact executable configured for that server. Release 0.6.0 exposes 41 tools. The example below can list tools without contacting CAL.
 
 For a local Codex plugin, `codex mcp get cal-mcp --json` shows the effective launch command and any local tool allowlist or denylist. The [Codex plugin documentation](https://developers.openai.com/plugins/build/plugins#configure-installed-server-policy) describes plugin-scoped tool controls. When the executable exposes a tool and the current chat omits it, record both inventories and the active plugin configuration for client-side diagnosis. A permitted standalone stdio client can use the tools the installed server advertises.
 
@@ -88,7 +88,7 @@ See [Configuration](../configuration.md) and [Limitations](../limitations.md).
 
 ## Tool discovery
 
-MCP clients should use the server's executable tool schemas rather than relying on hand-maintained parameter lists. Release 0.6.0 has 40 tools, grouped in the [user documentation index](../index.md).
+MCP clients should use the server's executable tool schemas rather than relying on hand-maintained parameter lists. Release 0.6.0 has 41 tools, grouped in the [user documentation index](../index.md).
 
 CAL form field names and PHP endpoint names are not part of the MCP contract.
 
@@ -109,7 +109,7 @@ Successful CAL-backed results preserve an actual CAL source URL and retrieval ti
 
 Follow-ups such as the Targum concordance and Hebrew-reflex examples (`cal_targum_concordance_examples`, `cal_targum_reflex_examples`) take selectors from a previous explicit CAL-backed call; examples are never prefetched. Other CAL URLs are not automatically MCP-followable merely because they are preserved as provenance.
 
-Only `cal_token_analysis_api` and `cal_kwic_api` (0.6.0 and later) need the user's own CAL API key. `cal_convert_to_code` and `cal_convert_script` run locally and make no CAL request.
+Only `cal_token_analysis_api`, `cal_kwic_api` and `cal_colloc_api` (the last two in 0.6.0 and later) need the user's own CAL API key. `cal_convert_to_code` and `cal_convert_script` run locally and make no CAL request.
 
 CAL's text-browser **show all** presentation is deliberately **not exposed** as a separate MCP operation because it removes the page bound. Use bounded `cal_text_page(..., page=...)` calls and explicit returned page navigation instead.
 

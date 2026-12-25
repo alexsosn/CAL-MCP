@@ -1,4 +1,4 @@
-"""Release contract for v0.6.0, which has 40 tools.
+"""Release contract for v0.6.0, which has 41 tools.
 
 Pure local inspection: no CAL requests, no PyPI publication, no git tagging.
 """
@@ -26,7 +26,7 @@ def _read(path: str) -> str:
     return (ROOT / path).read_text(encoding="utf-8")
 
 
-def test_release_version_has_the_40_tool_surface() -> None:
+def test_release_version_has_the_41_tool_surface() -> None:
     project = tomllib.loads(_read("pyproject.toml"))["project"]
     assert project["name"] == "cal-mcp"
     assert project["readme"] == "README.md"
@@ -37,9 +37,9 @@ def test_release_version_has_the_40_tool_surface() -> None:
     assert len(V04_PUBLIC_TOOLS) == 39
     assert V01_PUBLIC_TOOLS <= V02_PUBLIC_TOOLS <= V03_PUBLIC_TOOLS <= V04_PUBLIC_TOOLS
     assert {"cal_convert_script"} == V04_PUBLIC_TOOLS - V03_PUBLIC_TOOLS
-    assert {"cal_kwic_api"} == V06_PUBLIC_TOOLS - V04_PUBLIC_TOOLS
+    assert {"cal_kwic_api", "cal_colloc_api"} == V06_PUBLIC_TOOLS - V04_PUBLIC_TOOLS
     assert V04_PUBLIC_TOOLS <= V06_PUBLIC_TOOLS
-    assert len(V06_PUBLIC_TOOLS) == 40
+    assert len(V06_PUBLIC_TOOLS) == 41
     # Tools on main after 0.6.0 are listed apart and are not part of the 0.6.0 surface.
     assert CURRENT_PUBLIC_TOOLS == V06_PUBLIC_TOOLS | UNRELEASED_PUBLIC_TOOLS
     assert not V06_PUBLIC_TOOLS & UNRELEASED_PUBLIC_TOOLS
@@ -55,7 +55,8 @@ def test_documentation_describes_the_current_release() -> None:
         assert changelog.index("\n## Unreleased") < changelog.index("\n## 0.6.0 — ")
     section = changelog.split("\n## 0.6.0 — ", 1)[1].split("\n## ", 1)[0]
     assert "cal_kwic_api" in section
-    assert "40 tools" in section
+    assert "cal_colloc_api" in section
+    assert "41 tools" in section
 
     for path in (
         "README.md",
@@ -81,7 +82,7 @@ def test_documentation_describes_the_current_release() -> None:
     readme = _read("README.md")
     installation = _read("docs/installation.md")
     assert "pypi.org/project/cal-mcp/" in readme
-    assert "40 tools" in readme
+    assert "41 tools" in readme
     for document in (readme, installation):
         assert f'pip install "cal-mcp=={VERSION}"' in document
         for older in ("0.1.0", "0.2.0", "0.2.1", "0.2.2", "0.3.0"):
@@ -122,14 +123,14 @@ def test_new_user_pages_name_the_current_release_and_link_the_history() -> None:
     assert "https://cal.huc.edu/automated-access.html" in installation
 
 
-def test_release_tag_pipeline_checks_full_40_50_same_artifact_before_pypi() -> None:
+def test_release_tag_pipeline_checks_full_41_51_same_artifact_before_pypi() -> None:
     workflow = RELEASE_WORKFLOW.read_text(encoding="utf-8")
     assert '    tags:\n      - "v*"' in workflow
     assert "timeout-minutes: 90" in workflow
-    assert "Full 40-tool" in workflow
+    assert "Full 41-tool" in workflow
     assert "Full 39-tool" not in workflow
-    assert "len(CURRENT_PUBLIC_TOOLS) == 40" in workflow
-    assert "len(names) == len(set(names)) == 50" in workflow
+    assert "len(CURRENT_PUBLIC_TOOLS) == 41" in workflow
+    assert "len(names) == len(set(names)) == 51" in workflow
     assert "base | extra | dependent | keyless | local == CURRENT_PUBLIC_TOOLS" in workflow
     for module in (
         "cal_mcp.keyless_api_smoke",

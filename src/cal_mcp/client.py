@@ -63,17 +63,16 @@ _HEAVY_PAGE_PATHS = frozenset(
 )
 # CAL's authenticated JSON API (R-105, D-031). Only these paths ever get the user's key,
 # answer in JSON, and report their "no data" answer as HTTP 404 with a JSON body.
-_API_PATHS = frozenset({"getlex_api.php", "kwic_api.php"})
-# A concordance search of a large dialect takes CAL several seconds (R-127). It gets more
-# time, and a search that was cut off once sent is not repeated: it may still be running at
-# CAL and each one costs a unit. Its HTTP 400 explains what was wrong with the search (D-043).
-_API_SEARCH_PATHS = frozenset({"kwic_api.php"})
+_API_PATHS = frozenset({"getlex_api.php", "kwic_api.php", "colloc_api.php"})
+# A concordance search of a large dialect takes CAL several seconds (R-127), and a search for
+# nearby words took it 32 (R-131). They get more time, as (read, total) seconds, and a search
+# that was cut off once sent is not repeated: it may still be running at CAL and each one
+# costs a unit. Its HTTP 400 explains what was wrong with the search (D-043).
+_API_SEARCH_TIMEOUTS = {"kwic_api.php": (30.0, 35.0), "colloc_api.php": (50.0, 55.0)}
 # These mean that the search was never sent, so it can be retried as usual.
 _NOT_SENT_EXCEPTIONS = (httpx2.ConnectError, httpx2.ConnectTimeout, httpx2.PoolTimeout)
 # Of the transient statuses only this one says that CAL did not take the search on.
 _NOT_STARTED_STATUS = 503
-_API_SEARCH_READ_TIMEOUT_SECONDS = 30.0
-_API_SEARCH_TOTAL_TIMEOUT_SECONDS = 35.0
 _API_WINDOW_LIMIT = 30
 # At most a minute's worth of API requests may wait; further ones fail locally.
 _API_MAX_PENDING = _API_WINDOW_LIMIT
@@ -238,7 +237,12 @@ def _is_api_path(path: str) -> bool:
 
 def _is_api_search_path(path: str) -> bool:
     """Whether the path is a CAL API search, which is slow and explains a 400."""
-    return path.lstrip("/").casefold() in _API_SEARCH_PATHS
+    return _search_timeouts(path) is not None
+
+
+def _search_timeouts(path: str) -> tuple[float, float] | None:
+    """The read and total timeout in seconds of a CAL API search path."""
+    return _API_SEARCH_TIMEOUTS.get(path.lstrip("/").casefold())
 
 
 def may_have_run_search(path: str, status_code: int) -> bool:
@@ -254,7 +258,7 @@ def _interrupted_search(exc: Exception) -> CalSearchInterruptedError:
     if isinstance(exc, (TimeoutError, httpx2.TimeoutException)):
         return CalSearchInterruptedError(
             "CAL did not finish this search in time, and it may still have used a unit. CAL-MCP "
-            "did not repeat it. Ask for less: totals only (count_only), one dialect or a few texts"
+            "did not repeat it. Ask for less, such as one dialect or a few texts"
         )
     return CalSearchInterruptedError(
         "The connection to CAL broke during this search, and it may still have used a unit. "
@@ -400,10 +404,6 @@ class _Httpx2Transport:
             read=config.read_timeout_seconds,
         )
         self._timeout = timeout
-        self._search_timeout = httpx2.Timeout(
-            max(config.read_timeout_seconds, _API_SEARCH_READ_TIMEOUT_SECONDS),
-            connect=config.connect_timeout_seconds,
-        )
         limits = httpx2.Limits(
             max_connections=config.max_concurrency,
             max_keepalive_connections=config.max_concurrency,
@@ -426,6 +426,13 @@ class _Httpx2Transport:
             # The key goes only to CAL's API endpoint, only in this header. Redirects are
             # not followed, so it cannot be forwarded to another URL.
             headers[_API_KEY_HEADER] = self._api_key.header_value()
+        search_timeouts = _search_timeouts(request.path)
+        timeout = self._timeout
+        if search_timeouts is not None:
+            timeout = httpx2.Timeout(
+                max(config.read_timeout_seconds, search_timeouts[0]),
+                connect=config.connect_timeout_seconds,
+            )
         chunk_size = min(_MAX_STREAM_CHUNK_BYTES, config.max_response_bytes + 1)
 
         async with self._client.stream(
@@ -434,7 +441,7 @@ class _Httpx2Transport:
             params=list(request.params),
             content=form_content,
             headers=headers or None,
-            timeout=self._search_timeout if _is_api_search_path(request.path) else self._timeout,
+            timeout=timeout,
         ) as response:
             units_remaining = _api_units(response.headers.get("x-units-remaining")) if api else None
             units_limit = _api_units(response.headers.get("x-units-limit")) if api else None
@@ -994,8 +1001,9 @@ class CalHttpClient:
     async def _send(self, request: CalRequest, *, heavy: bool) -> CalResponse:
         async with self._semaphore:
             total = self.config.total_timeout_seconds
-            if _is_api_search_path(request.path):
-                total = max(total, _API_SEARCH_TOTAL_TIMEOUT_SECONDS)
+            search_timeouts = _search_timeouts(request.path)
+            if search_timeouts is not None:
+                total = max(total, search_timeouts[1])
             async with asyncio.timeout(total):
                 if _is_api_path(request.path):
                     self._reserve_api_attempt()

@@ -1,10 +1,10 @@
-"""Keyless installed-wheel check of the two CAL JSON API tools for the tagged release gate.
+"""Keyless installed-wheel check of the three CAL JSON API tools for the tagged release gate.
 
 The release workflow never holds a CAL API key (D-031), so it cannot call CAL's JSON API.
 Instead it starts the installed server without ``CAL_API_KEY`` and requires each tool's
 documented ``api_key_required`` answer, with its key-request guidance, and no CAL request at
-all. Keyed live checks stay opt-in local runs (``tests/test_token_analysis_api_live.py`` and
-``tests/test_kwic_api_live.py``).
+all. Keyed live checks stay opt-in local runs (``tests/test_token_analysis_api_live.py``,
+``tests/test_kwic_api_live.py`` and ``tests/test_colloc_api_live.py``).
 """
 
 from __future__ import annotations
@@ -40,7 +40,13 @@ KEYLESS_KWIC_API_CASE = SmokeCase(
     {"lemma_key": "mlk N", "dialect_id": "6", "count_only": True},
     needs_provenance=False,
 )
-KEYLESS_API_CASES = (KEYLESS_API_CASE, KEYLESS_KWIC_API_CASE)
+KEYLESS_COLLOC_API_CASE = SmokeCase(
+    "colloc_api_keyless",
+    "cal_colloc_api",
+    {"words": [["mlk N"], ["swsy N", "rk$ N"]], "text_ids": ["54001"]},
+    needs_provenance=False,
+)
+KEYLESS_API_CASES = (KEYLESS_API_CASE, KEYLESS_KWIC_API_CASE, KEYLESS_COLLOC_API_CASE)
 
 _EXPECTED_ERROR: Mapping[str, object] = {
     "kind": "api_key_required",

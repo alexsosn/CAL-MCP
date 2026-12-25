@@ -28,9 +28,10 @@ _TRANSIENT_STATUS_CODES = frozenset({500, 502, 503, 504})
 # CAL's word-analysis pages, as source-URL paths (R-024, R-030, R-103).
 _WORD_ANALYSIS_PATHS = frozenset({"/getlex.php", "/bablex.php"})
 # CAL's authenticated JSON API (R-105, D-031).
-_API_PATHS = frozenset({"/getlex_api.php", "/kwic_api.php"})
-_KWIC_API_PATH = "/kwic_api.php"
-_KWIC_API_OPERATION = "cal_kwic_api"
+# The searches among them: CAL opens each for a key separately, under this name.
+_API_SEARCH_ENDPOINTS = {"/kwic_api.php": "kwic", "/colloc_api.php": "colloc"}
+_API_PATHS = frozenset({"/getlex_api.php", *_API_SEARCH_ENDPOINTS})
+_API_SEARCH_OPERATIONS = frozenset({"cal_kwic_api", "cal_colloc_api"})
 _NO_FALLBACK = (
     "CAL-MCP does not switch to CAL's public word-analysis page instead; "
     "cal_token_analysis works without a key."
@@ -121,7 +122,7 @@ def classify_public_tool_error(operation: str, error: BaseException) -> PublicTo
     if isinstance(error, CalApiKeyRequiredError):
         keyless = (
             "cal_kwic_texts and cal_kwic_dialect search CAL's concordance without a key."
-            if operation == _KWIC_API_OPERATION
+            if operation in _API_SEARCH_OPERATIONS
             else "cal_token_analysis gives CAL's word analysis without a key."
         )
         return PublicToolError(
@@ -231,11 +232,11 @@ def classify_public_tool_error(operation: str, error: BaseException) -> PublicTo
         )
         path = None if source_url is None else urlsplit(source_url).path
         api = path in _API_PATHS
-        kwic = path == _KWIC_API_PATH
-        no_fallback = _KWIC_NO_FALLBACK if kwic else _NO_FALLBACK
-        stop = _KWIC_STOP if kwic else _STOP
+        search = _API_SEARCH_ENDPOINTS.get(path or "")
+        no_fallback = _NO_FALLBACK if search is None else _KWIC_NO_FALLBACK
+        stop = _STOP if search is None else _KWIC_STOP
         # CAL grants each endpoint separately: a key for word analysis may lack this one.
-        endpoint = "the kwic endpoint" if kwic else "this endpoint"
+        endpoint = "this endpoint" if search is None else f"the {search} endpoint"
         search_may_have_run = path is not None and may_have_run_search(path, error.status_code)
         if search_may_have_run:
             message = (
