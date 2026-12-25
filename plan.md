@@ -4,6 +4,10 @@
 
 This plan turns the research findings into small, reviewable GitHub issues. CAL-MCP is standalone-first: it must be fully usable as a normal MCP server before Agora registration. Agora integration is downstream marketplace/launch metadata over a released package.
 
+## Proposed 0.6.0 work
+
+[Issue #446 — finding examples across lemma keys](docs/plans/issue-446-lemma-correspondences.md) turns [R-126](docs/research/issue-446-lemma-correspondences.md) into a staged plan. Reuse existing calls and preserve the distinction between an explicit redirect and a dialect search group.
+
 ## Delivery principles
 
 1. **Thin adapter.** Query CAL live for explicit user operations; do not build a local CAL database.

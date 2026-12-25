@@ -4,6 +4,8 @@
 
 This document records evidence used to design CAL-MCP. It is intentionally evidence-oriented rather than a product specification. When CAL changes materially, append a dated update instead of silently rewriting historical assumptions.
 
+**2026-12-25 follow-up.** [R-126 — Lexical and parsing key evidence](docs/research/issue-446-lemma-correspondences.md) compares word and line JSON with HTML, English gloss redirects and dialect groupings. Explicit token redirects can be inverted within a sample. Dialect membership alone cannot establish equivalence or completeness.
+
 ## R-001 — CAL's scholarly scope and live-data model
 
 CAL describes itself as a text base covering Aramaic dialects from the 9th century BCE through the 13th century CE, with almost four million lexically parsed words, more than 40,000 headwords, more than 100,000 lexical citations, and electronic tools for analysis. CAL explicitly says the lexicon is a work in progress and asks scholarly citations to include the date on which data were retrieved.
