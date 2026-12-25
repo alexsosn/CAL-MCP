@@ -97,7 +97,7 @@ def test_latest_compatible_ci_is_explicitly_unconstrained() -> None:
     assert "pip check" in latest
     assert "ruff check ." in latest
     assert "ruff format --check ." in latest
-    assert "mypy" in latest
+    assert "mypy --python-version ${{ matrix.python }}" in latest
     assert "pytest" in latest
 
 
