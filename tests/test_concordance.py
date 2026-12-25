@@ -323,3 +323,134 @@ async def test_invalid_concordance_requests_fail_before_transport(
         await method(*args, **kwargs)
 
     assert transport.requests == []
+
+
+@pytest.mark.parametrize(
+    ("key", "echo"),
+    [("hdyn R", "hdyn P"), ("mn@(lm X", "mn@(lm a"), ("b b", "b n"), ("m%x% N", "mT N")],
+)
+def test_kwic_accepts_parsing_echo_only_for_same_scope(key: str, echo: str) -> None:
+    from dataclasses import replace
+
+    response = _fixture_response("kwic_texts_empty.html", "https://cal.huc.edu/showdialectKWIC.php")
+    response = replace(response, body=response.body.replace(b"qzxk N", echo.encode()))
+    assert (
+        parse_kwic_result(
+            response, lemma_key=key, scope_kind=KwicScopeKind.TEXTS, scope_ids=("13250",)
+        ).total
+        == 0
+    )
+    with pytest.raises(ConcordanceParseError):
+        parse_kwic_result(
+            response, lemma_key=key, scope_kind=KwicScopeKind.TEXTS, scope_ids=("54001",)
+        )
+
+
+@pytest.mark.parametrize("key", ["l_ plwwT N", "l_ plwy PN", "l_ plywy A"])
+def test_concordance_preserves_linked_prefixed_keys(key: str) -> None:
+    from dataclasses import replace
+
+    response = _fixture_response(
+        "concordance_text_13250.html", "https://cal.huc.edu/newconcord.php?text=13250&cset=S"
+    )
+    response = replace(
+        response, body=response.body.replace(b"br+N", key.replace(" ", "+").encode())
+    )
+    page = parse_text_concordance_page(response, requested_text_id="13250", requested_charset="S")
+    assert page.lemmas[1].lemma_key == key
+
+
+def test_variant_hint_has_token_evidence_and_does_not_change_lemma() -> None:
+    from cal_mcp.lexicon import LemmaRef, LexiconEntry, _entry_to_dict
+    from cal_mcp.search import GlossSearchMatch, _gloss_match_to_dict
+
+    for key in ["hd) R", "hd) N"]:
+        lemma = LemmaRef(key, (), None, None, "this")
+        for item in (
+            _entry_to_dict(LexiconEntry(lemma, ()))["lemma"],
+            _gloss_match_to_dict(GlossSearchMatch(lemma)),
+        ):
+            assert item["lemma_key"] == key
+            if key == "hd) R":
+                assert item["kwic_variant_hints"] == [
+                    {
+                        "lemma_key": "hdh R",
+                        "observed_on": "2026-12-25",
+                        "source_url": "https://cal.huc.edu/getlex.php?coord=5400113151&word=8",
+                    }
+                ]
+            else:
+                assert "kwic_variant_hints" not in item
+
+
+def test_dialect_echo_preserves_lexical_summary_and_rejects_other_keys() -> None:
+    from dataclasses import replace
+
+    response = _fixture_response(
+        "kwic_dialect_aryk2_a_biblical.html",
+        "https://cal.huc.edu/show1dialectKWIC.php?lemma=hdh&pos=R&texts=53",
+    )
+    data = response.body.replace(b")ryk#2 A in 3", b"hdh P in 53").replace(
+        b")ryk#2 A in dialect 3", b"hdh R in dialect 53"
+    )
+
+    def parse(body: bytes) -> int:
+        page = parse_kwic_result(
+            replace(response, body=body),
+            lemma_key="hdh R",
+            scope_kind=KwicScopeKind.DIALECT,
+            scope_ids=("53",),
+        )
+        assert page.forms[0].lemma_key == "hdh R"
+        return page.total
+
+    assert parse(data) == 1
+    for wrong in (b"hdh N", b"hd) P", b"hdh#2 P"):
+        with pytest.raises(ConcordanceParseError):
+            parse(data.replace(b"hdh P", wrong))
+    with pytest.raises(ConcordanceParseError):
+        parse(data + b"<div>Looking for wrong N in 53</div>")
+
+
+def test_unverified_spaced_concordance_key_is_not_whitelisted() -> None:
+    from dataclasses import replace
+
+    response = _fixture_response(
+        "concordance_text_13250.html", "https://cal.huc.edu/newconcord.php?text=13250&cset=S"
+    )
+    with pytest.raises(ConcordanceParseError):
+        parse_text_concordance_page(
+            replace(response, body=response.body.replace(b"br+N", b"l_+wrong+N")),
+            requested_text_id="13250",
+            requested_charset="S",
+        )
+
+
+@pytest.mark.anyio
+async def test_empty_lexical_kwic_gives_attested_hint_without_querying_it() -> None:
+    from dataclasses import replace
+
+    response = _fixture_response("kwic_texts_empty.html", "https://cal.huc.edu/showdialectKWIC.php")
+    transport = RecordingTransport(
+        {"showdialectKWIC.php": replace(response, body=response.body.replace(b"qzxk N", b"hd) P"))}
+    )
+    async with CalHttpClient(transport=transport) as client:
+        service = ConcordanceService(client)
+        result = await service.kwic_texts("hd) R", ["13250"])
+        assert result.lemma_key == "hd) R" and result.total == 0
+        assert result.to_dict()["kwic_variant_hints"] == [
+            {
+                "lemma_key": "hdh R",
+                "observed_on": "2026-12-25",
+                "source_url": "https://cal.huc.edu/getlex.php?coord=5400113151&word=8",
+            }
+        ]
+        with pytest.raises(ValueError, match="kwic_url"):
+            await service.kwic_texts("l_ plwy PN", ["13250"])
+    assert len(transport.requests) == 1
+    assert dict(transport.requests[0].data) == {
+        "lemma": "hd)",
+        "pos": "R",
+        "texts": "13250",
+        "charset": "R",
+    }

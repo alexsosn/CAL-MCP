@@ -124,7 +124,9 @@ class LexiconLookupResult:
                 {"prefix": prefix, "continuation": continuation}
                 for prefix, continuation in self.browse_continuations
             ],
-            "matches": [_lemma_to_dict(item) for item in self.matches],
+            "matches": [
+                {**_lemma_to_dict(item), **_kwic_hints(item.lemma_key)} for item in self.matches
+            ],
             "entry": _entry_to_dict(self.entry) if self.entry is not None else None,
             "provenance": (
                 _provenance_to_dict(self.provenance) if self.provenance is not None else None
@@ -1786,6 +1788,21 @@ def _lemma_to_dict(lemma: LemmaRef) -> dict[str, object]:
     }
 
 
+def _kwic_hints(key: str) -> dict[str, object]:
+    """Local, attested token-to-entry redirects only. Never infer spellings (R-124)."""
+    if key != "hd) R":
+        return {}
+    return {
+        "kwic_variant_hints": [
+            {
+                "lemma_key": "hdh R",
+                "source_url": "https://cal.huc.edu/getlex.php?coord=5400113151&word=8",
+                "observed_on": "2026-12-25",
+            }
+        ]
+    }
+
+
 def _citation_to_dict(citation: Citation) -> dict[str, object]:
     return {
         "reference": citation.reference,
@@ -1817,7 +1834,7 @@ def _derivative_to_dict(derivative: Derivative) -> dict[str, object]:
 
 def _entry_to_dict(entry: LexiconEntry) -> dict[str, object]:
     return {
-        "lemma": _lemma_to_dict(entry.lemma),
+        "lemma": {**_lemma_to_dict(entry.lemma), **_kwic_hints(entry.lemma.lemma_key)},
         "senses": [_sense_to_dict(item) for item in entry.senses],
         "root": entry.root,
         "grammar": list(entry.grammar),

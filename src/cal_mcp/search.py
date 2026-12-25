@@ -13,7 +13,9 @@ from cal_mcp.errors import CalInputError, CalParseError, CalRejectedInputError
 from cal_mcp.lexicon import (
     LemmaRef,
     _is_lemma_entry_href,
+    _kwic_hints,
     _lemma_key_from_href,
+    _lemma_to_dict,
     _parse_lemma_header,
     _parse_lines,
     _parse_row_lemma_header,
@@ -665,20 +667,10 @@ def _make_provenance(
     )
 
 
-def _lemma_to_dict(lemma: LemmaRef) -> dict[str, object]:
-    return {
-        "lemma_key": lemma.lemma_key,
-        "headwords": list(lemma.headwords),
-        "pronunciation": lemma.pronunciation,
-        "part_of_speech": lemma.part_of_speech,
-        "gloss": lemma.gloss,
-        "aliases": list(lemma.aliases),
-    }
-
-
 def _gloss_match_to_dict(match: GlossSearchMatch) -> dict[str, object]:
     return {
         **_lemma_to_dict(match.lemma),
+        **_kwic_hints(match.lemma.lemma_key),
         "cross_reference_from": match.cross_reference_from,
     }
 
