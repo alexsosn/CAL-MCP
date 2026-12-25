@@ -59,13 +59,12 @@ _HEAVY_PAGE_PATHS = frozenset(
         "showtargumKWIC.php",
         "getOMT.php",
         "getNMT.php",
-        # CAL's JSON word analysis (D-031): same spacing until CAL says which limit applies.
-        "getlex_api.php",
     )
 )
 # CAL's authenticated JSON API (R-105, D-031). Only these paths ever get the user's key,
 # answer in JSON, and report their "no data" answer as HTTP 404 with a JSON body.
 _API_PATHS = frozenset({"getlex_api.php"})
+_API_WINDOW_LIMIT = 30
 _API_KEY_HEADER = "X-API-Key"
 _JSON_CONTENT_TYPES = frozenset({"application/json"})
 _API_NOT_FOUND_STATUS = 404
@@ -467,6 +466,8 @@ class CalHttpClient:
         # stop, not as a retry-after (D-031).
         self._api_stopped_until = 0.0
         self._recent_transport_starts: deque[float] = deque()
+        self._api_starts: deque[float] = deque()
+        self._api_lock = asyncio.Lock()
         # Heavy pages (word analysis, KWIC, concordance) are sent one at a time, each
         # strictly more than 10 s after the previous one returned; see _request_once.
         self._heavy_page_lock = asyncio.Lock()
@@ -808,6 +809,23 @@ class CalHttpClient:
             remaining = starts[0] + _ROLLING_WINDOW_SECONDS - now
             raise CalLocalRequestBudgetError(max(1, math.ceil(remaining)))
 
+    async def _reserve_api_attempt(self) -> None:
+        # One client has one key. Count retries but never cache hits (D-041).
+        async with self._api_lock:
+            self._reject_during_cooldown()
+            now = self._clock()
+            self._check_window(self._api_starts, _API_WINDOW_LIMIT, now)
+            if self._api_starts:
+                delay = self._api_starts[-1] + _ROLLING_WINDOW_SECONDS / _API_WINDOW_LIMIT - now
+                if delay > 0:
+                    await self._sleep(delay)
+            self._reject_during_cooldown()
+            now = self._clock()
+            self._check_window(self._api_starts, _API_WINDOW_LIMIT, now)
+            if self._before_transport_attempt is not None:
+                self._before_transport_attempt()
+            self._api_starts.append(now)
+
     async def _reserve_attempt(self) -> None:
         self._reject_during_cooldown()
         interval = self.config.min_request_interval_seconds
@@ -880,7 +898,10 @@ class CalHttpClient:
     async def _send(self, request: CalRequest, *, heavy: bool) -> CalResponse:
         async with self._semaphore:
             async with asyncio.timeout(self.config.total_timeout_seconds):
-                await self._reserve_attempt()
+                if _is_api_path(request.path):
+                    await self._reserve_api_attempt()
+                else:
+                    await self._reserve_attempt()
                 if not heavy:
                     return await self._transport(request, self.config)
                 try:

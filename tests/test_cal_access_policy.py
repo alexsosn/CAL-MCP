@@ -1093,3 +1093,71 @@ async def test_cached_kwic_and_concordance_results_do_not_wait(path: str) -> Non
     assert cached.cache_hit
     assert clock.sleeps == []
     assert len(transport.starts) == 1
+
+
+@pytest.mark.anyio
+async def test_api_window_counts_actual_attempts_separately_from_html() -> None:
+    from dataclasses import replace
+
+    clock = Clock()
+    recorder = Recorder(clock)
+
+    async def transport(req: CalRequest, config: CalClientConfig) -> CalResponse:
+        result = await recorder(req, config)
+        if req.path == "getlex_api.php":
+            return replace(result, content_type="application/json", body=b"{}")
+        return result
+
+    client = CalHttpClient(
+        config=CalClientConfig(max_cal_attempts_per_60s=8, min_request_interval_seconds=3),
+        clock=clock,
+        sleep=clock.sleep,
+        transport=transport,
+    )
+
+    async def api(i: int) -> None:
+        await client.fetch(request(i, "getlex_api.php"), parser=body, cache_namespace="api")
+
+    await client.fetch(request(1), parser=body, cache_namespace="html")
+    await api(0)
+    await api(0)
+    await asyncio.gather(*(api(i) for i in range(1, 30)))
+    assert len(recorder.starts) == 31
+    assert recorder.starts[-1] - recorder.starts[0] < 60
+    with pytest.raises(CalLocalRequestBudgetError):
+        await api(30)
+    await client.fetch(request(2), parser=body, cache_namespace="html")
+    clock.now += 60
+    await api(30)
+    assert len(recorder.starts) == 33
+
+
+@pytest.mark.anyio
+async def test_api_retry_takes_a_slot_and_exact_minute_releases_one() -> None:
+    from dataclasses import replace
+
+    clock = Clock()
+    recorder = Recorder(clock)
+    recorder.statuses = [500, 200]
+
+    async def transport(req: CalRequest, config: CalClientConfig) -> CalResponse:
+        return replace(await recorder(req, config), content_type="application/json", body=b"{}")
+
+    client = CalHttpClient(
+        config=CalClientConfig(retry_backoff_seconds=0),
+        clock=clock,
+        sleep=clock.sleep,
+        transport=transport,
+    )
+
+    async def fetch(i: int) -> None:
+        await client.fetch(request(i, "getlex_api.php"), parser=body, cache_namespace="retry")
+
+    for i in range(29):
+        await fetch(i)
+    assert recorder.starts == [100 + 2 * i for i in range(30)]
+    with pytest.raises(CalLocalRequestBudgetError):
+        await fetch(29)
+    clock.now = 160
+    await fetch(29)
+    assert recorder.starts[-1] == 160

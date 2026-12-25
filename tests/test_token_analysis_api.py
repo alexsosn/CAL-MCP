@@ -923,8 +923,8 @@ async def test_no_data_404_is_a_cached_not_found_result() -> None:
 # --- HTTP client and transport --------------------------------------------------------------
 
 
-def test_api_requests_join_the_heavy_page_queue() -> None:
-    assert _is_heavy_page_path("getlex_api.php")
+def test_api_requests_have_separate_budget() -> None:
+    assert not _is_heavy_page_path("getlex_api.php")
 
 
 @pytest.mark.anyio

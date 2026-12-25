@@ -709,3 +709,11 @@ A known key selects exactly one entry through the existing cached client. When a
 ## D-040 — Read pointed Syriac CAL code as an explicit source (#422, 2026-12-23)
 
 Use `syriac_cal_code` to resolve collisions with Jewish pointing. Read syame plus a verified vowel separately, reserve the soft point for stops, and distinguish internal vowel w_ from ambiguous standalone bound forms. Normalize dedicated hard and soft marks to CAL's Unicode spellings. Keep character positions for omission reports and reject a medial yodh reading if the point would silently move. Other targets continue to report unsupported points. No network use or change to Hebrew parsing.
+
+## D-041 — Separate CAL JSON and HTML traffic (#442, 2026-12-25)
+
+R-125 supersedes the provisional shared word-analysis spacing for the JSON API. Each client owns one key and allows at most 30 API starts per rolling 60 seconds with a two-second pacing target. Count actual starts including retries. Cache hits consume no slots. Keep HTML pacing and its rolling budget separate. Preserve shared concurrency, smoke budgets, HTTP 403/429 cooldown and key isolation. CAL applies limits per key across processes.
+
+## D-042 — Preserve lexical and parsing identities (#439–441, 2026-12-25)
+
+Validate KWIC headings against the requested scope and the corresponding lexical or parsing spelling. Do not substitute parsing keys in the outgoing form. Keep exact form summaries literal. Expose a dated local hint only for the token redirect verified in R-124. Preserve all three spaced concordance selectors as link-only values. Never silently omit malformed rows.

@@ -42,10 +42,8 @@ def test_configuration_guide_distinguishes_real_default_from_programmatic_overri
     guide = (ROOT / "docs" / "configuration.md").read_text(encoding="utf-8")
     assert "3 s for plain `CalHttpClient()` and the MCP server" in guide
     assert "0 s for explicitly supplied `CalClientConfig()` or injected fake transport" in guide
-    assert (
-        "Plain `CalHttpClient()` with the real HTTP transport defaults to three-second pacing."
-        in guide
-    )
+    assert "Plain `CalHttpClient()` defaults to three-second HTML pacing." in guide
+    assert "The JSON API limit applies even with explicit client settings." in guide
     assert "three-second pacing is not a guaranteed cal-accepted rate" in guide.lower()
     assert "defaults to one-second pacing" not in guide.lower()
 
