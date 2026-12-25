@@ -23,6 +23,7 @@ from cal_mcp.api_key import CAL_API_KEY_ENV, KEY_REQUEST
 from cal_mcp.keyless_api_smoke import (
     KEYLESS_API_CASE,
     KEYLESS_API_CASES,
+    KEYLESS_COLLOC_API_CASE,
     KEYLESS_KWIC_API_CASE,
     evaluate_keyless_result,
     server_environment,
@@ -68,7 +69,13 @@ def test_keyless_case_is_fixed() -> None:
     assert KEYLESS_API_CASE.from_case is None
     assert KEYLESS_KWIC_API_CASE.name == "kwic_api_keyless"
     assert KEYLESS_KWIC_API_CASE.tool == "cal_kwic_api"
-    assert KEYLESS_API_CASES == (KEYLESS_API_CASE, KEYLESS_KWIC_API_CASE)
+    assert KEYLESS_COLLOC_API_CASE.name == "colloc_api_keyless"
+    assert KEYLESS_COLLOC_API_CASE.tool == "cal_colloc_api"
+    assert KEYLESS_API_CASES == (
+        KEYLESS_API_CASE,
+        KEYLESS_KWIC_API_CASE,
+        KEYLESS_COLLOC_API_CASE,
+    )
 
 
 def test_server_environment_never_carries_a_key() -> None:
@@ -196,13 +203,13 @@ def test_main_requires_ok_and_zero_cal_attempts(
                 "category": "ok",
                 "message": "api_key_required without a CAL request",
             }
-            for name in ("token_analysis_api_keyless", "kwic_api_keyless")
+            for name in ("token_analysis_api_keyless", "kwic_api_keyless", "colloc_api_keyless")
         ],
     }
 
     failed = SmokeOutcome("kwic_api_keyless", "harness", "MCP output schema mismatch")
     # A CAL request, a failed case or a missing case each fail the gate.
-    for outcomes, attempts in ((ok, 1), ([ok[0], failed], 0), (ok[:1], 0), ([], 0)):
+    for outcomes, attempts in ((ok, 1), ([ok[0], failed], 0), (ok[:1], 0), (ok[:2], 0), ([], 0)):
         monkeypatch.setattr(
             keyless_api_smoke,
             "run_keyless",

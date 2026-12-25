@@ -77,7 +77,8 @@ Use the smallest scope you know. KWIC stands for keyword in context: each hit sh
 - `cal_kwic_texts` — one lemma across an explicit set of text IDs;
 - `cal_kwic_dialects` — discover current dialect-level counts for one lemma;
 - `cal_kwic_dialect` — retrieve one selected dialect's KWIC hits;
-- `cal_kwic_api` — with your own CAL API key, count or list a lemma together with the entries that cross-refer to it, in texts, one dialect or all Syriac.
+- `cal_kwic_api` — with your own CAL API key, count or list a lemma together with the entries that cross-refer to it, in texts, one dialect or all Syriac;
+- `cal_colloc_api` — with the same key, find the places where two or three lemmas stand near one another.
 
 Take lemma, text and dialect identifiers from earlier results where possible. For the full context of one hit, pass that hit's selectors to `cal_kwic_full_context`; a hit with text coordinates can also be read with `cal_text_page`. Neither happens automatically.
 

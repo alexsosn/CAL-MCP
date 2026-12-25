@@ -2293,3 +2293,25 @@ Seventeen count-only searches for `mlk N` through `cal_kwic_api`, one at a time,
 | dialect `54`; text 54001 (Neofiti Genesis) | 326; 154 |
 
 The public KWIC page offers `1`, `2` and `3` for Old, Imperial/Official and Biblical Aramaic, and `cal_kwic_dialects` returns them. The API uses the first two digits of the text number instead: 31 and 32 match the only texts tested there, and the group codes 70 to 72 follow the same pattern. CAL does not document this.
+
+## R-131 — CAL's collocation JSON endpoint (2026-12-25, #454)
+
+CAL's [API guide](https://cal.huc.edu/cal-api-guide.html) now documents `colloc_api.php`, with its own key scope, `colloc`. It returns the places where `lemma1`, `lemma2` and optionally `lemma3` occur within `within` words (1 to 50, normally 5). Each may hold up to eight alternatives separated by `|`. `order=forward` requires the given order. `dialect`, `texts`, `count_only`, `variants` and `page` work as for `kwic_api.php` (R-127). A request costs 1 unit; a badly formed one costs nothing.
+
+Checked live with single requests at least three seconds apart:
+
+| Request | Result |
+| --- | --- |
+| `mlk N`; `swsy N` or `rk$ N`; text 54001; within 30 | 1 match, distance 23 |
+| `mlk N`; `byt N`; dialect 6; count only | total 1, after **32 s**; other searches took 1 to 19 s |
+| `$nh N`; `yld V`; text 54001; within 5 | 65 in either order, 63 forward |
+| `mlk N`; `)mr V`; text 32000; within 5 | 46 in either order, 28 forward |
+| a mistyped alternative beside a good one | 200, with `not_in_lexicon` |
+| a position with an unknown lemma only | 404, 1 unit |
+| `within=51`; `order=any`; both scopes; a key without part of speech | 400 with a reason, no unit |
+| two very common words, dialect 6 | 400: `every lemma is too common for this scope; choose a narrower dialect or texts` |
+| a page after the last | 200 with empty `hits` |
+
+**Independent recount.** All occurrences of `$nh N` (373) and `yld V` (228) in Neofiti Genesis were read through `kwic_api.php` and paired by `coord` and `word_num`. The recount gave the same 64 places in either order and the same 62 forward, with the same distances. CAL's totals are one higher because it lists one match twice: the word at 5400111123, number 8, has two analyses, both with the lemma `$nh N`.
+
+**Verses.** The guide says that in verse-based texts all the words must be in one verse. No Neofiti match crossed a verse. In Daniel (32000) 5 of 46 matches joined neighbouring verses, for example 2:25 and 2:26. CAL does not say which texts count as verse-based.

@@ -733,3 +733,15 @@ Validate KWIC headings against the requested scope and the corresponding lexical
 
 - **Dialect codes.** The API refuses the one-digit ids `1`, `2` and `3` of `cal_kwic_dialects` (R-130). CAL-MCP explains this and does not translate them, because one such id covers several API codes.
 - **Cancelled searches.** If a caller cancels a search, another caller waiting for the same one gets a non-retryable error instead of a second search.
+
+## D-044 — CAL's collocation JSON API as a separate key-required tool (#454, 2026-12-25)
+
+`cal_colloc_api` calls `colloc_api.php` (R-131), which finds two or three lemmas near one another. It follows D-043 in everything not named here; the shared part is `cal_mcp.api_search`, used by both tools.
+
+- **Positions are lists.** `words` is a list of two or three lists of lemma keys. CAL-MCP checks each key and joins the alternatives with `|`, so callers do not write CAL's separator. A key repeated within one position is refused; the same key in two positions is allowed.
+- **What is checked.** The answer must name the same lemmas in the same positions, in any order within a position, and the requested distance, word order, scope and page. The hits are passed on unchecked, including matches that join two verses.
+- **No choice of words.** CAL-MCP does not turn an English word into lemmas. The tool description tells the assistant to find them with `cal_gloss_search` and to name the ones it used.
+- **Longer timeout.** 50 s read and 55 s in total, because one search over all Syriac took 32 s. Other CAL requests wait meanwhile, as for D-043.
+- **Scope.** The key needs `colloc`; the 403 message names it, and the key-request email asks for it.
+
+0.6.0 releases the tool in `V06_PUBLIC_TOOLS`. The installed-wheel gate covers its no-key path, and `tests/test_colloc_api_live.py` is run locally before each release.

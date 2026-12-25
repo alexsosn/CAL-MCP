@@ -2,7 +2,7 @@
 
 CAL-MCP lets your AI assistant use the [Comprehensive Aramaic Lexicon (CAL)](https://cal.huc.edu/). The assistant asks CAL for what you need and passes on CAL's answer, together with the CAL page it came from and when it was retrieved. CAL-MCP does not copy or store CAL's data, and it does not change CAL's answers.
 
-This documentation describes CAL-MCP **0.6.0**, which has 40 tools. Install it from [PyPI](https://pypi.org/project/cal-mcp/0.6.0/) (see [Installation](installation.md)); the [release notes](https://github.com/alexsosn/CAL-MCP/releases/tag/v0.6.0) and the [changelog](../CHANGELOG.md) list what each version added.
+This documentation describes CAL-MCP **0.6.0**, which has 41 tools. Install it from [PyPI](https://pypi.org/project/cal-mcp/0.6.0/) (see [Installation](installation.md)); the [release notes](https://github.com/alexsosn/CAL-MCP/releases/tag/v0.6.0) and the [changelog](../CHANGELOG.md) list what each version added.
 
 ## Start here
 
@@ -52,6 +52,7 @@ This documentation describes CAL-MCP **0.6.0**, which has 40 tools. Install it f
 | CAL's structured JSON analysis of one word | **Needs your CAL API key** | [`cal_token_analysis_api`](tools/token-analysis.md#structured-analysis-with-your-own-cal-api-key), with the same coordinate and word index; without a key it makes no CAL request and explains how to request one ([Configuration](configuration.md#cal-api-key-optional)) |
 | Text concordance, keyword in context (KWIC) by text or dialect, and the full context of one hit | **Available** | [`cal_text_concordance`, `cal_kwic_texts`, `cal_kwic_dialects`, `cal_kwic_dialect`, `cal_kwic_full_context`](tools/concordance.md); full context is fetched only when asked for |
 | Every occurrence of a word and its variant entries, in a dialect, all Syriac, all Jewish Babylonian Aramaic, or chosen texts | **Needs your CAL API key**; 0.6.0 and later | [`cal_kwic_api`](tools/concordance.md#cal_kwic_api), one page of 100 per call, or totals only |
+| Places where two or three words stand near one another, each with up to eight alternatives, in a dialect or chosen texts | **Needs your CAL API key**; 0.6.0 and later | [`cal_colloc_api`](tools/concordance.md#cal_colloc_api), one page of 100 per call, or the total only |
 | Bibliography by author, text or subject tag, or lemma | **Available** | [`cal_bibliography_authors`, `cal_bibliography_author`, `cal_bibliography_keyword`, `cal_bibliography_lemma`](tools/bibliography.md) |
 | CAL's list of recent publications (its “five most recent years”) | **Available** | [`cal_bibliography_recent()`](tools/bibliography.md) returns CAL's list in CAL's order, with no year selector |
 | Dictionary spelling collation | **Available** | [`cal_dictionary_collation`](tools/dictionary-collation.md) |

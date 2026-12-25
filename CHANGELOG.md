@@ -1,12 +1,13 @@
 # Changelog
 
-## 0.6.0 — 2026-12-25 (searching all forms of a word)
+## 0.6.0 — 2026-12-25 (searching all forms of a word, and words near one another)
 
 - `cal_kwic_api` searches a lemma, together with the lexicon entries that cross-refer to it, through CAL's JSON API: in one dialect, all Syriac, all Jewish Babylonian Aramaic, or one to eight texts (#448). It returns totals only, or 100 occurrences per page. It needs your own CAL API key, with CAL's `kwic` endpoint opened for it.
-- The email for requesting a key now also asks for the `kwic` endpoint.
+- `cal_colloc_api` finds the places where two or three lemmas stand within 1 to 50 words of one another, through CAL's JSON API (#454). Each position takes up to eight alternative lemmas. It needs your own CAL API key, with CAL's `colloc` endpoint opened for it.
+- The email for requesting a key now also asks for the `kwic` and `colloc` endpoints.
 - The rules on crediting CAL and not crawling it now open the server's instructions, because some assistants cut long instructions.
 - The installation guide explains how to install on a Mac with an Intel processor.
-- There are now 40 tools. The other 39 keep their inputs and outputs.
+- There are now 41 tools. The other 39 keep their inputs and outputs.
 
 ## 0.5.3 — 2026-12-25 (browsing fix)
 

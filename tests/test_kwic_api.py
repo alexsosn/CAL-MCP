@@ -490,8 +490,8 @@ def test_missing_key_message_names_the_keyless_searches() -> None:
 @pytest.mark.parametrize(
     ("error", "advice"),
     [
-        (TimeoutError(), "count_only"),
-        (httpx2.ReadTimeout("slow"), "count_only"),
+        (TimeoutError(), "a few texts"),
+        (httpx2.ReadTimeout("slow"), "a few texts"),
         (httpx2.ReadError("reset"), "connection"),
         (httpx2.RemoteProtocolError("closed"), "connection"),
     ],

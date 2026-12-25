@@ -51,7 +51,10 @@ async def test_current_release_surface_matches_actual_runtime_registry(
         release_surface.V03_PUBLIC_TOOLS | {"cal_convert_script"}
         == release_surface.V04_PUBLIC_TOOLS
     )
-    assert release_surface.V04_PUBLIC_TOOLS | {"cal_kwic_api"} == release_surface.V06_PUBLIC_TOOLS
+    assert (
+        release_surface.V04_PUBLIC_TOOLS | {"cal_kwic_api", "cal_colloc_api"}
+        == release_surface.V06_PUBLIC_TOOLS
+    )
     assert (
         release_surface.V06_PUBLIC_TOOLS | release_surface.UNRELEASED_PUBLIC_TOOLS
         == release_surface.CURRENT_PUBLIC_TOOLS
@@ -66,18 +69,18 @@ async def test_current_release_surface_matches_actual_runtime_registry(
 
 
 def test_release_gate_covers_every_tool_of_the_release() -> None:
-    """The tagged preflight pins 40 tools, each covered by an installed-wheel check."""
+    """The tagged preflight pins 41 tools, each covered by an installed-wheel check."""
     release_surface = _load_release_surface()
     workflow = (Path(__file__).resolve().parents[1] / ".github/workflows/release.yml").read_text(
         encoding="utf-8"
     )
-    assert "assert len(CURRENT_PUBLIC_TOOLS) == 40" in workflow
+    assert "assert len(CURRENT_PUBLIC_TOOLS) == 41" in workflow
     assert "assert base | extra | dependent | keyless | local == CURRENT_PUBLIC_TOOLS" in workflow
-    assert len(release_surface.V06_PUBLIC_TOOLS) == 40
+    assert len(release_surface.V06_PUBLIC_TOOLS) == 41
     # A tool added after 0.6.0 makes the current surface larger, so a tag fails at preflight
     # until a release preparation covers it.
     assert frozenset() == release_surface.UNRELEASED_PUBLIC_TOOLS
-    assert len(release_surface.CURRENT_PUBLIC_TOOLS) == 40
+    assert len(release_surface.CURRENT_PUBLIC_TOOLS) == 41
 
     from cal_mcp.keyless_api_smoke import KEYLESS_API_CASES
     from cal_mcp.pre_release_followup_smoke import STEPS

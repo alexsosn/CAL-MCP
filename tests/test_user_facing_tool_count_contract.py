@@ -25,7 +25,7 @@ def test_user_facing_versioned_tool_counts_match_both_manifests() -> None:
     assert len(V02_PUBLIC_TOOLS) == 37
     assert len(V03_PUBLIC_TOOLS) == 38
     assert len(V04_PUBLIC_TOOLS) == 39
-    assert len(V06_PUBLIC_TOOLS) == 40
+    assert len(V06_PUBLIC_TOOLS) == 41
     assert {"cal_bibliography_recent"} == V02_PUBLIC_TOOLS - V01_PUBLIC_TOOLS
 
     # The docs state the current release and its count; the changelog keeps the history.
@@ -36,11 +36,11 @@ def test_user_facing_versioned_tool_counts_match_both_manifests() -> None:
     ):
         content = _read(path)
         # The count must refer to the release, not an unrelated nearby number.
-        assert re.search(r"0\.6\.0[\s\S]{0,60}\b40 tools\b", content), path
+        assert re.search(r"0\.6\.0[\s\S]{0,60}\b41 tools\b", content), path
 
     changelog = _read("CHANGELOG.md")
     for version, count in (
-        ("0.6.0", "40"),
+        ("0.6.0", "41"),
         ("0.5.3", "39"),
         ("0.5.2", "39"),
         ("0.5.1", "39"),
