@@ -2232,3 +2232,7 @@ The [release workflow](https://github.com/alexsosn/CAL-MCP/actions/runs/51801201
 A clean install from PyPI reported 0.5.2, and its 39 tool names matched the release manifest. The PyPI description matched the tagged README. The offline interoperability check of SIMTHO-MCP 0.2.0 passed against this install.
 
 Zenodo now archives each GitHub release. Version 0.5.2 is [10.5281/zenodo.25633908](https://doi.org/10.5281/zenodo.25633908). [10.5281/zenodo.25633907](https://doi.org/10.5281/zenodo.25633907) covers all versions. The title and author come from `CITATION.cff`.
+
+## R-127 — Two unusual parts of speech (2026-12-25)
+
+The [browse page for `mrx`](https://cal.huc.edu/browseSKEYheaders.php?first3=%22mrx%22) marks `mrxqny A` with `<pos>adj,</pos>` where other rows have `adj.`. The parser rejected this row and with it the whole page, so none of its entries could be browsed or looked up by headword. A comma in place of the final period is now read, and `part_of_speech` keeps CAL's `adj,`. The [page for `rwm`](https://cal.huc.edu/browseSKEYheaders.php?first3=%22rwm%22) failed in the same way because `rwmyn N` has `n.m./f.(?)`, with the question mark in parentheses. It is now read like `n.f.?`. Any other unknown value still fails as `parser_drift`. These were two of 40 prefixes browsed for a comparison with SEDRA, one page each, ten seconds apart.

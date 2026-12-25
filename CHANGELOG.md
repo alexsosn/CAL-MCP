@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Browsing works again for pages where CAL writes a part of speech in an unusual way, such as `adj,` or `n.m./f.(?)`. One such entry made the whole page fail, for example for headwords beginning with `mrx` or `rwm`.
+
 ## 0.5.2 — 2026-12-25 (lexical keys and concordances)
 
 - `cal_kwic_texts` and `cal_kwic_dialect` recognize CAL’s parsing codes while retaining the submitted lexical key. Gloss and lexicon results flag an attested variant for `hd) R` (#439, #440).
