@@ -852,11 +852,11 @@ async def cal_kwic_api(
     for all its stems). Give either ``text_ids`` (1-8 CAL text numbers) or ``dialect_id``:
     ``6`` for all Syriac, ``7`` for all Jewish Babylonian Aramaic, or a two-digit code, the first
     two digits of a CAL text number (``31`` for Ezra, 31000). The ids 1, 2 and 3 of
-    ``cal_kwic_dialects`` do not work here. Never guess a code: CAL counts 0 for an unknown one.
+    ``cal_kwic_dialects`` do not work here. Never guess: CAL counts 0 for an unknown code or text.
     CAL also searches entries that cross-refer to the lemma, unless ``include_variants`` is false.
 
-    One call sends one request for one page of up to 100 hits and costs one unit of the key's
-    daily quota. Use ``count_only`` first for a common lemma, and ask the user before reading
+    One call asks for one page of up to 100 hits and costs one unit of the key's daily quota
+    (none if cached). Use ``count_only`` first for a common lemma, and ask the user before reading
     many pages. A search CAL may have started is not repeated.
 
     ``kwic`` is CAL's JSON: ``searched`` keys, ``scope``, ``total``, ``counts`` per key (they can

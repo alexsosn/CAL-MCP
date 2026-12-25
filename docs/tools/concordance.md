@@ -207,7 +207,7 @@ CAL also searches the lexicon entries that cross-refer to your lemma, so one cal
 | `include_variants` | `false` searches only the lemma as given. |
 | `page` | Each page holds 100 occurrences. |
 
-**Dialect codes.** The one-digit ids `1`, `2` and `3` that `cal_kwic_dialects` lists for Old, Imperial and Biblical Aramaic do not work here; CAL's API refuses them. The two-digit code is the first two digits of a CAL text number: Ezra is text 31000 and dialect `31`, Daniel is 32000 and `32`. If you do not know the code, use `text_ids`. Do not guess one, because CAL counts 0 for a code it does not know.
+**Dialect codes.** The one-digit ids `1`, `2` and `3` that `cal_kwic_dialects` lists for Old, Imperial and Biblical Aramaic do not work here; CAL's API refuses them. In the texts checked on 2026-12-25 the two-digit code was the first two digits of the CAL text number: Ezra is text 31000 and dialect `31`, Daniel is 32000 and `32`. If you do not know the code, use `text_ids`. Do not guess one, because CAL counts 0 for a code it does not know.
 
 `kwic` in the result is CAL's JSON as CAL sends it, including any fields CAL adds later:
 

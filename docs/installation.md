@@ -27,6 +27,8 @@ Do not use a release before 0.2.2: earlier releases do not fully follow CAL's pu
 python -m pip install "cal-mcp==0.6.0" "cryptography<49"
 ```
 
+With pipx: `pipx install "cal-mcp==0.6.0" --preinstall "cryptography<49"`.
+
 That series no longer gets the newest fixes, so prefer a newer version where you can.
 
 For periodic updates use `python -m pip install --upgrade cal-mcp` in the same environment or `pipx upgrade cal-mcp` for pipx. Restart your assistant and check `cal-mcp --version`.
