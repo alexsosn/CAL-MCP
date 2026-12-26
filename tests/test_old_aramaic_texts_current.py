@@ -100,6 +100,33 @@ def test_a_decimal_line_of_another_text_is_refused_beside_face_coordinates() -> 
         _parse_page(_page_body(ROWS[0], _row("1320021605", "x", "ee")))
 
 
+@pytest.mark.parametrize(
+    ("file_id", "subtext_id", "coordinates"),
+    [
+        ("55000", "01001", ("5500001001a019001", "5500001001b019001")),
+        ("74410", "01", ("7441001a5",)),
+        ("53004", "11", ("5300411a05",)),
+    ],
+)
+def test_a_letter_in_another_file_may_name_another_text(
+    file_id: str, subtext_id: str, coordinates: tuple[str, ...]
+) -> None:
+    rows = [_row(coordinate, "x", "aa") for coordinate in coordinates]
+    body = _page_body(*rows, coord=file_id + subtext_id).replace("13200: Zak", f"{file_id}: Zak")
+    with pytest.raises(TextParseError, match="coordinate"):
+        parse_text_page(
+            _response(body, f"get_a_chapter.php?file={file_id}&sub={subtext_id}&page=0"),
+            requested_file_id=file_id,
+            requested_subtext_id=subtext_id,
+            requested_page=1,
+        )
+
+
+def test_a_shortened_subtext_does_not_merge_inscriptions() -> None:
+    with pytest.raises(TextParseError):
+        _parse_page(_page_body(*ROWS, coord="1320020"), subtext_id="20")
+
+
 def _context_body(*rows: str) -> str:
     return (
         '<center><a href="get_file_info.php?coord=13200202" target="info">13200: Zak</a>'
@@ -254,6 +281,28 @@ def test_a_listed_text_without_lines_is_not_found() -> None:
 
 
 @pytest.mark.parametrize(
+    ("file_id", "subtext_id", "cset"),
+    [("55001", "002", "C"), ("74410", "001", "M"), ("99999", None, "R"), ("55002", None, "C")],
+)
+def test_no_lines_is_not_found_for_every_kind_of_text(
+    file_id: str, subtext_id: str | None, cset: str
+) -> None:
+    body = _no_lines(
+        link=f"file={file_id}&sub={subtext_id or ''}&cset={cset}&variants=0",
+        marker=f"{file_id} {subtext_id or ''}".strip(),
+    )
+    assert (
+        parse_text_page(
+            _response(body, f"get_a_chapter.php?file={file_id}"),
+            requested_file_id=file_id,
+            requested_subtext_id=subtext_id,
+            requested_page=1,
+        )
+        is None
+    )
+
+
+@pytest.mark.parametrize(
     "body",
     [
         _no_lines(link="file=12200&sub=215&cset=R&variants=0"),
@@ -331,9 +380,12 @@ async def _kwic(text_ids: list[str], file: str):
 
 
 @pytest.mark.anyio
-async def test_kwic_names_the_whole_file_cal_answered_for() -> None:
+@pytest.mark.parametrize(
+    "text_ids", [["13200202"], ["13200", "13200202"], ["13200202", "13200"], ["13250", "13200202"]]
+)
+async def test_kwic_names_the_whole_file_cal_answered_for(text_ids: list[str]) -> None:
     with pytest.raises(CalRejectedInputError, match="whole file 13200"):
-        await _kwic(["13200202"], "13200")
+        await _kwic(text_ids, "13200")
 
 
 @pytest.mark.anyio

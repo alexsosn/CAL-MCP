@@ -429,13 +429,13 @@ def _reject_part_of_file(requested_ids: Sequence[str], answered_ids: set[str]) -
     """Explain CAL's answer for a whole file when one of its texts was requested (R-134)."""
 
     for requested in requested_ids:
-        for answered in answered_ids.difference(requested_ids):
-            if len(answered) == _FILE_ID_LENGTH and requested.startswith(answered):
-                raise CalRejectedInputError(
-                    f"CAL answers this request for the whole file {answered}, not for the one "
-                    f"text {requested}. Use {answered}; each KWIC hit names its subtext_id. "
-                    "cal_kwic_api can search the one text."
-                )
+        file_id = requested[:_FILE_ID_LENGTH]
+        if requested not in answered_ids and requested != file_id and file_id in answered_ids:
+            raise CalRejectedInputError(
+                f"CAL answers this request for the whole file {file_id}, not for the one text "
+                f"{requested}. Use {file_id}, or cal_kwic_api with your own CAL API key for "
+                "the one text."
+            )
 
 
 def parse_text_concordance_page(
@@ -783,7 +783,7 @@ def parse_kwic_result(
     if scope_kind is KwicScopeKind.TEXTS:
         hit_files = {hit.file_id for hit in hits}
         requested = set(scope_ids)
-        _reject_part_of_file(scope_ids, hit_files)
+        _reject_part_of_file(scope_ids, hit_files.union(empty_scope_ids))
         if not hit_files.issubset(requested):
             raise ConcordanceParseError("CAL text-scoped KWIC returned an unrequested text")
         if hit_files.intersection(empty_scope_ids):

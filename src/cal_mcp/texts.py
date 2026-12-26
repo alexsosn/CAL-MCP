@@ -33,8 +33,12 @@ _PAGE_MARKER_RE = re.compile(
 _PAGE_MARKER_ANYWHERE_RE = re.compile(r"\bPage\s+\d+\s+of\s+\d+", re.IGNORECASE)
 _TEXT_CELL_TAGS = frozenset({"a", "span", "cal-variant", "td", "tr", "table"})
 _RAW_TEXT_LT_RE = re.compile(r"<(?![A-Za-z][A-Za-z0-9-]*[\s/>]|/[A-Za-z][A-Za-z0-9-]*\s*>|!|\?)")
-# Line number within a text, after the face letter some inscriptions have (R-134).
-_LINE_TAIL_RE = re.compile(r"[a-z]?[0-9]+")
+# Old Aramaic inscriptions number their lines by face: 13200/202 a11 (R-134). In other files
+# a letter can belong to the subtext (CPA 01001a), and CAL matches a shortened selector as a
+# prefix, so the letter would hide that several texts were returned.
+_FACE_NUMBERED_FILE_IDS = frozenset({"13200"})
+_FACE_LETTER_RE = re.compile(r"[a-z]")
+_FILE_ID_LENGTH = 5
 _NO_LINES_RE = re.compile(
     r"^NO LINES FOR (?P<file>\d+)(?: (?P<selector>\d+))? ARE CURRENTLY STORED$",
     re.IGNORECASE,
@@ -52,6 +56,8 @@ _FOLLOW_UP_CATALOGUE = "cal_text_catalogue"
 _SCRIPT_CSETS = frozenset({"R", "H", "S", "U", "T"})
 # Mandaic collection links: M observed in search, R in CAL's Mandaic catalogue (R-053).
 _MANDAIC_SEARCH_CSETS = frozenset({"M", "R"})
+# Scripts CAL renders Mandaic text pages in.
+_MANDAIC_PAGE_CSETS = frozenset({"M", "J", "R", "T"})
 # CPA catalogue nodes use CAL's own CPA script selector (R-083).
 _CPA_SEARCH_CSETS = frozenset({"C"})
 # The script a caller may choose for a text page, sent as CAL's cset (R-108, D-032). The
@@ -949,10 +955,13 @@ def _has_explicit_no_lines_marker(
     requested_file_id: str,
     requested_subtext_id: str | None,
 ) -> bool:
-    # CPA direct files use CAL's CPA script; subdivided texts any ordinary script (R-134).
-    accepted_csets = (
-        [["C"]] if requested_subtext_id is None else [[cset] for cset in sorted(_SCRIPT_CSETS)]
-    )
+    # CAL's link repeats the script of the page (R-134).
+    if requested_file_id in _CPA_TEXT_FILE_IDS:
+        accepted_csets = _CPA_SEARCH_CSETS
+    elif requested_file_id.startswith(_MANDAIC_CATEGORY_ID):
+        accepted_csets = _MANDAIC_PAGE_CSETS
+    else:
+        accepted_csets = _SCRIPT_CSETS
     matches: list[re.Match[str]] = []
     for line in lines:
         residue = line.text
@@ -971,7 +980,7 @@ def _has_explicit_no_lines_marker(
                 or set(query) != {"file", "sub", "cset", "variants"}
                 or query.get("file") != [requested_file_id]
                 or query.get("sub") != [requested_subtext_id or ""]
-                or query.get("cset") not in accepted_csets
+                or _single_query_value(query, "cset", "no-lines") not in accepted_csets
                 or query.get("variants") != ["0"]
             ):
                 raise TextParseError(
@@ -1146,7 +1155,10 @@ def _parse_text_page(
         expected_coordinate_prefix = (
             f"{requested_file_id}{requested_subtext_id}"
             if requested_subtext_id is not None
-            and (has_subtext_letter(requested_subtext_id) or _has_face_coordinates(response))
+            and (
+                has_subtext_letter(requested_subtext_id)
+                or requested_file_id in _FACE_NUMBERED_FILE_IDS
+            )
             else None
         )
     if (
@@ -2391,19 +2403,6 @@ class _TextTableParser(HTMLParser):
         self._row = None
 
 
-def _has_face_coordinates(response: CalResponse) -> bool:
-    """Whether a lexical link of the page has a coordinate with a letter (R-134)."""
-
-    return any(
-        not value.isdecimal()
-        for row in _parse_text_table(response).rows
-        for cell in row
-        for link in cell.links
-        if _is_lexical_link(link)
-        for value in parse_qs(urlsplit(link.href).query).get("coord", [])
-    )
-
-
 def _parse_text_table(response: CalResponse) -> _TextTable:
     parser = _TextTableParser()
     # CAL renders some editorial angle brackets in token text unescaped (``<w)th</a>``).
@@ -2517,9 +2516,11 @@ def _parse_text_machine_coordinate(
         raise TextParseError("CAL returned an invalid machine coordinate")
     if not value.startswith(expected_coordinate_prefix):
         raise TextParseError("CAL text coordinate differs from the requested subtext")
-    # A decimal subtext may number its lines by inscription face: 13200/202 a11 (R-134).
     tail = value[len(expected_coordinate_prefix) :]
-    if _LINE_TAIL_RE.fullmatch(tail) is None:
+    line_number = tail
+    if expected_coordinate_prefix[:_FILE_ID_LENGTH] in _FACE_NUMBERED_FILE_IDS:
+        line_number = tail[1:] if _FACE_LETTER_RE.match(tail) else tail
+    if not line_number.isdecimal():
         raise TextParseError("CAL text coordinate lacks a line number after its subtext")
     return value
 
