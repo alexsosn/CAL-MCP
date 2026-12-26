@@ -67,7 +67,7 @@ class CollocApiService:
         dialect_id: str | None = None,
         text_ids: Sequence[str] | None = None,
         count_only: bool = False,
-        include_variants: bool = True,
+        include_xrefs: bool = True,
         page: int = 1,
     ) -> CollocApiResult:
         positions = _validate_words(words)
@@ -77,7 +77,7 @@ class CollocApiService:
             dialect_id=dialect_id,
             text_ids=text_ids,
             count_only=count_only,
-            include_variants=include_variants,
+            include_xrefs=include_xrefs,
             page=page,
         )
         params = [

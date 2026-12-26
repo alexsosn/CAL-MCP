@@ -140,7 +140,7 @@ async def test_every_option_reaches_cal() -> None:
         any_order=False,
         dialect_id="6",
         count_only=True,
-        include_variants=False,
+        include_xrefs=False,
     )
     assert transport.requests[0].params == (
         ("lemma1", "mlk N"),
@@ -149,7 +149,7 @@ async def test_every_option_reaches_cal() -> None:
         ("within", "50"),
         ("order", "forward"),
         ("dialect", "6"),
-        ("variants", "0"),
+        ("xrefs", "0"),
         ("count_only", "1"),
     )
 
@@ -247,6 +247,11 @@ async def test_an_answer_to_another_question_fails(change: dict[str, Any]) -> No
 async def test_nothing_nearby_differs_from_an_unknown_lemma() -> None:
     service, _ = _service({**HITS, "total": 0, "pages": 0, "hits": []})
     assert (await service.search(WORDS, **NEOFITI)).to_dict()["status"] == "no_hits"
+
+    unsearched = {**HITS, "total": 0, "hits": [], "text_status": {"54001": "not_lemmatized"}}
+    service, _ = _service(unsearched)
+    result = (await service.search(WORDS, **NEOFITI)).to_dict()
+    assert (result["status"], result["collocations"]) == ("not_searched", unsearched)
 
     error = {"error": "no lexicon entry and no hits for 'zzzzq N'"}
     service, _ = _service(error, 404)
@@ -414,7 +419,7 @@ async def test_the_tool_passes_every_argument_on(monkeypatch: pytest.MonkeyPatch
         "dialect_id": "54",
         "text_ids": None,
         "count_only": False,
-        "include_variants": False,
+        "include_xrefs": False,
         "page": 3,
     }
     server_module = importlib.import_module("cal_mcp.server")

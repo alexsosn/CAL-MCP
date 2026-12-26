@@ -57,12 +57,17 @@ async def test_live_matches_have_the_documented_fields() -> None:
         "page",
         "pages",
         "hits",
+        "text_status",
     }
+    assert page["text_status"] == {"54001": "searched"}
     assert page["total"] >= 1
     for hit in page["hits"]:
-        assert set(hit) == {"distance", "words", "lines"}
+        assert set(hit) == {"distance", "variant_only", "words", "lines"}
         assert 0 <= hit["distance"] <= 30
         assert len(hit["words"]) == 2
-        assert all(set(word) == {"lemma", "coord", "word_num", "parsing"} for word in hit["words"])
+        assert all(
+            set(word) == {"lemma", "coord", "word_num", "parsing", "variant_only"}
+            for word in hit["words"]
+        )
         assert all(set(line) == {"coord", "line"} for line in hit["lines"])
         assert {word["coord"] for word in hit["words"]} <= {line["coord"] for line in hit["lines"]}

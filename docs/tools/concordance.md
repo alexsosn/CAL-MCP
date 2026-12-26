@@ -11,8 +11,8 @@ CAL-MCP exposes five bounded concordance/KWIC operations over CAL's current publ
 | Discover CAL's current dialect choices for one lemma | `cal_kwic_dialects(lemma_key)` |
 | Find one CAL lemma in one explicit CAL dialect | `cal_kwic_dialect(lemma_key, dialect_id)` |
 | Read CAL's target-centered full text context for one returned KWIC hit | `cal_kwic_full_context(file_id, target_coordinate, charset, subtext_id=None)` |
-| Count or list a lemma and its variant entries in a dialect, in all Syriac or all Jewish Babylonian Aramaic, or in 1–8 texts (needs your CAL API key) | `cal_kwic_api(lemma_key, dialect_id=None, text_ids=None, count_only=False, include_variants=True, page=1)` |
-| Find the places where two or three lemmas stand near one another (needs your CAL API key) | `cal_colloc_api(words, within=5, any_order=True, dialect_id=None, text_ids=None, count_only=False, include_variants=True, page=1)` |
+| Count or list a lemma and its cross-referenced entries in a dialect, in all Syriac or all Jewish Babylonian Aramaic, or in 1–8 texts (needs your CAL API key) | `cal_kwic_api(lemma_key, dialect_id=None, text_ids=None, count_only=False, include_xrefs=True, page=1)` |
+| Find the places where two or three lemmas stand near one another (needs your CAL API key) | `cal_colloc_api(words, within=5, any_order=True, dialect_id=None, text_ids=None, count_only=False, include_xrefs=True, page=1)` |
 
 CAL text/dialect identifiers and lemma keys are upstream CAL identifiers. CAL-MCP preserves them for explicit follow-up calls rather than replacing them with adapter-owned IDs.
 
@@ -205,7 +205,7 @@ CAL also searches the lexicon entries that cross-refer to your lemma, so one cal
 | `dialect_id` | `6` for all Syriac, `7` for all Jewish Babylonian Aramaic (70, 71 and 72), or a two-digit CAL dialect code. See below. |
 | `text_ids` | One to eight CAL text numbers of five or more digits. Give either this or `dialect_id`. |
 | `count_only` | `true` returns the totals without occurrences. |
-| `include_variants` | `false` searches only the lemma as given. |
+| `include_xrefs` | `false` searches only the lemma as given, without the lemmas cross-referenced in CAL's lexicon. It does not concern textual variants: CAL always searches variant readings. Called `include_variants` up to 0.7.1. |
 | `page` | Each page holds 100 occurrences. |
 
 **Dialect codes.** CAL [lists its codes](https://cal.huc.edu/Cal_dialect_codes.html) (checked 2026-12-26):
@@ -221,7 +221,7 @@ CAL also searches the lexicon entries that cross-refer to your lemma, so one cal
 | Babylonian Aramaic | `7` for 70 to 72; `70` magic bowls, `71` Jewish Babylonian, `72` Gaonic, `74` Mandaic |
 | Late | `81` late Jewish literary |
 
-The one-digit ids `1`, `2` and `3` that `cal_kwic_dialects` lists for Old, Imperial and Biblical Aramaic do not work here; CAL's API refuses them. Do not guess a code, because CAL counts 0 for one it does not know.
+The one-digit ids `1`, `2` and `3` that `cal_kwic_dialects` lists for Old, Imperial and Biblical Aramaic do not work here; CAL's API refuses them. Do not guess a code: CAL refuses one it does not know.
 
 `kwic` in the result is CAL's JSON as CAL sends it, including any fields CAL adds later:
 
@@ -230,9 +230,10 @@ The one-digit ids `1`, `2` and `3` that `cal_kwic_dialects` lists for Old, Imper
 | `searched` | the lemma keys CAL searched |
 | `scope` | the dialect codes or text numbers searched |
 | `total` | the number of matching words |
+| `text_status` | only for `text_ids`: whether CAL could search each text; see below |
 | `counts` | matching words for each key; a word can match several keys, so these can add up to more than `total` |
 | `page`, `pages` | this page and the number of pages |
-| `hits` | for each occurrence: `coord` (the line), `word_num` (the word's position), `lemma` (the keys that matched), `parsing` and `line` (the text of the line) |
+| `hits` | for each occurrence: `coord` (the line), `word_num` (the word's position), `lemma` (the keys that matched), `parsing`, `variant_only` and `line` (the text of the line) |
 
 **Which text is a hit in?** Pass the first five digits of `coord` to `cal_text_catalogue` as `category_id`. For a file with one text, such as `13250`, it returns that text. Otherwise it lists the texts of the file, and the rest of the coordinate begins with the `subtext_id` of one of them: `4440320612103` is in file `44403`, subtext `206`, which CAL calls 4Q206. If more than one subtext fits, the coordinate alone does not decide.
 
@@ -250,7 +251,27 @@ The one-digit ids `1`, `2` and `3` that `cal_kwic_dialects` lists for Old, Imper
 
 For example, in `[,,,, bl]$?n?y nwr` the letters `bl` are in the broken part, and `$` and `n` are unclear. CAL's key does not explain the commas.
 
-`status` is `found`, `no_hits` when CAL knows the lemma but the total in this scope is 0, or `not_found` when CAL has neither an entry nor an occurrence. CAL leaves restricted texts out, so `no_hits` does not prove absence. `quota` is what is left of the key's daily allowance, or `null` for a cached result.
+**Was the text searched?** For `text_ids`, `text_status` gives the state of each text:
+
+| Value | Meaning |
+| --- | --- |
+| `searched` | the text has word analyses; 0 means that nothing was found |
+| `not_lemmatized` | the text has lines but no word analyses, or CAL excludes it from searching |
+| `no_text` | CAL stores no lines, for example Panamuwa (`12200214`) |
+| `restricted` | the text is not public and was not searched |
+
+A search by dialect has no `text_status`, and CAL leaves restricted texts out of it.
+
+**Variant readings.** `variant_only: true` marks a word found only in a variant reading and not in the main text. CAL's mark is not exact: a few such marks may only show a word boundary, and some older variants are not marked.
+
+`status` is one of:
+
+- `found`;
+- `no_hits`: the total in this scope is 0. If you gave several texts, this covers only those that are `searched` in `text_status`; for a dialect CAL does not say which texts it could search;
+- `not_searched`: the total is 0 and CAL could search none of your texts, so this says nothing about the word;
+- `not_found`: CAL has neither an entry nor an occurrence.
+
+`quota` is what is left of the key's daily allowance, or `null` for a cached result.
 
 **Cost.** Each page is one request and one unit; a lemma that is not found costs a unit too. A common lemma can run to dozens of pages, so ask for `count_only` first, and read many pages only if you decide to. No page is fetched automatically. A large dialect can take CAL several seconds: this tool waits up to 35 seconds, and retries only a failed connection or HTTP 503. Any other cut-off or failed search is not repeated, because CAL may still count it. Other CAL requests wait until it returns.
 
@@ -258,7 +279,7 @@ For example, in `[,,,, bl]$?n?y nwr` the letters `bl` are in the broken part, an
 
 **From an occurrence to its analysis.** Pass `coord` as `coordinate` and `word_num` as `word_index` to `cal_token_analysis` or `cal_token_analysis_api`. This matched in Targum Neofiti, the Peshitta, a Babylonian Aramaic text and a Mandaic text on 2026-12-25. `line` was in CAL code in all four, with CAL's own text signs; for Mandaic it is CAL's Mandaic code. `cal_convert_script` can rewrite it in another script.
 
-**Check the scope.** CAL does not report an unknown dialect or text: dialect `99` and text `99999` simply count 0. Check the numbers you gave before reading `no_hits` as a result. A page after the last one has empty `hits`; compare `page` with `pages`.
+**Check the scope.** CAL refuses an unknown dialect or text, such as dialect `99` or text `99999`, with an `invalid_input` error and uses no unit. That is a mistake in the request, not a result. A page after the last one has empty `hits`; compare `page` with `pages`.
 
 **Counts can differ from the public pages.** For `hdh R` in Targum Neofiti this search counts 133 words and `cal_kwic_texts` 127. The text concordance also gives 133.
 
@@ -276,7 +297,7 @@ cal_colloc_api(words=[["$nh N"], ["yld V"]], any_order=False, text_ids=["54001"]
 | `words` | Two or three positions. Each is a list of one to eight CAL lemma keys, any of which may fill it. The keys are written as for `cal_kwic_api`. |
 | `within` | The largest distance, in words, between the outermost two: 1 to 50, normally 5. Words next to each other are 1 apart; two lemmas in one written word, such as a prefix and its noun, are 0 apart and also match. |
 | `any_order` | `false` requires the words in the order you give them. |
-| `dialect_id`, `text_ids`, `count_only`, `include_variants`, `page` | As for [`cal_kwic_api`](#cal_kwic_api). |
+| `dialect_id`, `text_ids`, `count_only`, `include_xrefs`, `page` | As for [`cal_kwic_api`](#cal_kwic_api). |
 
 **Searching by meaning.** CAL searches lemmas, not English words. Find the Aramaic words first, for example with [`cal_gloss_search`](search.md), and give them as alternatives. The result covers only the words you chose and the entries CAL cross-refers to them, so name them when you report it.
 
@@ -287,16 +308,19 @@ cal_colloc_api(words=[["$nh N"], ["yld V"]], any_order=False, text_ids=["54001"]
 | `requested`, `searched` | the lemmas you gave and all those CAL searched, for each position |
 | `scope`, `within`, `order` | the dialects or texts, the distance, and `either` or `forward` |
 | `total`, `page`, `pages` | the number of matches, this page and the number of pages |
-| `hits` | for each match: `distance`; `words`, with `lemma`, `coord` (the line), `word_num` (the position) and `parsing`; and `lines`, the text of each line involved |
+| `hits` | for each match: `distance`; `words`, with `lemma`, `coord` (the line), `word_num` (the position), `parsing` and `variant_only`; `variant_only` for the whole match; and `lines`, the text of each line involved |
+| `text_status` | as for `cal_kwic_api` |
 | `not_in_lexicon` | alternatives without a lexicon entry, often a typing error; present only when there are any. CAL does not list proper names here |
 
-`status` is `found`, `no_hits`, or `not_found` when CAL knows none of the lemmas of one position. If it knows some of them, it searches those, so look at `not_in_lexicon` in every result; a mistyped proper name is not reported there. `quota` is as for `cal_kwic_api`.
+`status` is `found`, `no_hits`, `not_searched` (as for `cal_kwic_api`), or `not_found` when CAL knows none of the lemmas of one position. If it knows some of them, it searches those, so look at `not_in_lexicon` in every result; a mistyped proper name is not reported there. `quota` is as for `cal_kwic_api`.
 
 **How CAL counts.** Each occurrence of the first word gives at most one match, the closest. So exchanging the words can change the total. In one case on 2026-12-25 CAL listed the same match twice, for a word to which it gives two analyses. CAL counts the second part of a compound together with the first, so `distance` can differ from the difference between two `word_num` values.
 
+**Matches in variant readings.** A match marked `variant_only` rests on a variant reading of at least one word. It may join readings that do not occur together in any one manuscript.
+
 **Matches across lines.** CAL's guide says that in texts divided into verses all the words are in one verse, and that in other texts a match can run over a line but not into another section. On 2026-12-25 five of 46 matches in Daniel (text 32000) joined two neighbouring verses. If you want one verse only, compare the `coord` of the words. In poetry CAL does not recognize stanzas, so check that a match does not join two of them.
 
-**Before you report that nothing was found,** look at `not_in_lexicon` and check that each word occurs in these texts at all, with `cal_kwic_api` and `count_only`. CAL may file the word under another key: a search for `byt N` finds nothing in Targum Neofiti or Daniel. An unknown dialect or text also gives 0, and CAL leaves restricted texts out.
+**Before you report that nothing was found,** look at `not_in_lexicon` and check that each word occurs in these texts at all, with `cal_kwic_api` and `count_only`. CAL may file the word under another key: a search for `byt N` finds nothing in Targum Neofiti or Daniel. Look at `text_status` too: a text CAL could not search says nothing about the words.
 
 **Cost.** Each search costs one unit, also when a position is not found or the words are too common; a badly formed request costs nothing. CAL refuses a search in which every word is very common (more than 20,000 occurrences), so include a rarer word. One search across all Syriac took 32 seconds on 2026-12-25; this tool waits up to 55 seconds. That search asked for the total only, so `count_only` does not make a large search quick; choose one dialect or a few texts. A search is repeated only if CAL never started it. When CAL refuses a search (HTTP 400), the `invalid_input` error gives its reason.
 

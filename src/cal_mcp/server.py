@@ -75,7 +75,7 @@ ApiDialectCode = Annotated[
             "53 Galilean, 54 Targumic, 55 Christian Palestinian, 56 Samaritan. "
             "Babylonian: 70 magic bowls, 71 Jewish Babylonian, 72 Gaonic, 74 Mandaic. "
             "81 late Jewish literary. Source: https://cal.huc.edu/Cal_dialect_codes.html. "
-            "Never guess: CAL counts 0 for an unknown code."
+            "Never guess a code."
         )
     ),
 ]
@@ -919,7 +919,7 @@ async def cal_kwic_api(
     dialect_id: ApiDialectCode = None,
     text_ids: list[str] | None = None,
     count_only: bool = False,
-    include_variants: bool = True,
+    include_xrefs: bool = True,
     page: int = 1,
 ) -> dict[str, object]:
     """Return CAL's occurrences of one lemma in a dialect or in selected texts, page by page.
@@ -932,17 +932,17 @@ async def cal_kwic_api(
     ``lemma_key`` is a CAL lemma, one space and its part of speech (``mlk N``; a verb is ``V``
     for all its stems). Give either ``text_ids`` (1-8 CAL text numbers) or ``dialect_id``, whose
     schema lists the codes; the ids 1, 2 and 3 of ``cal_kwic_dialects`` do not work here.
-    CAL also searches entries that cross-refer to the lemma, unless ``include_variants`` is false.
+    CAL also searches lemmas cross-referenced in its lexicon, unless ``include_xrefs`` is false.
 
-    One call asks for one page of up to 100 hits and costs one unit of the key's daily quota
-    (none if cached). Use ``count_only`` first for a common lemma, and ask the user before reading
-    many pages. A search CAL may have started is not repeated.
+    One call reads one page of up to 100 hits and costs one unit of the key's daily quota. Use
+    ``count_only`` first for a common lemma, and ask the user before reading many pages.
 
-    ``kwic`` is CAL's JSON: ``searched`` keys, ``scope``, ``total``, ``counts`` per key (they can
-    add up to more than ``total``), and ``page``, ``pages`` and ``hits``. A hit's ``coord`` and
-    ``word_num`` are the ``coordinate`` and ``word_index`` of ``cal_token_analysis``. CAL leaves
-    out restricted texts. ``status`` is ``found``, ``no_hits`` (0 in this scope) or ``not_found``
-    (neither an entry nor an occurrence). ``quota`` is null for a cached result.
+    ``kwic`` is CAL's JSON. ``counts`` per key can add up to more than ``total``. A hit's ``coord``
+    and ``word_num`` are the ``coordinate`` and ``word_index`` of ``cal_token_analysis``.
+    ``variant_only`` true: the word is only in a variant reading, not in the main text; say so.
+    ``status`` is ``found``, ``no_hits``, ``not_searched`` (CAL could search none of the texts) or
+    ``not_found`` (no such lemma). ``text_status`` gives each text's state: 0 means absence only
+    where it is ``searched``. A dialect search has no ``text_status`` and omits restricted texts.
 
     To name a hit's text, pass the first five digits of ``coord`` to ``cal_text_catalogue`` as
     ``category_id``. If that lists subtexts, the next digits begin with a ``subtext_id``
@@ -958,7 +958,7 @@ async def cal_kwic_api(
         dialect_id=dialect_id,
         text_ids=text_ids,
         count_only=count_only,
-        include_variants=include_variants,
+        include_xrefs=include_xrefs,
         page=page,
     )
     return result.to_dict()
@@ -977,7 +977,7 @@ async def cal_colloc_api(
     dialect_id: ApiDialectCode = None,
     text_ids: list[str] | None = None,
     count_only: bool = False,
-    include_variants: bool = True,
+    include_xrefs: bool = True,
     page: int = 1,
 ) -> dict[str, object]:
     """Return the places where two or three lemmas occur near one another in CAL's texts.
@@ -991,18 +991,21 @@ async def cal_colloc_api(
     meaning, find the keys with ``cal_gloss_search`` and tell the user which you chose.
     ``within`` (1-50) is the largest distance between the outermost words; adjacent words are 1
     apart, two lemmas in one written word 0. With ``any_order`` false they must come in the given
-    order. ``dialect_id``, ``text_ids``, ``count_only``, ``include_variants`` and ``page`` work
+    order. ``dialect_id``, ``text_ids``, ``count_only``, ``include_xrefs`` and ``page`` work
     as in ``cal_kwic_api``.
 
-    One call asks for one page of up to 100 matches and costs one unit of the key's daily quota
-    (none if cached). Prefer ``text_ids`` or one dialect: all Syriac can take 30 seconds or
-    more. Ask the user before reading many pages. A search CAL may have started is not repeated.
+    One call reads one page of up to 100 matches and costs one unit of the key's daily quota.
+    Prefer ``text_ids`` or one dialect: all Syriac can take 30 seconds or more. Ask the user
+    before reading many pages.
 
     ``collocations`` is CAL's JSON: ``searched`` keys, ``scope``, ``total``, and ``hits`` with
     ``distance``, ``words`` (``coord`` and ``word_num`` fit ``cal_token_analysis``) and
     ``lines``, marked and coordinated as in ``cal_kwic_api``. Each occurrence of the first word
     gives at most one match. Matches can cross verses, so compare the ``coord`` values.
-    ``status`` is ``found``, ``no_hits`` or ``not_found`` (CAL knows no lemma of one position).
+    ``variant_only`` true on a word or match: it rests on a variant reading, and the words may not
+    stand together in any one manuscript; say so.
+    ``status`` is ``found``, ``no_hits``, ``not_searched`` or ``not_found`` (CAL knows no lemma of
+    one position); ``text_status`` is as in ``cal_kwic_api``.
     ``not_in_lexicon`` lists probable typos, but not in proper names. Before reporting ``no_hits``
     as absence, check that each key occurs there (``cal_kwic_api`` with ``count_only``): CAL may
     file the word under another key.
@@ -1016,7 +1019,7 @@ async def cal_colloc_api(
         dialect_id=dialect_id,
         text_ids=text_ids,
         count_only=count_only,
-        include_variants=include_variants,
+        include_xrefs=include_xrefs,
         page=page,
     )
     return result.to_dict()
