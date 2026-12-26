@@ -998,8 +998,8 @@ async def cal_colloc_api(
     ``lines``, marked and coordinated as in ``cal_kwic_api``. Each occurrence of the first word
     gives at most one match. Matches can cross verses, so compare the ``coord`` values.
     ``status`` is ``found``, ``no_hits`` or ``not_found`` (CAL knows no lemma of one position).
-    ``not_in_lexicon`` lists probable typos, but not in proper names. Before reporting ``no_hits`` as
-    absence, check that each key occurs there (``cal_kwic_api`` with ``count_only``): CAL may
+    ``not_in_lexicon`` lists probable typos, but not in proper names. Before reporting ``no_hits``
+    as absence, check that each key occurs there (``cal_kwic_api`` with ``count_only``): CAL may
     file the word under another key.
     """
 
