@@ -40,7 +40,7 @@ _FACE_NUMBERED_FILE_IDS = frozenset({"13200"})
 _FACE_LETTER_RE = re.compile(r"[a-z]")
 _FILE_ID_LENGTH = 5
 _NO_LINES_RE = re.compile(
-    r"^NO LINES FOR (?P<file>\d+)(?: (?P<selector>\d+))? ARE CURRENTLY STORED$",
+    r"^NO LINES FOR (?P<file>\d+)(?: (?P<selector>[0-9A-Za-z]+))? ARE CURRENTLY STORED$",
     re.IGNORECASE,
 )
 _NO_LINES_ANYWHERE_RE = re.compile(
