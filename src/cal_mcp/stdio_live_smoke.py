@@ -22,6 +22,8 @@ from jsonschema.exceptions import SchemaError, ValidationError  # type: ignore[i
 from mcp import Client, StdioServerParameters
 from mcp.types import CallToolResult, Tool
 
+from cal_mcp.identifiers import is_cal_subtext_id
+
 SmokeCategory = Literal["ok", "drift", "unavailable", "harness", "skipped_dependency"]
 
 # A completed CAL-backed operation may issue multiple bounded transport requests.
@@ -260,12 +262,7 @@ def _select_one_direct_text_page(parent: dict[str, object]) -> dict[str, object]
             match.get("category_id") is not None
             or type(file_id) is not str
             or re.fullmatch(r"[0-9]+", file_id) is None
-            or (
-                subtext_id is not None
-                and (
-                    type(subtext_id) is not str or re.fullmatch(r"[0-9]+[a-z]?", subtext_id) is None
-                )
-            )
+            or (subtext_id is not None and not is_cal_subtext_id(subtext_id))
         ):
             return None
         return {"file_id": file_id, "subtext_id": subtext_id, "page": 1}

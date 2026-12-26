@@ -2342,4 +2342,6 @@ The lists [`subtext=44408`](https://cal.huc.edu/showsubtexts.php?subtext=44408) 
 | 44408 | `6Q8` | 6QGiants | `444086Q80102`, `444086Q82603` |
 | 44001 | `7A` | 11QtgJob column 07A | `440017A012301`, `440017A042303` |
 
-A coordinate is the file, the identifier and digits, as elsewhere. CAL-MCP accepts one or two digits, a capital letter and up to three digits, and coordinates of that form only in files 44000 to 44999. Any other identifier still fails, and the error names it.
+A coordinate is the file, the identifier and digits, as elsewhere. CAL-MCP accepts one or two digits followed either by one capital letter other than Q (`7A`) or by Q and one to three digits (`6Q8`). A bare `6Q` is refused, because CAL matches decimal selectors as prefixes and may do the same here. Coordinates of this form are accepted only in files 44000 to 44999; if CAL lists such an identifier in another file, the list opens but the text page fails with an error. Any other identifier still fails, and the error names it.
+
+A coordinate does not show where the identifier ends: `444086Q800102` could belong to `6Q8` or to a future `6Q80`. The page's file-information link, which names the identifier exactly, decides which text the page shows. KWIC targets for these texts must carry the letter; a decimal target beside a capital-letter identifier is refused, as before (D-023).

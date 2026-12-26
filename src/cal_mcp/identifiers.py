@@ -2,8 +2,9 @@ from __future__ import annotations
 
 import re
 
-# Two Qumran texts have a capital letter: 44408/6Q8 and 44001/7A (R-133).
-_SUBTEXT_ID_RE = re.compile(r"[0-9]+[a-z]?|[0-9]{1,2}[A-Z][0-9]{0,3}")
+# Two Qumran texts have a capital letter: 44408/6Q8 and 44001/7A (R-133). A bare "6Q" is
+# not an identifier: CAL could match it as a prefix of 6Q8.
+_SUBTEXT_ID_RE = re.compile(r"[0-9]+[a-z]?|[0-9]{1,2}(?:[A-PR-Z]|Q[0-9]{1,3})")
 _MACHINE_COORDINATE_RE = re.compile(r"[0-9]+|[0-9]+[a-z][0-9]+|44[0-9]{3}[0-9]{1,2}[A-Z][0-9]+")
 _MANDAIC_74421_COL_MACHINE_COORDINATE_RE = re.compile(r"^74421col[0-9]+$")
 _MANDAIC_74425_MACHINE_COORDINATE_RE = re.compile(r"^74425[0-9]+[a-z]{0,2}$")

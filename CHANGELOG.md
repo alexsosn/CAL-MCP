@@ -3,7 +3,7 @@
 ## Unreleased
 
 - `cal_text_catalogue` opens the Qumran lists again. Two texts there, 6QGiants (`6Q8`) and column 7A of the Job Targum (`7A`), have a capital letter in their identifiers, and one of them made the whole list fail (#458). Their pages and word analyses open too.
-- When CAL returns an identifier CAL-MCP does not know, the error now names it.
+- When CAL lists a text under an identifier CAL-MCP does not know, the error now names it.
 
 ## 0.6.0 — 2026-12-25 (searching all forms of a word, and words near one another)
 

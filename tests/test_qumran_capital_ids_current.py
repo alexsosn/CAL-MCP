@@ -9,6 +9,7 @@ from urllib.parse import urlencode
 import pytest
 
 from cal_mcp.client import CalClientConfig, CalHttpClient, CalRequest, CalResponse
+from cal_mcp.concordance import ConcordanceService
 from cal_mcp.errors import CalInputError
 from cal_mcp.identifiers import is_cal_machine_coordinate, is_cal_subtext_id
 from cal_mcp.texts import TextParseError, TextService, parse_text_catalogue_page
@@ -78,6 +79,7 @@ def test_a_long_unknown_id_is_cut_in_the_error() -> None:
 
     with pytest.raises(TextParseError) as error:
         parse_text_catalogue_page(_catalogue(body))
+    assert "x" * 40 + "…" in str(error.value)
     assert len(str(error.value)) < 200
 
 
@@ -102,6 +104,33 @@ async def test_text_page_rejects_rows_of_another_text(coordinate: str) -> None:
 
 
 @pytest.mark.anyio
+async def test_text_information_sends_the_capital_letter_id() -> None:
+    transport = Transport("<html></html>")
+
+    with pytest.raises(TextParseError):
+        await TextService(CalHttpClient(transport=transport)).information("44408", subtext_id="6Q8")
+
+    assert dict(transport.requests[0].params)["coord"] == "444086Q8"
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    ("file_id", "subtext_id", "target"),
+    [("22352", "9A", "22352123"), ("44408", "6Q8", "444080102"), ("44408", "6Q8", "444085300102")],
+)
+async def test_a_decimal_kwic_target_does_not_fit_a_capital_letter_text(
+    file_id: str, subtext_id: str, target: str
+) -> None:
+    transport = Transport("<html></html>")
+
+    with pytest.raises(CalInputError):
+        await ConcordanceService(CalHttpClient(transport=transport)).kwic_full_context(
+            file_id, target, "H", subtext_id=subtext_id
+        )
+    assert transport.requests == []
+
+
+@pytest.mark.anyio
 async def test_token_analysis_sends_a_capital_letter_coordinate() -> None:
     transport = Transport("<html></html>")
 
@@ -118,6 +147,8 @@ async def test_token_analysis_sends_a_capital_letter_coordinate() -> None:
         ("6Q8", True),
         ("7A", True),
         ("11Q10", True),
+        ("6Q", False),
+        ("6A8", False),
         ("Q8", False),
         ("6QQ8", False),
         ("6q8", False),

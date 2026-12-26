@@ -1549,7 +1549,8 @@ def _parse_id(value: str, name: str) -> str:
 
 def _parse_subtext_id(value: str) -> str:
     if not is_cal_subtext_id(value):
-        raise TextParseError(f"CAL returned an unsupported subtext_id: {value[:40]!r}")
+        shown = value if len(value) <= 40 else f"{value[:40]}…"
+        raise TextParseError(f"CAL returned an unsupported subtext_id: {shown!r}")
     return value
 
 
