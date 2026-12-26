@@ -2356,3 +2356,16 @@ Checked on CAL's live pages.
 - **No lines.** For `file=12200&sub=214` CAL says `NO LINES FOR 12200 214 ARE CURRENTLY STORED`, with a variants link that names the subtext and the script (`sub=214&cset=R&variants=0`). The CPA form has `sub=&cset=C`. That the link repeats file, subtext and script on other text types too is inferred from these pages.
 - **One text of a file.** `showdialectKWIC.php` with `texts=13200202` returns the hits of all texts in 13200 (19 for `)mr V`, from subtexts 202, 222, 223 and 224), and `newconcord.php?text=13200202` is headed `Frequencies of lemmas in text 13200`. The keyed `kwic_api.php` limits its answer to the one text.
 - **A fault on CAL's side.** `getlex.php?coord=1325009&word=4` returns HTTP 500 after its first segment.
+
+## R-135 — CAL-MCP v0.6.1 publication (2026-12-26, #467)
+
+The [release workflow](https://github.com/alexsosn/CAL-MCP/actions/runs/51874215757) passed on `bd91f9d0ff819c3a08ec9430ffb9902fa962edd7`. All 47 live scenarios passed in 46 transport attempts, with a positive token analysis and no 403 or 429. The three keyed live checks passed locally on `6367e9d`; the tagged commit differs from it only in recognizing a no-lines page for subtexts with a letter.
+
+[PyPI](https://pypi.org/project/cal-mcp/0.6.1/) and the [GitHub assets](https://github.com/alexsosn/CAL-MCP/releases/tag/v0.6.1) matched by SHA-256.
+
+- `cal_mcp-0.6.1-py3-none-any.whl` — `8c97f128c5f61fcf7fc37b5cd9f711cc0a195922967d826eaccf9fdd98a4ee18`
+- `cal_mcp-0.6.1.tar.gz` — `98dbe3eb602a3a95bb6f3f15d32e250e3170537a9ff515e2738b557e506f40f6`
+
+An install from PyPI reported 0.6.1. It opened the list 44408 (9 texts), the Zakkur stele (47 lines) and the comments on Tel Dan line 5.
+
+Zenodo archived the release as [10.5281/zenodo.25644942](https://doi.org/10.5281/zenodo.25644942).
