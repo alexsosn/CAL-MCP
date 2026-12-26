@@ -22,10 +22,10 @@ You need Python 3.11 or newer and an internet connection. The commands below use
 **1. Install CAL-MCP** from [PyPI](https://pypi.org/project/cal-mcp/).
 
 ```bash
-python -m pip install "cal-mcp==0.7.0"
+python -m pip install "cal-mcp==0.7.1"
 ```
 
-If pip refuses with an "externally managed environment" error, install it with [pipx](https://pipx.pypa.io/) instead: `pipx install "cal-mcp==0.7.0"`. Check that it worked with `cal-mcp --version`.
+If pip refuses with an "externally managed environment" error, install it with [pipx](https://pipx.pypa.io/) instead: `pipx install "cal-mcp==0.7.1"`. Check that it worked with `cal-mcp --version`.
 
 **Keep CAL-MCP up to date.** We release fixes regularly. In the environment where you installed it, periodically run `python -m pip install --upgrade cal-mcp` (or `pipx upgrade cal-mcp` for pipx), then restart your assistant.
 
@@ -53,7 +53,7 @@ Behind a proxy or a custom certificate authority? See [Installation](https://git
 
 ## What you can do
 
-You don't need to know the tool names: your assistant picks the right ones. They are listed so that you recognise them when your assistant asks permission to use one. Version 0.7.0 has 41 tools.
+You don't need to know the tool names: your assistant picks the right ones. They are listed so that you recognise them when your assistant asks permission to use one. Version 0.7.1 has 41 tools.
 
 | Area | What you can do | Tools |
 | --- | --- | --- |
@@ -96,7 +96,7 @@ For Claude Code and Codex, [Configuration](https://github.com/alexsosn/CAL-MCP/b
 
 ## Versions
 
-The current version is [0.7.0](https://github.com/alexsosn/CAL-MCP/releases/tag/v0.7.0). Text pages take much less room in a conversation, and a misspelled option is refused instead of ignored. You can open the lists of Qumran texts and read Old Aramaic inscriptions such as Zakkur and Sefire with CAL's comments on their lines. With your own CAL API key you can now count or list a word together with its variant entries, also across all of Syriac, and find the places where two or three words stand near one another. You can use pronoun keys from the lexicon in KWIC searches and inspect the Targum Neofiti concordance. You can open a known CAL entry directly, even beyond the first page, and convert pointed West Syriac words to and from CAL code. Already using CAL-MCP? Upgrade with `python -m pip install --upgrade "cal-mcp==0.7.0"`, or `pipx install --force "cal-mcp==0.7.0"` if you installed it with pipx, then restart your assistant. This matters most for older versions: releases before 0.2.2 do not fully follow CAL's Automated Access Policy. The [changelog](https://github.com/alexsosn/CAL-MCP/blob/main/CHANGELOG.md) lists every version.
+The current version is [0.7.1](https://github.com/alexsosn/CAL-MCP/releases/tag/v0.7.1). When an English search finds little, your assistant is now advised to try other words, since CAL may use an older one: "octopus" finds nothing, "polyp" does. Text pages take much less room in a conversation, and a misspelled option is refused instead of ignored. You can open the lists of Qumran texts and read Old Aramaic inscriptions such as Zakkur and Sefire with CAL's comments on their lines. With your own CAL API key you can now count or list a word together with its variant entries, also across all of Syriac, and find the places where two or three words stand near one another. You can use pronoun keys from the lexicon in KWIC searches and inspect the Targum Neofiti concordance. You can open a known CAL entry directly, even beyond the first page, and convert pointed West Syriac words to and from CAL code. Already using CAL-MCP? Upgrade with `python -m pip install --upgrade "cal-mcp==0.7.1"`, or `pipx install --force "cal-mcp==0.7.1"` if you installed it with pipx, then restart your assistant. This matters most for older versions: releases before 0.2.2 do not fully follow CAL's Automated Access Policy. The [changelog](https://github.com/alexsosn/CAL-MCP/blob/main/CHANGELOG.md) lists every version.
 
 ## Documentation
 
