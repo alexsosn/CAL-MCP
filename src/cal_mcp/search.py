@@ -23,6 +23,8 @@ from cal_mcp.lexicon import (
 )
 
 _GLOSS_EMPTY_MARKER = "there are no glosses with the word:"
+# Modern words can match a few unrelated or doubtful glosses (R-138), so short lists get it too.
+_GLOSS_SEARCH_HINT_MAX_MATCHES = 5
 # Gloss-search rows may start with "<CAL key> ⟹" when CAL repeats a lemma behind a redirect
 # (R-062). The legacy "<alias> →" form keeps its earlier alias meaning.
 _GLOSS_REDIRECT_ARROW = "\u27f9"
@@ -130,6 +132,23 @@ class CitationSearchPage:
     hits: tuple[CitationSearchHit, ...]
 
 
+def _gloss_search_hint(*, found: bool, all_glosses: bool) -> str:
+    opening = "Few CAL glosses matched" if found else "No CAL gloss matched"
+    widen = (
+        ""
+        if all_glosses
+        else "first repeat this search with all_glosses=true, because CAL's primary index omits "
+        "some lemmas; then "
+    )
+    return (
+        f"CAL-MCP note: {opening} this search. This is not evidence that the meaning is "
+        "unattested or that the list is complete, because CAL may gloss it with another word. "
+        f"If the meaning you want is missing, {widen}try a synonym, an older or Latin name, or a "
+        "broader word, one search at a time and two or three in all, and tell the user which "
+        "words you chose."
+    )
+
+
 @dataclass(frozen=True, slots=True)
 class GlossSearchResult:
     matches: tuple[GlossSearchMatch, ...]
@@ -137,11 +156,16 @@ class GlossSearchResult:
     provenance: SearchProvenance
 
     def to_dict(self) -> dict[str, object]:
-        return {
+        payload: dict[str, object] = {
             "matches": [_gloss_match_to_dict(item) for item in self.matches],
             "all_glosses": self.all_glosses,
             "provenance": _provenance_to_dict(self.provenance),
         }
+        if len(self.matches) <= _GLOSS_SEARCH_HINT_MAX_MATCHES:
+            payload["search_hint"] = _gloss_search_hint(
+                found=bool(self.matches), all_glosses=self.all_glosses
+            )
+        return payload
 
 
 @dataclass(frozen=True, slots=True)

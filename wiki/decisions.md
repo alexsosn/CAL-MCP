@@ -762,3 +762,9 @@ Validate KWIC headings against the requested scope and the corresponding lexical
 **Text copy.** The SDK writes a successful structured result a second time as indented JSON text. CAL-MCP writes that copy without whitespace. Both copies hold the same data. An error keeps its one readable line.
 
 **Unknown arguments.** The SDK drops arguments a tool does not have and has no setting against it. `CalMCPServer` compares the names with the published schema before the SDK sees them, and sets `additionalProperties: false` in every input schema. The message names the unknown argument (cut to 40 characters, five names at most) and never its value.
+
+## D-046 — The assistant chooses synonyms, not CAL-MCP (#470, 2026-12-26)
+
+CAL often glosses a meaning with an older or broader word (R-138). `cal_gloss_search` says so in its description and, when five rows or fewer match, in `search_hint`. The advice is limited to two or three further searches.
+
+CAL-MCP does not expand a query: a built-in thesaurus knows neither the question nor old dictionary English, and its choices could pass for CAL's. A semantic index would need a local copy of CAL's glosses, which the agreement with CAL excludes. A call with several words was considered and not added, because each word still costs one CAL request.

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- `cal_gloss_search` now tells the assistant to try other English words when CAL may use an older or broader one: `octopus` finds nothing, `polyp` finds it (#470). An answer with five matches or fewer has a new field, `search_hint`, that says so. CAL-MCP still sends one unchanged search per call and adds no synonyms itself.
+
 ## 0.7.0 — 2026-12-26 (shorter text pages, no ignored options)
 
 - A tool refuses an argument it does not have and lists the accepted ones, instead of ignoring it (#456). Calls with stray arguments now fail.

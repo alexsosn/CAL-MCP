@@ -52,6 +52,14 @@ A match can also carry `kwic_variant_hints`: another CAL key under which CAL fil
 
 An ordinary no-match search returns `matches: []`. It is not represented as a parser or network failure.
 
+`search_hint` appears when there are five matches or fewer. It is CAL-MCP's own note, not CAL data. After a search with `all_glosses=false` it first advises repeating the search with `all_glosses=true`.
+
+#### When CAL uses another word
+
+CAL's glosses often use older or broader words than a modern question does. `octopus` finds nothing; `polyp` finds `pwlwpws N`, "sea polyp", among six rows. `vulva` finds nothing and `vagina` one doubtful entry; `pudenda` finds more. A list with matches can miss the main word too: `doctor` finds "horse-doctor" but not `)sy N`, "physician".
+
+CAL-MCP does not choose synonyms. The assistant does, sends each as a separate search, two or three at most, and should say which words it chose. An empty list never shows that a meaning is unattested.
+
 ## `cal_gloss_field`
 
 Search one of CAL's current indexed **Search by Specialized Field** categories. This is a separate CAL workflow from searching the visible word `alchemy`, `medicine`, and so on as an ordinary English gloss.
