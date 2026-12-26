@@ -411,6 +411,10 @@ async def cal_gloss_search(
 
     For text examples, check kwic_variant_hints and cross_reference_from. Gloss matches
     can omit spellings used in texts. Search each evidenced key separately.
+    CAL's glosses often use older or broader words: ``octopus`` finds nothing, ``polyp`` finds
+    it. If a search finds nothing or not the meaning you want, search again with a synonym, an
+    older or Latin name, or a broader word, two or three at most, and tell the user which words
+    you chose. No match does not show that a meaning is unattested.
     Set ``all_glosses`` to include subsidiary CAL glosses as well as primary glosses.
     For English-to-lemma lookup prefer ``all_glosses=true``: CAL's primary index can omit a
     lemma whose displayed gloss starts with the word (``word#`` misses ``mlh N``, "word,

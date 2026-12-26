@@ -23,6 +23,14 @@ from cal_mcp.lexicon import (
 )
 
 _GLOSS_EMPTY_MARKER = "there are no glosses with the word:"
+# Modern words can match a few unrelated or doubtful glosses (R-136), so short lists get it too.
+_GLOSS_SEARCH_HINT_MAX_MATCHES = 5
+_GLOSS_SEARCH_HINT = (
+    "CAL-MCP note: few or no CAL glosses matched. This is not evidence that the meaning is "
+    "unattested or that the list is complete, because CAL may gloss it with another word. "
+    "Try a synonym, an older or Latin name, or a broader word, one search at a time, and tell "
+    "the user which words you chose."
+)
 # Gloss-search rows may start with "<CAL key> ⟹" when CAL repeats a lemma behind a redirect
 # (R-062). The legacy "<alias> →" form keeps its earlier alias meaning.
 _GLOSS_REDIRECT_ARROW = "\u27f9"
@@ -137,11 +145,14 @@ class GlossSearchResult:
     provenance: SearchProvenance
 
     def to_dict(self) -> dict[str, object]:
-        return {
+        payload: dict[str, object] = {
             "matches": [_gloss_match_to_dict(item) for item in self.matches],
             "all_glosses": self.all_glosses,
             "provenance": _provenance_to_dict(self.provenance),
         }
+        if len(self.matches) <= _GLOSS_SEARCH_HINT_MAX_MATCHES:
+            payload["search_hint"] = _GLOSS_SEARCH_HINT
+        return payload
 
 
 @dataclass(frozen=True, slots=True)

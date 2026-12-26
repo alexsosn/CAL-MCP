@@ -2369,3 +2369,24 @@ The [release workflow](https://github.com/alexsosn/CAL-MCP/actions/runs/51874215
 An install from PyPI reported 0.6.1. It opened the list 44408 (9 texts), the Zakkur stele (47 lines) and the comments on Tel Dan line 5.
 
 Zenodo archived the release as [10.5281/zenodo.25644942](https://doi.org/10.5281/zenodo.25644942).
+
+## R-136 — English synonyms in CAL's gloss search (2026-12-26, #470)
+
+Thirty-six single searches with `all_glosses=true`, about eight seconds apart. For the first ten rows the synonyms were fixed before any search. "Rows" counts CAL's rows, relevant or not.
+
+| Word | Rows | Synonyms (rows) | What the synonyms added |
+| --- | --- | --- | --- |
+| octopus | 0 | polyp (6), polypus (0), cuttlefish (2) | `pwlwpws N`, `sgy@rgl) N`, `sgy@brglwhy N` |
+| kidnap | 0 | abduct (0), steal (8) | `gnb V`, `gzl V` |
+| hippopotamus | 1, unrelated | river horse (0), behemoth (1) | `bhmwt N` |
+| doctor | 5, none the usual word | physician (9), healer (6) | `)sy N` |
+| cancer | 3 | tumor (15), ulcer (10) | related words |
+| homeless | 3 | wanderer (5), vagrant (2) | related words |
+| diarrhea | 9 | flux (4), bowels (11) | related words |
+| eclipse | 15 | darken (13), obscure (18) | related words |
+| pregnant | 19 | conceive (9), with child (0) | `hry V` |
+| prostitute | 24 | harlot (3), whore (4) | related words |
+| vulva | 0 | pudenda (8), genitals (9), womb (25) | `byt@twrp N`, `sb) N`, `mbrkh#2 N` |
+| vagina | 1, marked `(??)` | the same | the same |
+
+Two or three synonyms were enough where the first word failed. A list of words in one call would save calls but not CAL requests, so it is not added. Five rows is a cut-off chosen from this small table: it covers every case here where the first word missed the usual lemma. Whether assistants follow the hint has not been measured.

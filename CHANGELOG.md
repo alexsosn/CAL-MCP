@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- `cal_gloss_search` now tells the assistant to try other English words when CAL may use an older or broader one: `octopus` finds nothing, `polyp` finds it (#470). An answer with five matches or fewer has a new field, `search_hint`, that says so. CAL-MCP still sends one unchanged search per call and adds no synonyms itself.
+
 ## 0.6.1 — 2026-12-26 (Qumran lists and Old Aramaic inscriptions)
 
 - `cal_text_catalogue` opens the Qumran lists again. Two texts there, 6QGiants (`6Q8`) and column 7A of the Job Targum (`7A`), have a capital letter in their identifiers, and one of them made the whole list fail (#458). Their pages and word analyses open too.
