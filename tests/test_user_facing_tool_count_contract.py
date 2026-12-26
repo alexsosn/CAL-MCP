@@ -36,10 +36,11 @@ def test_user_facing_versioned_tool_counts_match_both_manifests() -> None:
     ):
         content = _read(path)
         # The count must refer to the release, not an unrelated nearby number.
-        assert re.search(r"0\.6\.0[\s\S]{0,60}\b41 tools\b", content), path
+        assert re.search(r"0\.6\.1[\s\S]{0,60}\b41 tools\b", content), path
 
     changelog = _read("CHANGELOG.md")
     for version, count in (
+        ("0.6.1", "41"),
         ("0.6.0", "41"),
         ("0.5.3", "39"),
         ("0.5.2", "39"),
