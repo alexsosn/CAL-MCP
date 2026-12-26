@@ -15,7 +15,7 @@ from cal_mcp.concordance import (
     ConcordanceService,
     parse_kwic_full_context_page,
 )
-from cal_mcp.errors import CalInputError
+from cal_mcp.errors import CalRejectedInputError
 from cal_mcp.texts import TextParseError, parse_text_line_comments_page, parse_text_page
 
 ROOT = "https://cal.huc.edu/"
@@ -100,12 +100,16 @@ def test_a_decimal_line_of_another_text_is_refused_beside_face_coordinates() -> 
         _parse_page(_page_body(ROWS[0], _row("1320021605", "x", "ee")))
 
 
-def _context(*rows: str, charset: str = "R"):
-    path = f"get_a_kwicchapter.php?file=13200&sub=202&cset={charset}&target=13200202a05"
-    body = (
+def _context_body(*rows: str) -> str:
+    return (
         '<center><a href="get_file_info.php?coord=13200202" target="info">13200: Zak</a>'
         f"</center>{_table(*rows)}"
     )
+
+
+def _context(*rows: str, charset: str = "R"):
+    path = f"get_a_kwicchapter.php?file=13200&sub=202&cset={charset}&target=13200202a05"
+    body = _context_body(*rows)
     return parse_kwic_full_context_page(
         _response(body, path),
         requested_file_id="13200",
@@ -122,6 +126,22 @@ def test_full_context_reports_empty_word_slots(charset: str) -> None:
     assert [line.empty_word_indexes for line in lines] == [(), (0,), ()]
     assert lines[1].text == "cc"
     assert [token.word_index for token in lines[1].tokens] == [1]
+
+
+@pytest.mark.anyio
+async def test_full_context_result_lists_empty_word_slots() -> None:
+    path = "get_a_kwicchapter.php?file=13200&sub=202&cset=R&target=13200202a05"
+    client = CalHttpClient(transport=_Static(_context_body(*ROWS), path))
+    try:
+        result = await ConcordanceService(client).kwic_full_context(
+            "13200", "13200202a05", "R", subtext_id="202"
+        )
+    finally:
+        await client.aclose()
+
+    lines = result.to_dict()["lines"]
+    assert isinstance(lines, list)
+    assert [line["empty_word_indexes"] for line in lines] == [[], [0], []]
 
 
 def test_full_context_keeps_a_row_of_empty_slots() -> None:
@@ -253,14 +273,15 @@ def test_a_no_lines_page_for_something_else_is_refused(body: str) -> None:
 
 
 class _Static:
-    def __init__(self, body: str) -> None:
+    def __init__(self, body: str, path: str | None = None) -> None:
         self.body = body
+        self.path = path
         self.requests: list[CalRequest] = []
 
     async def __call__(self, request: CalRequest, config: CalClientConfig) -> CalResponse:
         del config
         self.requests.append(request)
-        return _response(self.body, request.path)
+        return _response(self.body, self.path or request.path)
 
 
 CONCORDANCE = (
@@ -281,7 +302,7 @@ async def _concordance(text_id: str, answered: str):
 
 @pytest.mark.anyio
 async def test_concordance_names_the_whole_file_cal_answered_for() -> None:
-    with pytest.raises(CalInputError, match="whole file 13200"):
+    with pytest.raises(CalRejectedInputError, match="whole file 13200"):
         await _concordance("13200202", "13200")
 
 
@@ -293,14 +314,16 @@ async def test_concordance_for_an_unrelated_text_is_still_drift(answered: str) -
 
 
 KWIC = (
-    "<table><tr><td>202.a:12</td><td>x "
-    '<a href="get_a_kwicchapter.php?file={file}&sub=202&cset=R&target={file}202a12">y</a> z'
-    "</td></tr></table><p>1 total for 1 text</p>"
+    "<body>Looking for )mr V in dialect {scope}<br><hr>"
+    '<span class="mono"><b>{file}:</b><br>{file}202a11 aa bb<br>'
+    '<a href="/get_a_kwicchapter.php?file={file}&sub=202&cset=R&target={file}202a12">'
+    "{file}202a12</a> cc &nbsp;<b>dd</b> ee<br>{file}202a13 ff<br></span>"
+    "<hr>total examples: 1<br></body>"
 )
 
 
 async def _kwic(text_ids: list[str], file: str):
-    client = CalHttpClient(transport=_Static(KWIC.format(file=file)))
+    client = CalHttpClient(transport=_Static(KWIC.format(file=file, scope=" ".join(text_ids))))
     try:
         return await ConcordanceService(client).kwic_texts(")mr V", text_ids)
     finally:
@@ -309,7 +332,7 @@ async def _kwic(text_ids: list[str], file: str):
 
 @pytest.mark.anyio
 async def test_kwic_names_the_whole_file_cal_answered_for() -> None:
-    with pytest.raises(CalInputError, match="whole file 13200"):
+    with pytest.raises(CalRejectedInputError, match="whole file 13200"):
         await _kwic(["13200202"], "13200")
 
 

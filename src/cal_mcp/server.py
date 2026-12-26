@@ -705,6 +705,9 @@ async def cal_text_concordance(
 ) -> dict[str, object]:
     """Return CAL's ordered lemma-frequency index for one explicit text.
 
+    ``text_id`` is a CAL text number such as ``13200``. CAL indexes a file that holds
+    several texts as a whole; an ID that adds a subtext (``13200202``) is refused with that
+    explanation.
     For spaced l_ keys use the returned kwic_url, not the two-part KWIC form.
     ``script`` only sets the script of each row's ``kwic_url``: ``semitic`` (default) and
     ``syriac`` request Syriac letters, ``hebrew`` Hebrew script, ``cal_code`` CAL code in Roman
@@ -738,6 +741,9 @@ async def cal_kwic_texts(
 ) -> dict[str, object]:
     """Return ordered CAL KWIC hits for one lemma key in 1-8 explicit texts.
 
+    ``text_ids`` are CAL text numbers such as ``13200``. CAL searches a file that holds
+    several texts as a whole, and each hit names its ``subtext_id``; an ID that adds a subtext
+    (``13200202``) is refused with that explanation. ``cal_kwic_api`` can search one.
     Submit lexical keys unchanged. CAL may display R as P or X as a. Zero hits do not
     prove absence. Check kwic_variant_hints and token analyzed_lemma_key separately.
     Duplicate CAL hits remain duplicated and ordered; each hit's ``target_text`` is the

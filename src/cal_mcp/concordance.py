@@ -9,7 +9,7 @@ from html.parser import HTMLParser
 from urllib.parse import parse_qs, urljoin, urlsplit
 
 from cal_mcp.client import CalHttpClient, CalRequest, CalResponse
-from cal_mcp.errors import CalInputError, CalParseError
+from cal_mcp.errors import CalInputError, CalParseError, CalRejectedInputError
 from cal_mcp.identifiers import is_cal_subtext_id
 from cal_mcp.lemma_key import _UndocumentedCapitalKeyError
 from cal_mcp.lemma_key import validate_lemma_key as _validate_lemma_key
@@ -431,7 +431,7 @@ def _reject_part_of_file(requested_ids: Sequence[str], answered_ids: set[str]) -
     for requested in requested_ids:
         for answered in answered_ids.difference(requested_ids):
             if len(answered) == _FILE_ID_LENGTH and requested.startswith(answered):
-                raise CalInputError(
+                raise CalRejectedInputError(
                     f"CAL answers this request for the whole file {answered}, not for the one "
                     f"text {requested}. Use {answered}; each KWIC hit names its subtext_id. "
                     "cal_kwic_api can search the one text."
@@ -2095,6 +2095,7 @@ def _text_line_to_dict(item: TextLine) -> dict[str, object]:
         "text": item.text,
         "tokens": [_text_token_to_dict(token) for token in item.tokens],
         "comment_url": item.comment_url,
+        "empty_word_indexes": list(item.empty_word_indexes),
     }
 
 

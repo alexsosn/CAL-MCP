@@ -74,7 +74,7 @@ heading with every `+` of the key written as `T`; a heading that drops the
 
 These are the script names `cal_text_page` uses, apart from the older `semitic` and `transliteration`.
 
-`text_id` must be an explicit decimal CAL text identifier. Each valid explicit operation submits at most one new logical CAL request to the shared client. To inspect a lemma in context, pass the row's `lemma_key` and explicit text IDs to `cal_kwic_texts` in another call.
+`text_id` must be an explicit decimal CAL text identifier. CAL indexes a file that holds several texts, such as `13200`, as a whole. An identifier that adds a subtext (`13200202`) is refused with an explanation, because CAL would answer with the counts of the whole file; `cal_kwic_texts` treats it the same way. `cal_kwic_api` can search one text of a file. Each valid explicit operation submits at most one new logical CAL request to the shared client. To inspect a lemma in context, pass the row's `lemma_key` and explicit text IDs to `cal_kwic_texts` in another call.
 
 ## From English glosses to examples in a text
 
@@ -289,13 +289,13 @@ A cache miss submits exactly one logical request to CAL's target-centered contex
 - `status: "found"` with ordered full-context `lines`; or
 - `status: "not_found"` and an empty `lines` array when CAL explicitly reports the requested target coordinate as absent;
 - the requested `file_id`, optional `subtext_id`, `target_coordinate`, and `charset`;
-- per line: machine `coordinate`, rendered `display_coordinate`, rendered text, ordered lexical `tokens`, and optional CAL `comment_url`;
+- per line: machine `coordinate`, rendered `display_coordinate`, rendered text, ordered lexical `tokens`, optional CAL `comment_url`, and `empty_word_indexes` (see below);
 - per token: coordinate, zero-based word index as CAL returned it, rendered token text, and validated CAL lexical URL;
 - CAL provenance and retrieval time.
 
 For `found`, the requested target coordinate must appear in exactly one parsed line. The parser also verifies that the response route and selectors match the request, that the page identifies the requested CAL file, and that lexical/comment links remain on the expected CAL routes with consistent coordinates. A mismatched or contradictory page fails closed as `ConcordanceParseError`. Linked scholarly-text cells may contain only CAL's observed link/span/`<cal-variant>` structure: non-whitespace text outside lexical anchors or an unknown element fails closed rather than being flattened or dropped. Preserved lexical and comment URLs must point to the exact CAL-root `getlex.php`, `bablex.php`, or `comment.php` endpoint with no fragment; a same-origin nested lookalike path is rejected.
 
-CAL can append an empty lexical anchor after the last visible token on a Hebrew or Mandaic full-context row. The full-context parser accepts one terminal empty anchor with the next word index for `H` and `M` and returns the visible tokens.
+CAL leaves empty word slots in some rows: after the last word in Hebrew and Mandaic script, and inside or at the start of a row in some fragmentary texts. They are listed in `empty_word_indexes`, as on text pages, and are not tokens. On Babylonian Talmud rows only one slot, after the last word in Hebrew script, is accepted.
 
 Some Mandaic context pages contain plain lines with `tokens: []`. The marked target line carries the requested coordinate when its displayed number matches the file-relative part of the CAL target. Other plain lines carry a machine coordinate only when CAL provides a matching comment link. See [R-099](../../research.md#r-099--mandaic-kwic-returns-m-links-and-two-context-layouts-2026-12-03-380).
 
