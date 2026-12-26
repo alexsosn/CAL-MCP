@@ -25,6 +25,8 @@ _ALPHANUMERIC_COORDINATE_RE = re.compile(r"^[0-9]+[0-9A-Za-z]*$")
 _MAX_COORDINATE_LENGTH = 32
 _NO_DATA_GLOSS_PREFIX = "no data found for "
 _FREQUENCY_MARKER_RE = re.compile(r"^Frequencies of lemmas in text ([0-9]+)$", re.IGNORECASE)
+# Length of the CAL file identifiers that hold several texts, such as 13200.
+_FILE_ID_LENGTH = 5
 _TEXT_NO_DATA_RE = re.compile(r"^no data found for ([0-9]+)$")
 _FREQUENCY_RE = re.compile(r"^([0-9]+)\s*:")
 _INLINE_FREQUENCY_PREFIX_RE = re.compile(r"^([0-9]+)\s*:\s*\.*$")
@@ -423,6 +425,19 @@ class _DialectSelectorParser(HTMLParser):
             self._option.parts.append(data)
 
 
+def _reject_part_of_file(requested_ids: Sequence[str], answered_ids: set[str]) -> None:
+    """Explain CAL's answer for a whole file when one of its texts was requested (R-134)."""
+
+    for requested in requested_ids:
+        for answered in answered_ids.difference(requested_ids):
+            if len(answered) == _FILE_ID_LENGTH and requested.startswith(answered):
+                raise CalInputError(
+                    f"CAL answers this request for the whole file {answered}, not for the one "
+                    f"text {requested}. Use {answered}; each KWIC hit names its subtext_id. "
+                    "cal_kwic_api can search the one text."
+                )
+
+
 def parse_text_concordance_page(
     response: CalResponse,
     *,
@@ -433,6 +448,8 @@ def parse_text_concordance_page(
     markers = [
         match for line in lines if (match := _FREQUENCY_MARKER_RE.fullmatch(line.text)) is not None
     ]
+    if len(markers) == 1:
+        _reject_part_of_file((requested_text_id,), {markers[0].group(1)})
     if len(markers) != 1 or markers[0].group(1) != requested_text_id:
         raise ConcordanceParseError("CAL text concordance marker does not match the request")
 
@@ -766,6 +783,7 @@ def parse_kwic_result(
     if scope_kind is KwicScopeKind.TEXTS:
         hit_files = {hit.file_id for hit in hits}
         requested = set(scope_ids)
+        _reject_part_of_file(scope_ids, hit_files)
         if not hit_files.issubset(requested):
             raise ConcordanceParseError("CAL text-scoped KWIC returned an unrequested text")
         if hit_files.intersection(empty_scope_ids):
@@ -1176,9 +1194,10 @@ def _parse_full_context_row(
     if len(coordinates) != 1:
         raise ConcordanceParseError("CAL full-context row mixes lexical coordinates")
     coordinate = next(iter(coordinates))
-    empty_positions = [index for index, item in enumerate(parsed_tokens) if not item[2]]
-    if empty_positions:
-        if requested_charset not in {"H", "M"} or empty_positions != [len(parsed_tokens) - 1]:
+    empty_word_indexes = tuple(item[1] for item in parsed_tokens if not item[2])
+    if empty_word_indexes and _full_context_lexical_endpoint(row.cells[1].links[0]) == "bablex.php":
+        # On Babylonian Talmud rows only Hebrew script has a slot, after the last word (R-108).
+        if requested_charset not in {"H", "M"} or any(not item[2] for item in parsed_tokens[:-1]):
             raise ConcordanceParseError(
                 "CAL full-context row has an unsupported empty lexical anchor"
             )
@@ -1186,9 +1205,12 @@ def _parse_full_context_row(
             raise ConcordanceParseError("CAL full-context empty anchor lacks a preceding token")
         if parsed_tokens[-1][1] != parsed_tokens[-2][1] + 1:
             raise ConcordanceParseError("CAL full-context empty anchor is not the next word index")
-        parsed_tokens = parsed_tokens[:-1]
-    if not parsed_tokens or any(not item[2] for item in parsed_tokens):
-        raise ConcordanceParseError("CAL full-context row has no visible lexical tokens")
+    parsed_tokens = [item for item in parsed_tokens if item[2]]
+    rendered_word_indexes = {item[1] for item in parsed_tokens}
+    if len(set(empty_word_indexes)) != len(
+        empty_word_indexes
+    ) or rendered_word_indexes.intersection(empty_word_indexes):
+        raise ConcordanceParseError("CAL full-context empty word index is not unique in its row")
 
     coordinate_cell, text_cell = row.cells
     comment_links = [link for link in coordinate_cell.links if _is_path(link.href, "comment.php")]
@@ -1215,7 +1237,7 @@ def _parse_full_context_row(
             "CAL full-context text row has loose text between lexical links"
         )
     rendered_text = text_cell.text
-    if not rendered_text:
+    if not rendered_text and parsed_tokens:
         raise ConcordanceParseError("CAL full-context text row has no rendered text")
     tokens = tuple(
         TextToken(
@@ -1232,6 +1254,7 @@ def _parse_full_context_row(
         text=rendered_text,
         tokens=tokens,
         comment_url=comment_url,
+        empty_word_indexes=empty_word_indexes,
     )
 
 
