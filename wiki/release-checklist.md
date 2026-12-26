@@ -1,6 +1,10 @@
 # CAL-MCP v0.7.1 release checklist
 
+**Release record, 2026-12-26: v0.7.1 published.** Annotated tag [v0.7.1](https://github.com/alexsosn/CAL-MCP/releases/tag/v0.7.1) points to `3c8e11e53574a1ad34483922a8a86c4bb0b92cc8` (PR #473). [Main CI](https://github.com/alexsosn/CAL-MCP/actions/runs/51974898660) and the [release workflow](https://github.com/alexsosn/CAL-MCP/actions/runs/51975066115) passed. The installed wheel passed the keyless and script checks without a CAL request and 47/47 scenarios in 46 CAL transport attempts. [PyPI](https://pypi.org/project/cal-mcp/0.7.1/) and GitHub published identical distributions. Zenodo archived the release as [10.5281/zenodo.25663230](https://doi.org/10.5281/zenodo.25663230). See R-139.
+
 **Preparation, 2026-12-26: v0.7.1.** `cal_gloss_search` advises other English words when a search finds little (#470, D-046). The 41 tools and the 51-case gate are unchanged. Verify publication separately after tagging.
+
+**Previous release record, 2026-12-26: v0.7.0 published.** Annotated tag [v0.7.0](https://github.com/alexsosn/CAL-MCP/releases/tag/v0.7.0) points to `e80b646633b94099806e56f7f0a333b8102e80f7` (PR #471). [Main CI](https://github.com/alexsosn/CAL-MCP/actions/runs/51952047384) and the [release workflow](https://github.com/alexsosn/CAL-MCP/actions/runs/51952256982) passed. The installed wheel passed the keyless and script checks without a CAL request and 47/47 scenarios in 46 CAL transport attempts. [PyPI](https://pypi.org/project/cal-mcp/0.7.0/) and GitHub published identical distributions. Zenodo archived the release as [10.5281/zenodo.25658598](https://doi.org/10.5281/zenodo.25658598). See R-139.
 
 **Preparation, 2026-12-26: v0.7.0.** Shortens `cal_text_page` (#460, D-045), refuses unknown arguments (#456) and explains dialect codes, marks and text names (#459). The 41 tools and the 51-case gate are unchanged. Verify publication separately after tagging.
 

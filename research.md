@@ -2403,3 +2403,18 @@ Thirty-six single searches with `all_glosses=true`, about nine seconds apart. Fo
 | vagina | 1, marked `(??)` | the same | the same |
 
 Two or three synonyms were enough where the first word failed. A list of words in one call would save calls but not CAL requests, so it is not added. Five rows is a cut-off chosen from this small table: it covers the six words that, in our judgement, missed the usual lemma (octopus, kidnap, hippopotamus, doctor, vulva, vagina). Whether assistants follow the hint has not been measured.
+
+## R-139 — CAL-MCP v0.7.0 and v0.7.1 publication (2026-12-26, #471, #473)
+
+The release workflows passed for [0.7.0](https://github.com/alexsosn/CAL-MCP/actions/runs/51952256982) on `e80b646633b94099806e56f7f0a333b8102e80f7` and for [0.7.1](https://github.com/alexsosn/CAL-MCP/actions/runs/51975066115) on `3c8e11e53574a1ad34483922a8a86c4bb0b92cc8`. In each, all 47 live scenarios passed in 46 transport attempts, with a positive token analysis and no 403 or 429. The three keyed live checks passed locally before each tag.
+
+PyPI and the GitHub assets matched by SHA-256.
+
+- `cal_mcp-0.7.0-py3-none-any.whl` — `3ff7b6e1815c9e8b76074ef7f6c28c6d242f13cdc00a6ab64c8969b16ddadbd0`
+- `cal_mcp-0.7.0.tar.gz` — `47ede80c3b363f5146494438561c5e606c7938288bed8dc360d59371c0834f41`
+- `cal_mcp-0.7.1-py3-none-any.whl` — `ab8c5e7809b7588fdb8f7c69d0a950842cef793ae20b467676484bb770d44aec`
+- `cal_mcp-0.7.1.tar.gz` — `40c58100d63e024f1213870637beed56d71a9b9b70ad3ee53138fd375c09e0d3`
+
+Installs from PyPI listed 41 tools. The installed 0.7.1 returned `search_hint` for `octopus` and `vulva`, which match no CAL gloss.
+
+Zenodo archived the releases as [10.5281/zenodo.25658598](https://doi.org/10.5281/zenodo.25658598) and [10.5281/zenodo.25663230](https://doi.org/10.5281/zenodo.25663230).
