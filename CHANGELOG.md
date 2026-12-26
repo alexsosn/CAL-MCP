@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.6.1 — 2026-12-26 (Qumran lists and Old Aramaic inscriptions)
 
 - `cal_text_catalogue` opens the Qumran lists again. Two texts there, 6QGiants (`6Q8`) and column 7A of the Job Targum (`7A`), have a capital letter in their identifiers, and one of them made the whole list fail (#458). Their pages and word analyses open too.
 - When CAL lists a text under an identifier CAL-MCP does not know, the error now names it.
@@ -8,6 +8,7 @@
 - `cal_text_line_comments` reads romanized lines with no uncertain reading or with several; before, it read only lines with exactly one (#463).
 - `cal_text_page` answers `not_found` for a listed text that CAL holds no lines for, such as Panamuwa (#464).
 - `cal_text_concordance` and `cal_kwic_texts` explain that CAL answers for the whole file when you ask for one of its texts (`13200202`), and name the number to use (#465).
+- There are still 41 tools. Lines in `cal_kwic_full_context` have the new field `empty_word_indexes`; all other inputs and outputs keep their form.
 
 ## 0.6.0 — 2026-12-25 (searching all forms of a word, and words near one another)
 

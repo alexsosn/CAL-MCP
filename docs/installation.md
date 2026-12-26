@@ -1,6 +1,6 @@
 # Installation
 
-The current release is [v0.6.0](https://github.com/alexsosn/CAL-MCP/releases/tag/v0.6.0), with 41 tools, published on [PyPI](https://pypi.org/project/cal-mcp/0.6.0/). The [changelog](../CHANGELOG.md) lists what each version added.
+The current release is [v0.6.1](https://github.com/alexsosn/CAL-MCP/releases/tag/v0.6.1), with 41 tools, published on [PyPI](https://pypi.org/project/cal-mcp/0.6.1/). The [changelog](../CHANGELOG.md) lists what each version added.
 
 ## Requirements
 
@@ -14,20 +14,20 @@ Installing or starting CAL-MCP does not contact CAL.
 Install the exact current release:
 
 ```bash
-python -m pip install "cal-mcp==0.6.0"
+python -m pip install "cal-mcp==0.6.1"
 ```
 
-If pip refuses with an "externally managed environment" error, install it with [pipx](https://pipx.pypa.io/) instead: `pipx install "cal-mcp==0.6.0"`.
+If pip refuses with an "externally managed environment" error, install it with [pipx](https://pipx.pypa.io/) instead: `pipx install "cal-mcp==0.6.1"`.
 
 Do not use a release before 0.2.2: earlier releases do not fully follow CAL's published [Automated Access Policy](https://cal.huc.edu/automated-access.html). If you must stay on one, make one call at a time, leave at least 10 seconds between the end of one word-analysis, KWIC or concordance call and the start of the next, and stop after any HTTP 403 or 429.
 
 **On a Mac with an Intel processor**, the newest versions of `cryptography`, a library CAL-MCP's MCP SDK depends on, have no ready-made package. The installation then tries to compile it and fails unless Rust is installed. Without Rust, install the last series that has one:
 
 ```bash
-python -m pip install "cal-mcp==0.6.0" "cryptography<49"
+python -m pip install "cal-mcp==0.6.1" "cryptography<49"
 ```
 
-With pipx: `pipx install "cal-mcp==0.6.0" --preinstall "cryptography<49"`.
+With pipx: `pipx install "cal-mcp==0.6.1" --preinstall "cryptography<49"`.
 
 That series no longer gets the newest fixes, so prefer a newer version where you can.
 
@@ -56,7 +56,7 @@ Desktop apps often cannot find commands installed by pip. If the client reports 
 To check the installation without starting the server:
 
 ```bash
-cal-mcp --version   # prints "cal-mcp 0.6.0" and exits
+cal-mcp --version   # prints "cal-mcp 0.6.1" and exits
 cal-mcp --help      # prints usage and exits
 ```
 

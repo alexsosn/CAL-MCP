@@ -282,7 +282,15 @@ def test_a_listed_text_without_lines_is_not_found() -> None:
 
 @pytest.mark.parametrize(
     ("file_id", "subtext_id", "cset"),
-    [("55001", "002", "C"), ("74410", "001", "M"), ("99999", None, "R"), ("55002", None, "C")],
+    [
+        ("55001", "002", "C"),
+        ("74410", "001", "M"),
+        ("99999", None, "R"),
+        ("55002", None, "C"),
+        ("55000", "01001a", "C"),
+        ("44408", "6Q8", "R"),
+        ("74421", "col", "M"),
+    ],
 )
 def test_no_lines_is_not_found_for_every_kind_of_text(
     file_id: str, subtext_id: str | None, cset: str
