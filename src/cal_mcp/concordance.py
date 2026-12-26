@@ -1912,8 +1912,11 @@ def _is_kwic_coordinate(value: str, *, file_id: str, subtext_id: str | None) -> 
     if len(value) > _MAX_COORDINATE_LENGTH:
         return False
     if _ID_RE.fullmatch(value) is not None:
-        # D-016 subtexts keep their decimal targets; a D-023 letter subtext cannot have one.
-        return subtext_id is None or is_cal_subtext_id(subtext_id)
+        # D-016 subtexts keep their decimal targets; a D-023 letter subtext cannot have one,
+        # not even a Qumran one that the shared grammar knows (6Q8, R-133).
+        return subtext_id is None or (
+            is_cal_subtext_id(subtext_id) and subtext_id == subtext_id.lower()
+        )
     prefix = file_id + (subtext_id or "")
     return (
         _ALPHANUMERIC_COORDINATE_RE.fullmatch(value) is not None

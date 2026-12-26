@@ -20,7 +20,7 @@ CAL-MCP preserves `file_id` as a string of decimal digits. It is not converted t
 
 An optional CAL navigation identifier used when one file has explicitly selectable subtexts/sections in the current text interfaces.
 
-It is preserved as an opaque string in CAL's currently observed subtext grammar: one or more decimal digits with an optional single lowercase ASCII letter suffix. Most current values are decimal (for example `001` or `112`); Christian Palestinian Aramaic currently uses values such as `01001a`. CAL-MCP preserves leading zeroes and the suffix exactly and does not infer a subtext identifier from a chapter label or from the file identifier.
+It is preserved as an opaque string in CAL's currently observed subtext grammar: one or more decimal digits with an optional single lowercase ASCII letter suffix. Most current values are decimal (for example `001` or `112`); Christian Palestinian Aramaic currently uses values such as `01001a`. Two Qumran texts also have a capital letter: `6Q8` in file `44408` and `7A` in file `44001`. CAL-MCP preserves leading zeroes and the suffix exactly and does not infer a subtext identifier from a chapter label or from the file identifier.
 
 ### `category_id`
 
@@ -32,7 +32,7 @@ CAL-MCP does not recursively enumerate category identifiers or assume that they 
 
 The CAL text browser links words and line comments using machine coordinates such as those present in `bablex.php?coord=...`, `getlex.php?coord=...`, and `comment.php?coord=...` links. CAL-MCP preserves that explicit coordinate as a string.
 
-Most observed machine coordinates are decimal. Current Christian Palestinian Aramaic pages embed the lowercase subtext suffix inside the coordinate, for example `5500001001a019001`. That remains the shared generic non-decimal grammar. Current Mandaic also exposes narrowly scoped special families outside that generic grammar. Direct file `74425` may end its decimal tail with one or two lowercase ASCII letters; direct file `74429` may use one trailing lowercase letter or the observed uppercase `A` + decimal series such as `74429A01`; and the exact subdivided text `74421/col` uses `74421col` followed by a non-empty decimal tail such as `74421col13614`. These extensions are recognized only for the exact file or file/subtext identity that produced them; they do not create a general alphanumeric-coordinate grammar. On suffix-bearing text pages the coordinate must also begin with that page's exact `file_id + subtext_id` prefix.
+Most observed machine coordinates are decimal. Current Christian Palestinian Aramaic pages embed the lowercase subtext suffix inside the coordinate, for example `5500001001a019001`. The two Qumran texts with a capital letter do the same (`444086Q80102`, `440017A012301`); such coordinates are accepted only in files `44000` to `44999`. That remains the shared generic non-decimal grammar. Current Mandaic also exposes narrowly scoped special families outside that generic grammar. Direct file `74425` may end its decimal tail with one or two lowercase ASCII letters; direct file `74429` may use one trailing lowercase letter or the observed uppercase `A` + decimal series such as `74429A01`; and the exact subdivided text `74421/col` uses `74421col` followed by a non-empty decimal tail such as `74421col13614`. These extensions are recognized only for the exact file or file/subtext identity that produced them; they do not create a general alphanumeric-coordinate grammar. On suffix-bearing text pages the coordinate must also begin with that page's exact `file_id + subtext_id` prefix.
 
 A machine coordinate is different from the human-readable `display_coordinate`. CAL-MCP does not decode its components into an undocumented local coordinate scheme and does not synthesize or normalize a coordinate when CAL does not render one.
 
@@ -60,7 +60,7 @@ A page number is therefore an adapter navigation value, not a persistent identif
 
 ## Preservation and validation
 
-For opaque identifiers, CAL-MCP validates only the representation observed on the relevant current CAL surface. `file_id` and `category_id` remain decimal-only; ordinary/CPA `subtext_id` accepts decimal digits plus an optional single lowercase ASCII letter suffix, with the separately documented Mandaic `col` exception; text/token machine coordinates use the shared decimal / one-embedded-lowercase-letter grammar plus only the exact researched Mandaic families `74425...`, `74429...`, and `74421col[0-9]+` described above.
+For opaque identifiers, CAL-MCP validates only the representation observed on the relevant current CAL surface. `file_id` and `category_id` remain decimal-only; ordinary/CPA `subtext_id` accepts decimal digits plus an optional single lowercase ASCII letter suffix, or the capital-letter form of the two Qumran texts, with the separately documented Mandaic `col` exception; text/token machine coordinates use the shared decimal / one-embedded-lowercase-letter grammar plus only the exact researched Mandaic families `74425...`, `74429...`, and `74421col[0-9]+` described above.
 
 CAL-MCP:
 

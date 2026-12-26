@@ -2332,3 +2332,16 @@ The [release workflow](https://github.com/alexsosn/CAL-MCP/actions/runs/51854839
 An install from PyPI reported 0.6.0 with 41 tools, and `cal_colloc_api` found the one match for `mlk N` with `swsy N` or `rk$ N` within 30 words in Targum Neofiti.
 
 Zenodo archived the release as [10.5281/zenodo.25642636](https://doi.org/10.5281/zenodo.25642636), the first record with the author's ORCID.
+
+## R-133 — Capital letters in two Qumran identifiers (2026-12-26, #458)
+
+The lists [`subtext=44408`](https://cal.huc.edu/showsubtexts.php?subtext=44408) and [`subtext=44`](https://cal.huc.edu/showsubtexts.php?subtext=44) hold two identifiers with a capital letter. Every other identifier on both pages is digits, with at most one lowercase letter at the end.
+
+| File | Identifier | Title | Line coordinates |
+| --- | --- | --- | --- |
+| 44408 | `6Q8` | 6QGiants | `444086Q80102`, `444086Q82603` |
+| 44001 | `7A` | 11QtgJob column 07A | `440017A012301`, `440017A042303` |
+
+A coordinate is the file, the identifier and digits, as elsewhere. CAL-MCP accepts one or two digits followed either by one capital letter other than Q (`7A`) or by Q and one to three digits (`6Q8`). A bare `6Q` is refused, because CAL matches decimal selectors as prefixes and may do the same here. Coordinates of this form are accepted only in files 44000 to 44999; if CAL lists such an identifier in another file, the list opens but the text page fails with an error. Any other identifier still fails, and the error names it.
+
+A coordinate does not show where the identifier ends: `444086Q800102` could belong to `6Q8` or to a future `6Q80`. The page's file-information link, which names the identifier exactly, decides which text the page shows. KWIC targets for these texts must carry the letter; a decimal target beside a capital-letter identifier is refused, as before (D-023).

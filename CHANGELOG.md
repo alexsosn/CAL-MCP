@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- `cal_text_catalogue` opens the Qumran lists again. Two texts there, 6QGiants (`6Q8`) and column 7A of the Job Targum (`7A`), have a capital letter in their identifiers, and one of them made the whole list fail (#458). Their pages and word analyses open too.
+- When CAL lists a text under an identifier CAL-MCP does not know, the error now names it.
+
 ## 0.6.0 — 2026-12-25 (searching all forms of a word, and words near one another)
 
 - `cal_kwic_api` searches a lemma, together with the lexicon entries that cross-refer to it, through CAL's JSON API: in one dialect, all Syriac, all Jewish Babylonian Aramaic, or one to eight texts (#448). It returns totals only, or 100 occurrences per page. It needs your own CAL API key, with CAL's `kwic` endpoint opened for it.

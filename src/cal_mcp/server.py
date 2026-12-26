@@ -544,7 +544,7 @@ async def cal_text_page(
     Public page numbers are one-based. CAL's unbounded ``show all`` navigation is not
     exposed; moving to another page requires another explicit tool call. Pass
     ``subtext_id`` exactly as CAL returned it, including leading zeroes and an optional
-    single lowercase suffix (for example CPA ``01001a``). Known current CPA direct files
+    letter (for example CPA ``01001a`` or Qumran ``6Q8``). Known current CPA direct files
     reject a subtext and known CPA subdivided files require one. Decimal subtext selectors can
     be prefix-matched by CAL, so a shortened value can return several subtexts under the first
     one's label. Linked rows keep their token coordinate. Current plain/unlemmatized rows have
@@ -581,9 +581,10 @@ async def cal_text_information(
     """Retrieve CAL's explicit Text Information metadata for one text or subtext.
 
     Metadata is returned as CAL's ordered free-form text rather than inferred bibliographic
-    fields. Optional ``subtext_id`` accepts CAL's current digits-plus-optional-single-lowercase-
-    suffix grammar and is preserved exactly. One explicit call submits at most one new logical CAL
-    request and follows no metadata links. A completed cache hit performs no new upstream I/O.
+    fields. Optional ``subtext_id`` takes the identifier returned by the catalogue, such as
+    ``530``, ``01001a`` or ``6Q8``, and is preserved exactly. One explicit call submits
+    at most one new logical CAL request and follows no metadata links. A completed cache hit
+    performs no new upstream I/O.
     """
 
     client = ctx.request_context.lifespan_context.client
@@ -672,7 +673,8 @@ async def cal_token_analysis(
     ``coordinate`` is CAL's opaque machine coordinate and ``word_index`` is zero-based,
     matching the token metadata returned by ``cal_text_page``. Most current coordinates are
     decimal. Jerusalem Talmud file 53300 includes a folio-side letter such as the b in
-    533001202b0802. CPA can embed a lowercase subtext suffix between decimal segments. Current
+    533001202b0802. CPA can embed a lowercase subtext suffix between decimal segments, and
+    two Qumran texts a capital letter (444086Q80102). Current
     Mandaic 74421/col embeds the literal col selector in its returned coordinate, and direct
     Mandaic files 74425 and 74429 expose their own evidence-backed letter forms. CAL-MCP preserves
     those returned handles verbatim rather than decoding or normalizing them. When CAL

@@ -216,6 +216,10 @@ that every subtext selector is decimal: CPA uses values such as `01001a`. For v0
 `subtext_id` therefore has its own shared grammar: one or more decimal digits followed by at most
 one lowercase ASCII letter.
 
+**Amended 2026-12-26 (issue #458; research R-133):** the grammar also admits the capital-letter
+form of two Qumran texts, `7A` and `6Q8`: one or two digits, then one capital other than Q, or Q
+with one to three digits. Coordinates of that form are admitted only in files 44000–44999.
+
 Consequences:
 
 - preserve leading zeroes and any lowercase suffix exactly;
@@ -235,7 +239,7 @@ Consequences:
   private `sub=&clen=5` returned-link variant, while subdivided routes remain strict; suffix
   presence and the generic `55` prefix are not treated as route classifiers; contradictory routes
   fail closed rather than being normalized;
-- values with leading letters, multiple-letter suffixes, uppercase letters, punctuation,
+- values with leading letters, multiple-letter suffixes, other uppercase letters, punctuation,
   whitespace, or arbitrary strings remain invalid;
 - future CAL evidence requiring a wider or corpus-specific subtext grammar requires a new research
   amendment rather than silently broadening this rule.
