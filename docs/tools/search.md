@@ -52,13 +52,13 @@ A match can also carry `kwic_variant_hints`: another CAL key under which CAL fil
 
 An ordinary no-match search returns `matches: []`. It is not represented as a parser or network failure.
 
-`search_hint` appears when there are five matches or fewer. It is CAL-MCP's own note, not CAL data.
+`search_hint` appears when there are five matches or fewer. It is CAL-MCP's own note, not CAL data. After a search with `all_glosses=false` it first advises repeating the search with `all_glosses=true`.
 
 #### When CAL uses another word
 
-CAL's glosses often use older or broader words than a modern question does. `octopus` finds nothing; `polyp` finds `pwlwpws N`, "sea polyp", among six rows. `vulva` finds nothing and `vagina` one doubtful entry; `pudenda` finds more. A longer list can miss the main word too: `doctor` finds "horse-doctor" but not `)sy N`, "physician".
+CAL's glosses often use older or broader words than a modern question does. `octopus` finds nothing; `polyp` finds `pwlwpws N`, "sea polyp", among six rows. `vulva` finds nothing and `vagina` one doubtful entry; `pudenda` finds more. A list with matches can miss the main word too: `doctor` finds "horse-doctor" but not `)sy N`, "physician".
 
-CAL-MCP does not choose synonyms. The assistant does, sends each as a separate search, and should say which words it chose. An empty list never shows that a meaning is unattested.
+CAL-MCP does not choose synonyms. The assistant does, sends each as a separate search, two or three at most, and should say which words it chose. An empty list never shows that a meaning is unattested.
 
 ## `cal_gloss_field`
 
@@ -113,6 +113,8 @@ Each ordered hit preserves:
 - `reference` — CAL's rendered citation reference;
 - `source_text` — the Aramaic/source-language citation text;
 - `translation` — CAL's English rendering when present.
+
+CAL's result page gives no text coordinate and no link to the passage, only a link to the lexicon entry (checked 2026-12-26). To find the passage, open the hit's `lemma_key` with `cal_lexicon_lookup` and look for the same reference: a citation with a `full_coordinate` can be followed with `cal_lexicon_citation_context`.
 
 Repeated hits for the same lemma remain separate and in CAL order. CAL-MCP does not deduplicate or rerank them.
 

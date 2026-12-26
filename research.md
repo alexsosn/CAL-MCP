@@ -2370,9 +2370,22 @@ An install from PyPI reported 0.6.1. It opened the list 44408 (9 texts), the Zak
 
 Zenodo archived the release as [10.5281/zenodo.25644942](https://doi.org/10.5281/zenodo.25644942).
 
-## R-136 — English synonyms in CAL's gloss search (2026-12-26, #470)
+## R-136 — CAL's dialect codes, its key to the text, and the names of texts (2026-12-26, #459)
 
-Thirty-six single searches with `all_glosses=true`, about eight seconds apart. For the first ten rows the synonyms were fixed before any search. "Rows" counts CAL's rows, relevant or not.
+- **Dialect codes.** CAL publishes them at [Cal_dialect_codes.html](https://cal.huc.edu/Cal_dialect_codes.html). This corrects R-130, which said CAL does not document them. The codes that worked in R-130 (`11`, `21` to `23`, `31`, `32`, `54`) are on the list; `30`, `33` and `34`, which counted 0 there, are not. `10` (Eretz-Israel) is on the list and also counted 0, so a zero does not show that a code is unknown. The list as read that day is in [concordance](docs/tools/concordance.md).
+- **Marks.** A text page links to a [key to CAL code](https://cal.huc.edu/cal_encoding.html). It defines `[ ]` as broken text, `?` as an unclear but quite certain letter and `*` as a very uncertain one. It also defines `{ }` as deleted by the editor, `{{ }}` as deleted in the manuscript, `< >` as added by the editor, `<< >>` as added in the manuscript, `^ ^` as interlinear text and `/ /` as a variant. It does not explain the commas in broken passages (`,,,,`).
+- **From a coordinate to a text.** `cal_text_catalogue` with the first five digits lists the texts of files 44403, 32000 and 54001 with their subtexts, and for 13250 (Tel Dan), which has none, that one text. `get_file_info.php` accepts a full line coordinate, but for `4440320612103` it describes the Enoch scrolls in general and not 4Q206.
+- **Citation search.** One search (`tongue fire`) returned seven citations. The page has no coordinates and no links except to the lexicon entries.
+
+CAL did not answer three requests around 12:10 UTC; the same pages opened a few minutes later.
+
+## R-137 — Lexical keys and parsing keys (2026-12-25, #446)
+
+[Which CAL keys can we recover?](docs/research/issue-446-lemma-correspondences.md) compares word and line JSON with HTML, English gloss references and dialect groups. An explicit token redirect names two keys. Appearing in the same dialect group does not prove that two keys are the same word. Since 0.6.0 `cal_kwic_api` answers the reverse question: `searched` lists the keys CAL itself searches with a lemma (R-127).
+
+## R-138 — English synonyms in CAL's gloss search (2026-12-26, #470)
+
+Thirty-six single searches with `all_glosses=true`, about nine seconds apart. For the first ten rows the synonyms were fixed before any search. "Rows" counts CAL's rows, relevant or not.
 
 | Word | Rows | Synonyms (rows) | What the synonyms added |
 | --- | --- | --- | --- |
@@ -2389,4 +2402,4 @@ Thirty-six single searches with `all_glosses=true`, about eight seconds apart. F
 | vulva | 0 | pudenda (8), genitals (9), womb (25) | `byt@twrp N`, `sb) N`, `mbrkh#2 N` |
 | vagina | 1, marked `(??)` | the same | the same |
 
-Two or three synonyms were enough where the first word failed. A list of words in one call would save calls but not CAL requests, so it is not added. Five rows is a cut-off chosen from this small table: it covers every case here where the first word missed the usual lemma. Whether assistants follow the hint has not been measured.
+Two or three synonyms were enough where the first word failed. A list of words in one call would save calls but not CAL requests, so it is not added. Five rows is a cut-off chosen from this small table: it covers the six words that, in our judgement, missed the usual lemma (octopus, kidnap, hippopotamus, doctor, vulva, vagina). Whether assistants follow the hint has not been measured.
