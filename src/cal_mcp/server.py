@@ -939,7 +939,7 @@ async def cal_kwic_api(
 
     ``kwic`` is CAL's JSON. ``counts`` per key can add up to more than ``total``. A hit's ``coord``
     and ``word_num`` are the ``coordinate`` and ``word_index`` of ``cal_token_analysis``.
-    ``variant_only`` true: the word is only in a variant reading, not in the main text; say so.
+    ``variant_only`` true: the word is only in a variant reading; say so.
     ``status`` is ``found``, ``no_hits``, ``not_searched`` (CAL could search none of the texts) or
     ``not_found`` (no such lemma). ``text_status`` gives each text's state: 0 means absence only
     where it is ``searched``. A dialect search has no ``text_status`` and omits restricted texts.
@@ -983,8 +983,8 @@ async def cal_colloc_api(
     """Return the places where two or three lemmas occur near one another in CAL's texts.
 
     Requires the user's own CAL API key, with access to CAL's colloc endpoint, in this server's
-    ``CAL_API_KEY`` environment variable. Without one it makes no CAL request and returns
-    ``api_key_required``. After a 403 or 429 ask the user before trying anything else.
+    ``CAL_API_KEY`` environment variable. Without one it returns ``api_key_required``. After a 403
+    or 429 ask the user before trying anything else.
 
     ``words`` has two or three positions, each a list of 1-8 alternative CAL lemma keys:
     ``[["mlk N"], ["swsy N", "rk$ N"]]`` is "king" near either word for "horse". To search by
@@ -994,16 +994,15 @@ async def cal_colloc_api(
     order. ``dialect_id``, ``text_ids``, ``count_only``, ``include_xrefs`` and ``page`` work
     as in ``cal_kwic_api``.
 
-    One call reads one page of up to 100 matches and costs one unit of the key's daily quota.
-    Prefer ``text_ids`` or one dialect: all Syriac can take 30 seconds or more. Ask the user
-    before reading many pages.
+    One call reads one page of up to 100 matches and costs one unit of quota. Prefer ``text_ids``
+    or one dialect: all Syriac can take 30 seconds. Ask the user before reading many pages.
 
     ``collocations`` is CAL's JSON: ``searched`` keys, ``scope``, ``total``, and ``hits`` with
     ``distance``, ``words`` (``coord`` and ``word_num`` fit ``cal_token_analysis``) and
     ``lines``, marked and coordinated as in ``cal_kwic_api``. Each occurrence of the first word
     gives at most one match. Matches can cross verses, so compare the ``coord`` values.
-    ``variant_only`` true on a word or match: it rests on a variant reading, and the words may not
-    stand together in any one manuscript; say so.
+    ``variant_only`` true: it rests on a variant reading; perhaps no manuscript has all the
+    words. Say so.
     ``status`` is ``found``, ``no_hits``, ``not_searched`` or ``not_found`` (CAL knows no lemma of
     one position); ``text_status`` is as in ``cal_kwic_api``.
     ``not_in_lexicon`` lists probable typos, but not in proper names. Before reporting ``no_hits``
