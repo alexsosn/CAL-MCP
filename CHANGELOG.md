@@ -4,7 +4,7 @@
 
 - A tool refuses an argument it does not have and lists the accepted ones, instead of ignoring it (#456). Calls with stray arguments now fail.
 - `cal_text_page` is much shorter. A word has its text and `word_index`; its coordinate is that of its line. Pass `include_token_links: true` for the earlier form, with a `coordinate` and `lexical_url` on every word (#460).
-- The text copy of every result is written without indentation. The data are the same.
+- The text copy of every successful result is written without indentation. The data are the same.
 - `cal_kwic_api` and `cal_colloc_api` list CAL's dialect codes, explain the marks in a line, such as `[ ]` for broken text, and say how to find the name of a hit's text (#459).
 
 ## 0.6.1 — 2026-12-26 (Qumran lists and Old Aramaic inscriptions)

@@ -218,7 +218,7 @@ A found page has a `text` reference plus ordered `lines`. Each line preserves th
 - `coordinate`: CAL's machine/line coordinate when CAL exposes one, otherwise `null` on current plain/unlemmatized rows; linked token rows use the token coordinate, while some plain rows expose only a comment/line coordinate;
 - `display_coordinate`: the rendered scholarly line/page locator when CAL supplies one;
 - `text`: the rendered text of that line;
-- `tokens`: ordered rendered linked tokens, each with its zero-based CAL `word_index` and rendered `text`. To analyze one, pass the line's `coordinate` and the token's `word_index` to `cal_token_analysis`. With `include_token_links=true` each token also has its own `coordinate`, which is always the line's, and CAL's absolute `lexical_url`. These two make the answer two to four times longer, so they are left out by default (versions up to 0.6.1 always returned them);
+- `tokens`: ordered rendered linked tokens, each with its zero-based CAL `word_index` and rendered `text`. To analyze one, pass the line's `coordinate` and the token's `word_index` to `cal_token_analysis`. With `include_token_links=true` each token also has its own `coordinate`, which is always the line's, and CAL's absolute `lexical_url`. These two usually make the answer more than twice as long, so they are left out by default (versions up to 0.6.1 always returned them);
 - `empty_word_indexes`: ordered CAL word indexes for explicit empty `getlex.php` lexical slots on current fragmentary rows; normally empty;
 - `comment_url`: CAL's line-comment URL when CAL renders one; when that line also has a non-null `coordinate`, it can be passed to `cal_text_line_comments` in a separate explicit call.
 

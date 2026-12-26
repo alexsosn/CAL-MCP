@@ -615,7 +615,7 @@ async def cal_text_page(
     ``cal_token_analysis``. Plain, unlemmatized rows have no tokens and cannot be analyzed; their
     ``coordinate`` is null unless CAL exposes a validated comment coordinate. With
     ``include_token_links`` every token also has its own ``coordinate`` (always the line's) and
-    ``lexical_url``; this makes the answer two to four times longer.
+    ``lexical_url``; this usually makes the answer more than twice as long.
 
     ``script`` picks the script CAL renders the text in. Omitted (``null`` in the result),
     CAL shows its default: CAL code for ordinary texts, CAL's Mandaic transliteration for
@@ -736,8 +736,8 @@ async def cal_token_analysis(
 ) -> dict[str, object]:
     """Return every CAL lexical analysis for one explicit text coordinate/token index.
 
-    ``coordinate`` is CAL's opaque machine coordinate and ``word_index`` is zero-based,
-    matching the token metadata returned by ``cal_text_page``. Most current coordinates are
+    ``coordinate`` is CAL's opaque machine coordinate of a line and ``word_index`` the zero-based
+    index of a token in it, both as returned by ``cal_text_page``. Most current coordinates are
     decimal. Jerusalem Talmud file 53300 includes a folio-side letter such as the b in
     533001202b0802. CPA can embed a lowercase subtext suffix between decimal segments, and
     two Qumran texts a capital letter (444086Q80102). Current
@@ -941,7 +941,8 @@ async def cal_kwic_api(
     (neither an entry nor an occurrence). ``quota`` is null for a cached result.
 
     To name a hit's text, pass the first five digits of ``coord`` to ``cal_text_catalogue`` as
-    ``category_id``; the next digits begin with the ``subtext_id`` (4440320612103: 44403, 206).
+    ``category_id``. If that lists subtexts, the next digits begin with a ``subtext_id``
+    (4440320612103: 44403, 206); if several fit, do not guess.
 
     ``line`` keeps the edition's marks: ``[ ]`` broken text, ``?`` an unclear letter, ``*`` a very
     uncertain one. Tell the user when a word you quote has them.

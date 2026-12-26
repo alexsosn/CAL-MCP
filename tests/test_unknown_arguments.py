@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from typing import Any
 
 import pytest
@@ -60,6 +61,16 @@ async def test_a_misspelled_option_beside_valid_arguments_is_refused() -> None:
         assert "sorce" in error["message"]
         accepted = await client.call_tool("cal_convert_script", arguments)
     assert accepted.is_error is False
+    # A successful result is repeated as compact JSON, an error as one readable line.
+    assert json.loads(accepted.content[0].text) == accepted.structured_content
+    assert "\n" not in accepted.content[0].text
+
+
+async def test_an_error_keeps_its_readable_line() -> None:
+    async with Client(mcp, raise_exceptions=True) as client:
+        result = await client.call_tool("cal_text_page", {"file": "13250"})
+    message = _error(result)["message"]
+    assert result.content[0].text == f"cal_text_page: invalid_input: {message}"
 
 
 async def test_long_and_many_unknown_names_are_cut() -> None:

@@ -53,7 +53,7 @@ CAL-MCP returns both. It does not rank, merge, or silently choose between them.
 
 `word_index` is zero-based because that is the index CAL exposes in text-browser token links. It must be an integer greater than or equal to zero. Boolean, negative, and non-integer values are rejected locally.
 
-These conventions match the token metadata returned by `cal_text_page`; see [`../concepts/cal-identifiers.md`](../concepts/cal-identifiers.md).
+`cal_text_page` returns both: the `coordinate` with each line and the `word_index` with each token; see [`../concepts/cal-identifiers.md`](../concepts/cal-identifiers.md).
 
 ## Not found, invalid input, and parser drift
 

@@ -234,7 +234,7 @@ The one-digit ids `1`, `2` and `3` that `cal_kwic_dialects` lists for Old, Imper
 | `page`, `pages` | this page and the number of pages |
 | `hits` | for each occurrence: `coord` (the line), `word_num` (the word's position), `lemma` (the keys that matched), `parsing` and `line` (the text of the line) |
 
-**Which text is a hit in?** Pass the first five digits of `coord` to `cal_text_catalogue` as `category_id`. It lists the texts of that file, and the rest of the coordinate begins with the `subtext_id` of one of them: `4440320612103` is in file `44403`, subtext `206`, which CAL calls 4Q206. If more than one subtext fits, the coordinate alone does not decide.
+**Which text is a hit in?** Pass the first five digits of `coord` to `cal_text_catalogue` as `category_id`. For a file with one text, such as `13250`, it returns that text. Otherwise it lists the texts of the file, and the rest of the coordinate begins with the `subtext_id` of one of them: `4440320612103` is in file `44403`, subtext `206`, which CAL calls 4Q206. If more than one subtext fits, the coordinate alone does not decide.
 
 **Marks in the text.** A line is in CAL code and keeps the marks of the edition. CAL counts a marked word like any other, so look at the marks before you quote a word as attested. From [CAL's key](https://cal.huc.edu/cal_encoding.html):
 
