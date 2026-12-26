@@ -1,4 +1,4 @@
-"""Release contract for v0.7.0, which has 41 tools.
+"""Release contract for v0.7.1, which has 41 tools.
 
 Pure local inspection: no CAL requests, no PyPI publication, no git tagging.
 """
@@ -19,7 +19,7 @@ from cal_mcp.release_surface import (
 
 ROOT = Path(__file__).resolve().parents[1]
 RELEASE_WORKFLOW = ROOT / ".github/workflows/release.yml"
-VERSION = "0.7.0"
+VERSION = "0.7.1"
 
 
 def _read(path: str) -> str:
@@ -47,15 +47,15 @@ def test_release_version_has_the_41_tool_surface() -> None:
 
 def test_documentation_describes_the_current_release() -> None:
     changelog = _read("CHANGELOG.md")
-    # 0.7.0 has its own dated heading above 0.6.1. Changes made on main since then go in an
+    # 0.7.1 has its own dated heading above 0.7.0. Changes made on main since then go in an
     # Unreleased section above it, which the checks below leave out.
-    assert re.search(r"^## 0\.7\.0 — \d{4}-\d{2}-\d{2} ", changelog, re.MULTILINE)
-    assert changelog.index("\n## 0.7.0 — ") < changelog.index("\n## 0.6.1 — ")
+    assert re.search(r"^## 0\.7\.1 — \d{4}-\d{2}-\d{2} ", changelog, re.MULTILINE)
+    assert changelog.index("\n## 0.7.1 — ") < changelog.index("\n## 0.7.0 — ")
     if "## Unreleased" in changelog:
-        assert changelog.index("\n## Unreleased") < changelog.index("\n## 0.7.0 — ")
-    section = changelog.split("\n## 0.7.0 — ", 1)[1].split("\n## ", 1)[0]
-    assert "cal_text_page" in section
-    assert "include_token_links" in section
+        assert changelog.index("\n## Unreleased") < changelog.index("\n## 0.7.1 — ")
+    section = changelog.split("\n## 0.7.1 — ", 1)[1].split("\n## ", 1)[0]
+    assert "cal_gloss_search" in section
+    assert "search_hint" in section
     assert "41 tools" in section
 
     for path in (
@@ -231,10 +231,10 @@ def test_readme_gives_new_users_a_working_upgrade_and_key_setup() -> None:
 
 def test_release_preparation_does_not_claim_publication_to_agents() -> None:
     # PRODUCT_GOALS steers autonomous agents; it is not frozen into the package, so it must
-    # not call 0.7.0 verified or published until the release record confirms PyPI and GitHub.
+    # not call 0.7.1 verified or published until the release record confirms PyPI and GitHub.
     checklist = _read("wiki/release-checklist.md")
     goals = _read("PRODUCT_GOALS.md")
-    marker = "**Preparation, 2026-12-26: v0.7.0.**"
+    marker = "**Preparation, 2026-12-26: v0.7.1.**"
     assert marker in checklist
     if "**Release record" not in checklist.split(marker, 1)[0]:
         assert re.search(rf"published v?{re.escape(VERSION)}", goals, re.IGNORECASE) is None
