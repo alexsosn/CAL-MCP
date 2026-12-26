@@ -364,7 +364,7 @@ async def test_script_comments_and_diagnostic(
 
 @pytest.mark.parametrize(
     ("source", "translation"),
-    [("syr", "syr"), ("rom", "syr"), ("syr extra", "rom"), ("unknown", "rom"), ("rom", "rom")],
+    [("syr", "syr"), ("rom", "syr"), ("syr extra", "rom"), ("unknown", "rom")],
 )
 def test_unverified_citation_pairs_fail(source: str, translation: str) -> None:
     body = (

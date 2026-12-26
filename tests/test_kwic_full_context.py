@@ -130,7 +130,7 @@ def test_roman_full_context_preserves_rows_tokens_and_target_relationship() -> N
     assert target.comment_url == "https://cal.huc.edu/comment.php?coord=1325003"
 
 
-def test_hebrew_terminal_empty_lexical_anchor_is_validated_but_not_exposed() -> None:
+def test_hebrew_terminal_empty_lexical_anchor_is_an_empty_word_slot() -> None:
     url = "https://cal.huc.edu/get_a_kwicchapter.php?file=13250&sub=&cset=H&target=1325003"
     page = _parse(
         _response("kwic_full_context_tel_dan_hebrew.html", url),
@@ -145,16 +145,27 @@ def test_hebrew_terminal_empty_lexical_anchor_is_validated_but_not_exposed() -> 
         (1, "*"),
         (2, "אבי"),
     ]
+    assert line.empty_word_indexes == (3,)
 
 
 @pytest.mark.parametrize(
-    ("old", "new"),
-    [
-        (_EMPTY_H_ANCHOR, _SECOND_EMPTY_H_ANCHOR),
-        (_EMPTY_H_ANCHOR, 'word=1&amp;hasvariant=0"></a>'),
-        (_EMPTY_H_ANCHOR, _NONTERMINAL_H_ANCHOR),
-    ],
+    ("new", "empty"), [(_SECOND_EMPTY_H_ANCHOR, (3, 4)), (_NONTERMINAL_H_ANCHOR, (3,))]
 )
+def test_other_empty_word_slots_are_reported(new: str, empty: tuple[int, ...]) -> None:
+    # CAL also leaves empty slots inside and at the start of rows (R-134).
+    body = (FIXTURES / "kwic_full_context_tel_dan_hebrew.html").read_text()
+    response = CalResponse(
+        status_code=200,
+        url=("https://cal.huc.edu/get_a_kwicchapter.php?file=13250&sub=&cset=H&target=1325003"),
+        body=body.replace(_EMPTY_H_ANCHOR, new, 1).encode(),
+        content_type="text/html; charset=UTF-8",
+        retrieved_at=_RETRIEVED_AT,
+    )
+
+    assert _parse(response, charset="H").lines[0].empty_word_indexes == empty
+
+
+@pytest.mark.parametrize(("old", "new"), [(_EMPTY_H_ANCHOR, 'word=1&amp;hasvariant=0"></a>')])
 def test_malformed_hebrew_empty_lexical_anchor_is_parser_drift(old: str, new: str) -> None:
     body = (FIXTURES / "kwic_full_context_tel_dan_hebrew.html").read_text()
     response = CalResponse(
@@ -169,7 +180,7 @@ def test_malformed_hebrew_empty_lexical_anchor_is_parser_drift(old: str, new: st
         _parse(response, charset="H")
 
 
-def test_non_hebrew_empty_lexical_anchor_is_parser_drift() -> None:
+def test_roman_empty_lexical_anchor_is_an_empty_word_slot() -> None:
     body = (
         (FIXTURES / "kwic_full_context_tel_dan_roman.html")
         .read_text()
@@ -191,8 +202,9 @@ def test_non_hebrew_empty_lexical_anchor_is_parser_drift() -> None:
         retrieved_at=_RETRIEVED_AT,
     )
 
-    with pytest.raises(ConcordanceParseError):
-        _parse(response)
+    line = _parse(response).lines[1]
+    assert line.text == "wy$kb )by yhk"
+    assert line.empty_word_indexes == (5,)
 
 
 def test_matching_target_not_found_marker_is_typed_empty_result() -> None:

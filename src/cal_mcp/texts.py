@@ -33,6 +33,12 @@ _PAGE_MARKER_RE = re.compile(
 _PAGE_MARKER_ANYWHERE_RE = re.compile(r"\bPage\s+\d+\s+of\s+\d+", re.IGNORECASE)
 _TEXT_CELL_TAGS = frozenset({"a", "span", "cal-variant", "td", "tr", "table"})
 _RAW_TEXT_LT_RE = re.compile(r"<(?![A-Za-z][A-Za-z0-9-]*[\s/>]|/[A-Za-z][A-Za-z0-9-]*\s*>|!|\?)")
+# Old Aramaic inscriptions number their lines by face: 13200/202 a11 (R-134). In other files
+# a letter can belong to the subtext (CPA 01001a), and CAL matches a shortened selector as a
+# prefix, so the letter would hide that several texts were returned.
+_FACE_NUMBERED_FILE_IDS = frozenset({"13200"})
+_FACE_LETTER_RE = re.compile(r"[a-z]")
+_FILE_ID_LENGTH = 5
 _NO_LINES_RE = re.compile(
     r"^NO LINES FOR (?P<file>\d+)(?: (?P<selector>\d+))? ARE CURRENTLY STORED$",
     re.IGNORECASE,
@@ -50,6 +56,8 @@ _FOLLOW_UP_CATALOGUE = "cal_text_catalogue"
 _SCRIPT_CSETS = frozenset({"R", "H", "S", "U", "T"})
 # Mandaic collection links: M observed in search, R in CAL's Mandaic catalogue (R-053).
 _MANDAIC_SEARCH_CSETS = frozenset({"M", "R"})
+# Scripts CAL renders Mandaic text pages in.
+_MANDAIC_PAGE_CSETS = frozenset({"M", "J", "R", "T"})
 # CPA catalogue nodes use CAL's own CPA script selector (R-083).
 _CPA_SEARCH_CSETS = frozenset({"C"})
 # The script a caller may choose for a text page, sent as CAL's cset (R-108, D-032). The
@@ -394,8 +402,7 @@ class _LineCommentRecordBuilder:
         self.reference_parts: list[str] = []
         self.reference_count = 0
         self.spans: list[tuple[str, list[str]]] = []
-        self.uncertain_wrapper_seen = False
-        self.uncertain_parts: list[str] = []
+        self.uncertain_readings: list[list[str]] = []
         self.br_count = 0
         self.before_entry_parts: list[str] = []
         self.links: list[tuple[str, list[str]]] = []
@@ -466,17 +473,16 @@ class _LineCommentsHTMLParser(HTMLParser):
                 raise TextParseError("CAL line-comments record has malformed span nesting")
             span_class = (attr_map.get("class") or "").strip()
             if self._span_parts is not None:
-                # Current CAL romanized source spans may mark exactly one uncertain
-                # reading inline. Flatten only this measured, first-span wrapper.
+                # Romanized source spans mark each uncertain reading inline (R-134).
+                # Flatten only these wrappers, one level deep, in the first span.
                 if (
                     span_class == "uncertain"
                     and not self._nested_uncertain
-                    and not self._record.uncertain_wrapper_seen
                     and len(self._record.spans) == 1
                     and self._record.spans[0][0] == "rom"
                 ):
                     self._nested_uncertain = True
-                    self._record.uncertain_wrapper_seen = True
+                    self._record.uncertain_readings.append([])
                     return
                 raise TextParseError("CAL line-comments record has malformed span nesting")
             if self._anchor_parts is not None:
@@ -586,7 +592,7 @@ class _LineCommentsHTMLParser(HTMLParser):
             return
         record.all_parts.append(data)
         if self._nested_uncertain:
-            record.uncertain_parts.append(data)
+            record.uncertain_readings[-1].append(data)
         if self._anchor_parts is not None:
             self._anchor_parts.append(data)
         elif self._span_parts is not None:
@@ -653,19 +659,14 @@ def _parse_line_comment_record(
     if re.search(r"[^\s:\u200e\u200f]", "".join(builder.separator_parts)):
         raise TextParseError("CAL line-comments record has text outside citation spans")
     classes = [span_class for span_class, _parts in builder.spans]
+    # The parser records uncertain readings only inside a romanized source span.
     if not (
-        (
-            len(classes) == 2
-            and classes[0] in _LINE_COMMENT_SOURCE_CLASSES
-            and classes[1] == "rom"
-            and not builder.uncertain_wrapper_seen
-        )
-        or (classes == ["rom", "rom"] and builder.uncertain_wrapper_seen)
+        len(classes) == 2
+        and (classes[0] == "rom" or classes[0] in _LINE_COMMENT_SOURCE_CLASSES)
+        and classes[1] == "rom"
     ):
         raise TextParseError("CAL line-comments record citation spans changed unexpectedly")
-    if builder.uncertain_wrapper_seen and not _optional_clean_text(
-        "".join(builder.uncertain_parts)
-    ):
+    if any(not _optional_clean_text("".join(parts)) for parts in builder.uncertain_readings):
         raise TextParseError("CAL line-comments uncertain wrapper has no semantic text")
     if builder.br_count != 1:
         raise TextParseError("CAL line-comments record lacks one citation/entry break")
@@ -705,7 +706,7 @@ def _parse_line_comment_record(
         part_of_speech=_optional_clean_text("".join(builder.pos_parts)),
         gloss=_optional_clean_text("".join(builder.gloss_parts)),
         entry_url=entry_url,
-        has_uncertain_reading=builder.uncertain_wrapper_seen,
+        has_uncertain_reading=bool(builder.uncertain_readings),
     )
 
 
@@ -954,6 +955,13 @@ def _has_explicit_no_lines_marker(
     requested_file_id: str,
     requested_subtext_id: str | None,
 ) -> bool:
+    # CAL's link repeats the script of the page (R-134).
+    if requested_file_id in _CPA_TEXT_FILE_IDS:
+        accepted_csets = _CPA_SEARCH_CSETS
+    elif requested_file_id.startswith(_MANDAIC_CATEGORY_ID):
+        accepted_csets = _MANDAIC_PAGE_CSETS
+    else:
+        accepted_csets = _SCRIPT_CSETS
     matches: list[re.Match[str]] = []
     for line in lines:
         residue = line.text
@@ -971,8 +979,8 @@ def _has_explicit_no_lines_marker(
                 or parsed.path not in {"get_a_chapter.php", "/get_a_chapter.php"}
                 or set(query) != {"file", "sub", "cset", "variants"}
                 or query.get("file") != [requested_file_id]
-                or query.get("sub") != [""]
-                or query.get("cset") != ["C"]
+                or query.get("sub") != [requested_subtext_id or ""]
+                or _single_query_value(query, "cset", "no-lines") not in accepted_csets
                 or query.get("variants") != ["0"]
             ):
                 raise TextParseError(
@@ -1146,7 +1154,11 @@ def _parse_text_page(
     else:
         expected_coordinate_prefix = (
             f"{requested_file_id}{requested_subtext_id}"
-            if requested_subtext_id is not None and has_subtext_letter(requested_subtext_id)
+            if requested_subtext_id is not None
+            and (
+                has_subtext_letter(requested_subtext_id)
+                or requested_file_id in _FACE_NUMBERED_FILE_IDS
+            )
             else None
         )
     if (
@@ -2505,8 +2517,11 @@ def _parse_text_machine_coordinate(
     if not value.startswith(expected_coordinate_prefix):
         raise TextParseError("CAL text coordinate differs from the requested subtext")
     tail = value[len(expected_coordinate_prefix) :]
-    if not tail or not tail.isdigit():
-        raise TextParseError("CAL text coordinate lacks a decimal tail after its subtext")
+    line_number = tail
+    if expected_coordinate_prefix[:_FILE_ID_LENGTH] in _FACE_NUMBERED_FILE_IDS:
+        line_number = tail[1:] if _FACE_LETTER_RE.match(tail) else tail
+    if not line_number.isdecimal():
+        raise TextParseError("CAL text coordinate lacks a line number after its subtext")
     return value
 
 

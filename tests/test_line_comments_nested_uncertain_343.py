@@ -50,7 +50,6 @@ def test_current_roman_source_nested_uncertain_preserves_source_and_translation(
             '<span class="heb">synthetic translation',
             1,
         ),
-        lambda s: s.replace('<span class="uncertain">b</span>', "b", 1),
         lambda s: s.replace(
             '<span class="uncertain">b</span>', '<span class="uncertain"></span>', 1
         ),
@@ -65,7 +64,7 @@ def test_current_roman_source_nested_uncertain_preserves_source_and_translation(
         lambda s: s.replace('<span class="uncertain">b</span>', '<span class="uncertain">b', 1),
     ),
 )
-def test_unreviewed_nested_spans_and_bare_roman_pair_fail_closed(modify) -> None:
+def test_unreviewed_nested_spans_fail_closed(modify) -> None:
     with pytest.raises(TextParseError):
         parse_text_line_comments_page(
             _response(modify(FIXTURE.read_text(encoding="utf-8"))),

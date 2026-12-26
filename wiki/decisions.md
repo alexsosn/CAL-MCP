@@ -220,6 +220,11 @@ one lowercase ASCII letter.
 form of two Qumran texts, `7A` and `6Q8`: one or two digits, then one capital other than Q, or Q
 with one to three digits. Coordinates of that form are admitted only in files 44000–44999.
 
+**Amended 2026-12-26 (issue #462; research R-134):** in file 13200 only, the lines of a decimal
+subtext may carry a face letter (`13200202a11`). Every coordinate on such a page must begin with
+the requested `file_id + subtext_id`, followed by at most one lowercase letter and digits. Other
+files stay strict, because a letter there can name another subtext (`01001a`).
+
 Consequences:
 
 - preserve leading zeroes and any lowercase suffix exactly;

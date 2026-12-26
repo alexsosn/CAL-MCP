@@ -2345,3 +2345,14 @@ The lists [`subtext=44408`](https://cal.huc.edu/showsubtexts.php?subtext=44408) 
 A coordinate is the file, the identifier and digits, as elsewhere. CAL-MCP accepts one or two digits followed either by one capital letter other than Q (`7A`) or by Q and one to three digits (`6Q8`). A bare `6Q` is refused, because CAL matches decimal selectors as prefixes and may do the same here. Coordinates of this form are accepted only in files 44000 to 44999; if CAL lists such an identifier in another file, the list opens but the text page fails with an error. Any other identifier still fails, and the error names it.
 
 A coordinate does not show where the identifier ends: `444086Q800102` could belong to `6Q8` or to a future `6Q80`. The page's file-information link, which names the identifier exactly, decides which text the page shows. KWIC targets for these texts must carry the letter; a decimal target beside a capital-letter identifier is refused, as before (D-023).
+
+## R-134 — Page shapes of the Old Aramaic inscriptions (2026-12-26, #462–#465)
+
+Checked on CAL's live pages.
+
+- **Lines numbered by face.** Zakkur (`file=13200&sub=202`) has the coordinates `13200202a01`–`a17`, `13200202b01`–`b28` and `13200202c01`–`c02`. Sefire (`sub=224`) begins with `13200224a01`. Each is the file, the subtext, a lowercase letter and digits. CAL-MCP accepts the letter only in file 13200: elsewhere it can belong to the subtext (`01001a`, `01001b`), and a shortened selector would then return several texts under one label.
+- **Empty word slots.** Line `13200202a06` begins with an empty `getlex.php` anchor (`word=0`) in CAL code, on the text page and in full context alike.
+- **Line comments.** Romanized source spans hold no `uncertain` wrapper (`13200202a11`, `13200202a15`, `1325003`), one (`1325002`) or several (`1325005`, `1325006`). The translation is a second `rom` span without wrappers.
+- **No lines.** For `file=12200&sub=214` CAL says `NO LINES FOR 12200 214 ARE CURRENTLY STORED`, with a variants link that names the subtext and the script (`sub=214&cset=R&variants=0`). The CPA form has `sub=&cset=C`. That the link repeats file, subtext and script on other text types too is inferred from these pages.
+- **One text of a file.** `showdialectKWIC.php` with `texts=13200202` returns the hits of all texts in 13200 (19 for `)mr V`, from subtexts 202, 222, 223 and 224), and `newconcord.php?text=13200202` is headed `Frequencies of lemmas in text 13200`. The keyed `kwic_api.php` limits its answer to the one text.
+- **A fault on CAL's side.** `getlex.php?coord=1325009&word=4` returns HTTP 500 after its first segment.
