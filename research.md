@@ -2332,3 +2332,14 @@ The [release workflow](https://github.com/alexsosn/CAL-MCP/actions/runs/51854839
 An install from PyPI reported 0.6.0 with 41 tools, and `cal_colloc_api` found the one match for `mlk N` with `swsy N` or `rk$ N` within 30 words in Targum Neofiti.
 
 Zenodo archived the release as [10.5281/zenodo.25642636](https://doi.org/10.5281/zenodo.25642636), the first record with the author's ORCID.
+
+## R-133 — Capital letters in two Qumran identifiers (2026-12-26, #458)
+
+The lists [`subtext=44408`](https://cal.huc.edu/showsubtexts.php?subtext=44408) and [`subtext=44`](https://cal.huc.edu/showsubtexts.php?subtext=44) hold two identifiers with a capital letter. Every other identifier on both pages is digits, with at most one lowercase letter at the end.
+
+| File | Identifier | Title | Line coordinates |
+| --- | --- | --- | --- |
+| 44408 | `6Q8` | 6QGiants | `444086Q80102`, `444086Q82603` |
+| 44001 | `7A` | 11QtgJob column 07A | `440017A012301`, `440017A042303` |
+
+A coordinate is the file, the identifier and digits, as elsewhere. CAL-MCP accepts one or two digits, a capital letter and up to three digits, and coordinates of that form only in files 44000 to 44999. Any other identifier still fails, and the error names it.

@@ -581,9 +581,10 @@ async def cal_text_information(
     """Retrieve CAL's explicit Text Information metadata for one text or subtext.
 
     Metadata is returned as CAL's ordered free-form text rather than inferred bibliographic
-    fields. Optional ``subtext_id`` accepts CAL's current digits-plus-optional-single-lowercase-
-    suffix grammar and is preserved exactly. One explicit call submits at most one new logical CAL
-    request and follows no metadata links. A completed cache hit performs no new upstream I/O.
+    fields. Optional ``subtext_id`` takes the identifier returned by the catalogue, such as
+    ``530``, ``01001a`` or ``6Q8``, and is preserved exactly. One explicit call submits
+    at most one new logical CAL request and follows no metadata links. A completed cache hit
+    performs no new upstream I/O.
     """
 
     client = ctx.request_context.lifespan_context.client

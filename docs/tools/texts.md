@@ -26,7 +26,7 @@ With no `category_id`, the tool requests the current root text catalogue. With a
 The result contains three ordered collections, each preserving order within its own route family:
 
 - `categories`: ordinary CAL category references with `category_id` and rendered `label`;
-- `texts`: CAL text references with decimal `file_id`, optional `subtext_id` in CAL's current digits-plus-optional-lowercase-suffix grammar, rendered `label`, and optional `description` when that surface provides one;
+- `texts`: CAL text references with decimal `file_id`, optional `subtext_id` as CAL writes it (digits, sometimes with a letter: `530`, `01001a`, `6Q8`), rendered `label`, and optional `description` when that surface provides one;
 - `specialized_collections`: CAL-MCP routing references for current CAL branches that cannot be represented truthfully as a decimal generic category. Each item names a `follow_up_tool`, its `selector_name`, and the selectors supported by this CAL-MCP build.
 
 Every catalogue result also includes two traversal facts for machine callers:

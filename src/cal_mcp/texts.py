@@ -15,7 +15,7 @@ from cal_mcp.client import (
 )
 from cal_mcp.errors import CalInputError, CalOutOfRangeError, CalParseError, CalRejectedInputError
 from cal_mcp.identifiers import (
-    has_subtext_letter_suffix,
+    has_subtext_letter,
     is_cal_machine_coordinate,
     is_cal_mandaic_machine_coordinate,
     is_cal_subtext_id,
@@ -1146,7 +1146,7 @@ def _parse_text_page(
     else:
         expected_coordinate_prefix = (
             f"{requested_file_id}{requested_subtext_id}"
-            if requested_subtext_id is not None and has_subtext_letter_suffix(requested_subtext_id)
+            if requested_subtext_id is not None and has_subtext_letter(requested_subtext_id)
             else None
         )
     if (
@@ -1494,7 +1494,11 @@ def _is_cpa_node(value: str) -> bool:
     """
 
     file_id, subtext = value[:5], value[5:]
-    return file_id in _CPA_SUBDIVIDED_FILE_IDS and is_cal_subtext_id(subtext)
+    return (
+        file_id in _CPA_SUBDIVIDED_FILE_IDS
+        and is_cal_subtext_id(subtext)
+        and subtext == subtext.lower()
+    )
 
 
 def _is_suffixed_cpa_node(value: str) -> bool:
@@ -1513,7 +1517,8 @@ def _validate_category_id(value: str) -> str:
 def _validate_subtext_id(value: str) -> str:
     if not is_cal_subtext_id(value):
         raise CalInputError(
-            "subtext_id must be CAL decimal digits with an optional lowercase letter suffix"
+            "subtext_id must be a CAL subtext identifier as returned by the catalogue, "
+            "such as 530, 01001a or 6Q8"
         )
     return value
 
@@ -1544,9 +1549,7 @@ def _parse_id(value: str, name: str) -> str:
 
 def _parse_subtext_id(value: str) -> str:
     if not is_cal_subtext_id(value):
-        raise TextParseError(
-            "CAL returned a subtext_id outside the digits-plus-optional-lowercase-suffix contract"
-        )
+        raise TextParseError(f"CAL returned an unsupported subtext_id: {value[:40]!r}")
     return value
 
 
