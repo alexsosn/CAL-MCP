@@ -89,7 +89,7 @@ This is especially important because CAL describes its data as a live work in pr
 A typical bounded workflow is:
 
 1. `cal_text_search("Tel Dan")` returns a CAL `file_id`.
-2. `cal_text_page(file_id, page=1)` returns lines with CAL machine coordinates and token `word_index` values.
-3. A later token-analysis capability can use the explicit coordinate/index pair without CAL-MCP having inferred either value.
+2. `cal_text_page(file_id, page=1)` returns lines with CAL machine `coordinate` values and, in each line, tokens with `word_index` values.
+3. `cal_token_analysis(coordinate, word_index)` uses the line's coordinate and the token's index, without CAL-MCP having inferred either value.
 
 Each step remains a separate user-initiated CAL request. CAL-MCP does not turn the identifiers into a background crawl or local corpus index.

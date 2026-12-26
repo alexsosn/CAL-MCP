@@ -9,7 +9,7 @@ cal_token_analysis(
 )
 ```
 
-Use `cal_text_page` to obtain the `coordinate` and `word_index` for a rendered CAL token. CAL-MCP does not guess a coordinate from pasted text and does not tokenize arbitrary input for this operation.
+Use `cal_text_page` to obtain the `coordinate` of a line and the `word_index` of a rendered CAL token in it. CAL-MCP does not guess a coordinate from pasted text and does not tokenize arbitrary input for this operation.
 
 Jerusalem Talmud text pages may return a folio-side letter in a coordinate such as `533001202b0802`. Pass the coordinate and the returned word index verbatim.
 
@@ -53,7 +53,7 @@ CAL-MCP returns both. It does not rank, merge, or silently choose between them.
 
 `word_index` is zero-based because that is the index CAL exposes in text-browser token links. It must be an integer greater than or equal to zero. Boolean, negative, and non-integer values are rejected locally.
 
-These conventions match the token metadata returned by `cal_text_page`; see [`../concepts/cal-identifiers.md`](../concepts/cal-identifiers.md).
+`cal_text_page` returns both: the `coordinate` with each line and the `word_index` with each token; see [`../concepts/cal-identifiers.md`](../concepts/cal-identifiers.md).
 
 ## Not found, invalid input, and parser drift
 

@@ -487,3 +487,40 @@ async def test_mcp_tool_passes_script_and_reports_it(monkeypatch: pytest.MonkeyP
     assert [request.params for request in transport.requests] == [
         (("file", "62057"), ("cset", "S"), ("page", "0"))
     ]
+
+
+@pytest.mark.anyio
+async def test_mcp_tool_repeats_no_links_unless_asked(monkeypatch: pytest.MonkeyPatch) -> None:
+    """#460: a token carries what CAL says about it once; the full form stays available."""
+    import json
+
+    from mcp import Client
+
+    import cal_mcp.server as server_module
+
+    transport = RecordingTransport(PHILEMON_SYRIAC.read_bytes())
+
+    def client_factory() -> CalHttpClient:
+        return CalHttpClient(transport=transport)
+
+    monkeypatch.setattr(server_module, "CalHttpClient", client_factory)
+    arguments = {"file_id": "62057", "script": "syriac"}
+    async with Client(server_module.mcp, raise_exceptions=True) as client:
+        short = await client.call_tool("cal_text_page", arguments)
+        full = await client.call_tool("cal_text_page", {**arguments, "include_token_links": True})
+
+    assert len(transport.requests) == 1
+    assert short.structured_content is not None and full.structured_content is not None
+    lines = full.structured_content["page"]["lines"]
+    assert any(line["tokens"] for line in lines)
+    for line in lines:
+        for token in line["tokens"]:
+            assert token.pop("coordinate") == line["coordinate"]
+            assert f"coord={line['coordinate']}&word={token['word_index']}" in token.pop(
+                "lexical_url"
+            )
+    assert short.structured_content["page"] == full.structured_content["page"]
+    # The text copy that some clients show has the same data, without indentation.
+    text = short.content[0].text  # type: ignore[union-attr]
+    assert json.loads(text) == short.structured_content
+    assert "\n" not in text and ": {" not in text

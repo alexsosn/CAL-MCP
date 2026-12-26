@@ -754,3 +754,11 @@ Validate KWIC headings against the requested scope and the corresponding lexical
 - **Scope.** The key needs `colloc`; the 403 message names it, and the key-request email asks for it.
 
 0.6.0 releases the tool in `V06_PUBLIC_TOOLS`. The installed-wheel gate covers its no-key path, and `tests/test_colloc_api_live.py` is run locally before each release.
+
+## D-045 — Shorter answers, and no silent arguments (#456, #460, 2026-12-26)
+
+**Text pages.** On 15 pages already fetched, a token's `lexical_url` and `coordinate` took 60 to 78 % of the JSON. 4Q204 has 4,251 characters of text; the JSON had 123,306, and the SDK's indented text copy 186,548. `cal_text_page` now returns only `word_index` and `text` for a token: 43,953 characters. Nothing is lost, because the parser refuses a line whose tokens have different coordinates, so the line's `coordinate` holds for each of them. The short form is the default, since an assistant does not know in advance that it needs one. `include_token_links` returns the earlier form for existing consumers. `comment_url` stays: its presence tells which lines have comments. Full context and citation context are a few lines long and keep their links.
+
+**Text copy.** The SDK writes a successful structured result a second time as indented JSON text. CAL-MCP writes that copy without whitespace. Both copies hold the same data. An error keeps its one readable line.
+
+**Unknown arguments.** The SDK drops arguments a tool does not have and has no setting against it. `CalMCPServer` compares the names with the published schema before the SDK sees them, and sets `additionalProperties: false` in every input schema. The message names the unknown argument (cut to 40 characters, five names at most) and never its value.
