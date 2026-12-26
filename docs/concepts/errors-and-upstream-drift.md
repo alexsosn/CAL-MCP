@@ -34,7 +34,7 @@ Anticipated CAL-MCP failures return an MCP tool result with `isError=true`, one 
 
 Public diagnostic messages are adapter-authored or derived from explicitly allowlisted CAL-MCP exception classes, normalized to one line, and capped at 500 characters. Unknown HTTP `Content-Type` values and their parameters are never copied into the public diagnostic. CAL's own `error` text for a rejected `cal_kwic_api` or `cal_colloc_api` search is the one part of a JSON answer that a message quotes. Python class names, tracebacks, other response bodies, HTML fragments, and arbitrary unexpected exception text are not part of the structured contract.
 
-A tool also refuses an argument it does not have, such as a misspelled option, before any CAL request (after 0.6.1). The `invalid_input` message names the unknown argument and lists the accepted ones, and every published input schema has `additionalProperties: false`. Request metadata outside `arguments`, such as `_meta`, is not affected.
+A tool also refuses an argument it does not have, such as a misspelled option, before any CAL request (since 0.7.0). The `invalid_input` message names the unknown argument and lists the accepted ones, and every published input schema has `additionalProperties: false`. Request metadata outside `arguments`, such as `_meta`, is not affected.
 
 Unexpected programming failures remain on the MCP SDK's generic sanitized error path and do not receive a CAL-MCP structured error payload.
 
