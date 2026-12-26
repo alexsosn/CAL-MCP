@@ -190,8 +190,9 @@ def _validate_scope(
             raise CalInputError(
                 "dialect_id must be a two-digit CAL dialect code, 6 (all Syriac) or 7 (all "
                 "Jewish Babylonian Aramaic). The one-digit ids 1, 2 and 3 of cal_kwic_dialects "
-                "do not work here: use text_ids, or the first two digits of a CAL text number "
-                "(31 for Ezra, text 31000). Do not guess a code: CAL counts 0 for an unknown one"
+                "do not work here: use 10-14 for Old, 21-28 for Imperial and 31 or 32 for "
+                "Biblical Aramaic, as listed at https://cal.huc.edu/Cal_dialect_codes.html. "
+                "text_ids also work. Do not guess a code: CAL counts 0 for an unknown one"
             )
         return None
     if isinstance(text_ids, (str, bytes)):

@@ -4,7 +4,7 @@ import argparse
 import json
 import os
 import sys
-from collections.abc import AsyncIterator, Sequence
+from collections.abc import AsyncIterator, Callable, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from pathlib import Path
@@ -60,6 +60,25 @@ class AppContext:
 
 # Runtime validation stays in cal_biblical_book_id; the schema enum makes the labels discoverable.
 BiblicalBookLabel = Annotated[str, Field(json_schema_extra={"enum": list(BIBLICAL_BOOK_LABELS)})]
+# In the schema, because Claude Code cuts a tool's description at 2,000 characters.
+ApiDialectCode = Annotated[
+    str | None,
+    Field(
+        description=(
+            "6 (all Syriac), 7 (all Jewish Babylonian Aramaic) or a two-digit CAL code. "
+            "Old Aramaic: 10 Eretz-Israel, 11 Halaf, 12 Samal, 13 Syria, 14 Eastern. "
+            "Imperial: 21 General, 22 Mesopotamia, 23 Egypt, 24 Persian administration and "
+            "Samaria, 27 Iran, Afghanistan and Pakistan, 28 western. "
+            "Biblical: 31 Ezra, 32 Daniel. "
+            "Middle: 41 Palmyrene, 42 Nabatean, 43 Hatran, 44 Qumran, 45 other Eastern. "
+            "Palestinian: 50 manuscripts and archives, 51 Jewish literary, 52 epigraphic, "
+            "53 Galilean, 54 Targumic, 55 Christian Palestinian, 56 Samaritan. "
+            "Babylonian: 70 magic bowls, 71 Jewish Babylonian, 72 Gaonic, 74 Mandaic. "
+            "81 late Jewish literary. Source: https://cal.huc.edu/Cal_dialect_codes.html. "
+            "Never guess: CAL counts 0 for an unknown code."
+        )
+    ),
+]
 
 
 def _public_tool_error_result(error: PublicToolError) -> CallToolResult:
@@ -88,15 +107,57 @@ def _sdk_validation_message(error: ValidationError, *, operation: str | None = N
     return message
 
 
+def _unknown_arguments_message(unknown: list[str], accepted: list[str]) -> str:
+    # Names only: a value may be private. The caller controls the names, so their size is capped.
+    shown = ", ".join(name if len(name) <= 40 else f"{name[:40]}..." for name in unknown[:5])
+    if len(unknown) > 5:
+        shown = f"{shown} and {len(unknown) - 5} more"
+    options = ", ".join(accepted) if accepted else "none"
+    return f"Unknown arguments: {shown}. This tool accepts: {options}"[:500]
+
+
+def _compact_text(result: CallToolResult) -> CallToolResult:
+    """Write the text copy of a structured result without the SDK's indentation (D-045)."""
+
+    if result.structured_content is None or len(result.content) != 1:
+        return result
+    block = result.content[0]
+    if not isinstance(block, TextContent):
+        return result
+    text = json.dumps(result.structured_content, ensure_ascii=False, separators=(",", ":"))
+    return result.model_copy(update={"content": [block.model_copy(update={"text": text})]})
+
+
 class CalMCPServer(MCPServer[AppContext]):
+    def add_tool(self, fn: Callable[..., Any], *args: Any, **kwargs: Any) -> None:
+        super().add_tool(fn, *args, **kwargs)
+        # The SDK ignores unknown arguments and has no setting to refuse them (#456).
+        for tool in self._tool_manager.list_tools():
+            tool.parameters["additionalProperties"] = False
+
     async def call_tool(
         self,
         name: str,
         arguments: dict[str, Any],
         context: Context[AppContext, Any] | None = None,
     ) -> CallToolResult | InputRequiredResult:
+        tool = self._tool_manager.get_tool(name)
+        if tool is not None:
+            accepted = list(tool.parameters.get("properties", {}))
+            unknown = [argument for argument in arguments if argument not in accepted]
+            if unknown:
+                return _public_tool_error_result(
+                    PublicToolError(
+                        kind=PublicErrorKind.INVALID_INPUT,
+                        operation=name,
+                        upstream_reached=False,
+                        retryable=False,
+                        message=_unknown_arguments_message(unknown, accepted),
+                    )
+                )
         try:
-            return await super().call_tool(name, arguments, context)
+            result = await super().call_tool(name, arguments, context)
+            return _compact_text(result) if isinstance(result, CallToolResult) else result
         except UnexpectedToolError as exc:
             cause = exc.__cause__
             public_error = classify_public_tool_error(name, cause) if cause is not None else None
@@ -538,6 +599,7 @@ async def cal_text_page(
     subtext_id: str | None = None,
     page: int = 1,
     script: str | None = None,
+    include_token_links: bool = False,
 ) -> dict[str, object]:
     """Retrieve one normal CAL text page with line/token coordinate metadata.
 
@@ -547,9 +609,13 @@ async def cal_text_page(
     letter (for example CPA ``01001a`` or Qumran ``6Q8``). Known current CPA direct files
     reject a subtext and known CPA subdivided files require one. Decimal subtext selectors can
     be prefix-matched by CAL, so a shortened value can return several subtexts under the first
-    one's label. Linked rows keep their token coordinate. Current plain/unlemmatized rows have
-    no tokens; their line-level ``coordinate`` is null unless CAL exposes a validated comment
-    coordinate. Token analysis should use only the coordinate + word index returned on a token.
+    one's label.
+
+    To analyze a word, pass its line's ``coordinate`` and the token's ``word_index`` to
+    ``cal_token_analysis``. Plain, unlemmatized rows have no tokens and cannot be analyzed; their
+    ``coordinate`` is null unless CAL exposes a validated comment coordinate. With
+    ``include_token_links`` every token also has its own ``coordinate`` (always the line's) and
+    ``lexical_url``; this makes the answer two to four times longer.
 
     ``script`` picks the script CAL renders the text in. Omitted (``null`` in the result),
     CAL shows its default: CAL code for ordinary texts, CAL's Mandaic transliteration for
@@ -565,7 +631,7 @@ async def cal_text_page(
     result = await TextService(client).page(
         file_id, subtext_id=subtext_id, page=page, script=script
     )
-    return result.to_dict()
+    return result.to_dict(include_token_links=include_token_links)
 
 
 @mcp.tool(
@@ -846,7 +912,7 @@ async def cal_kwic_dialect(
 async def cal_kwic_api(
     lemma_key: str,
     ctx: Context[AppContext],
-    dialect_id: str | None = None,
+    dialect_id: ApiDialectCode = None,
     text_ids: list[str] | None = None,
     count_only: bool = False,
     include_variants: bool = True,
@@ -860,10 +926,8 @@ async def cal_kwic_api(
     ``cal_kwic_dialect`` need no key. After a 403 or 429 ask the user before trying anything else.
 
     ``lemma_key`` is a CAL lemma, one space and its part of speech (``mlk N``; a verb is ``V``
-    for all its stems). Give either ``text_ids`` (1-8 CAL text numbers) or ``dialect_id``:
-    ``6`` for all Syriac, ``7`` for all Jewish Babylonian Aramaic, or a two-digit code, the first
-    two digits of a CAL text number (``31`` for Ezra, 31000). The ids 1, 2 and 3 of
-    ``cal_kwic_dialects`` do not work here. Never guess: CAL counts 0 for an unknown code or text.
+    for all its stems). Give either ``text_ids`` (1-8 CAL text numbers) or ``dialect_id``, whose
+    schema lists the codes; the ids 1, 2 and 3 of ``cal_kwic_dialects`` do not work here.
     CAL also searches entries that cross-refer to the lemma, unless ``include_variants`` is false.
 
     One call asks for one page of up to 100 hits and costs one unit of the key's daily quota
@@ -875,6 +939,12 @@ async def cal_kwic_api(
     ``word_num`` are the ``coordinate`` and ``word_index`` of ``cal_token_analysis``. CAL leaves
     out restricted texts. ``status`` is ``found``, ``no_hits`` (0 in this scope) or ``not_found``
     (neither an entry nor an occurrence). ``quota`` is null for a cached result.
+
+    To name a hit's text, pass the first five digits of ``coord`` to ``cal_text_catalogue`` as
+    ``category_id``; the next digits begin with the ``subtext_id`` (4440320612103: 44403, 206).
+
+    ``line`` keeps the edition's marks: ``[ ]`` broken text, ``?`` an unclear letter, ``*`` a very
+    uncertain one. Tell the user when a word you quote has them.
     """
 
     context = ctx.request_context.lifespan_context
@@ -899,7 +969,7 @@ async def cal_colloc_api(
     ctx: Context[AppContext],
     within: int = 5,
     any_order: bool = True,
-    dialect_id: str | None = None,
+    dialect_id: ApiDialectCode = None,
     text_ids: list[str] | None = None,
     count_only: bool = False,
     include_variants: bool = True,
@@ -925,12 +995,12 @@ async def cal_colloc_api(
 
     ``collocations`` is CAL's JSON: ``searched`` keys, ``scope``, ``total``, and ``hits`` with
     ``distance``, ``words`` (``coord`` and ``word_num`` fit ``cal_token_analysis``) and
-    ``lines``. Each occurrence of the first word gives at most one match. Matches can cross
-    verses, so compare the ``coord`` values if the user wants one verse. ``status`` is ``found``,
-    ``no_hits`` or ``not_found`` (CAL knows no lemma of one position). ``not_in_lexicon`` lists
-    probable typos, but not in proper names. Before reporting ``no_hits`` as absence, check that
-    each key occurs there (``cal_kwic_api`` with ``count_only``): CAL may file the word under
-    another key.
+    ``lines``, marked and coordinated as in ``cal_kwic_api``. Each occurrence of the first word
+    gives at most one match. Matches can cross verses, so compare the ``coord`` values.
+    ``status`` is ``found``, ``no_hits`` or ``not_found`` (CAL knows no lemma of one position).
+    ``not_in_lexicon`` lists probable typos, but not in proper names. Before reporting ``no_hits`` as
+    absence, check that each key occurs there (``cal_kwic_api`` with ``count_only``): CAL may
+    file the word under another key.
     """
 
     context = ctx.request_context.lifespan_context

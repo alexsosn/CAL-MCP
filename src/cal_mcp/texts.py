@@ -352,11 +352,13 @@ class TextPageResult:
     # The script the caller chose, or None for CAL's default rendering of the text.
     script: str | None = None
 
-    def to_dict(self) -> dict[str, object]:
+    def to_dict(self, *, include_token_links: bool = True) -> dict[str, object]:
         return {
             "status": self.status.value,
             "script": self.script,
-            "page": _text_page_to_dict(self.page) if self.page is not None else None,
+            "page": _text_page_to_dict(self.page, include_token_links)
+            if self.page is not None
+            else None,
             "provenance": _provenance_to_dict(self.provenance),
         }
 
@@ -2848,7 +2850,10 @@ def _specialized_collection_to_dict(
     }
 
 
-def _token_to_dict(token: TextToken) -> dict[str, object]:
+def _token_to_dict(token: TextToken, include_links: bool) -> dict[str, object]:
+    if not include_links:
+        # The line has the coordinate: the parser refuses a line whose tokens disagree (D-045).
+        return {"word_index": token.word_index, "text": token.text}
     return {
         "coordinate": token.coordinate,
         "word_index": token.word_index,
@@ -2857,12 +2862,12 @@ def _token_to_dict(token: TextToken) -> dict[str, object]:
     }
 
 
-def _line_to_dict(line: TextLine) -> dict[str, object]:
+def _line_to_dict(line: TextLine, include_token_links: bool) -> dict[str, object]:
     return {
         "coordinate": line.coordinate,
         "display_coordinate": line.display_coordinate,
         "text": line.text,
-        "tokens": [_token_to_dict(item) for item in line.tokens],
+        "tokens": [_token_to_dict(item, include_token_links) for item in line.tokens],
         "empty_word_indexes": list(line.empty_word_indexes),
         "comment_url": line.comment_url,
     }
@@ -2882,7 +2887,7 @@ def _line_comment_record_to_dict(record: TextLineCommentRecord) -> dict[str, obj
     }
 
 
-def _text_page_to_dict(page: TextPage) -> dict[str, object]:
+def _text_page_to_dict(page: TextPage, include_token_links: bool) -> dict[str, object]:
     return {
         "text": _text_ref_to_dict(page.text),
         "page": page.page,
@@ -2892,7 +2897,7 @@ def _text_page_to_dict(page: TextPage) -> dict[str, object]:
         "next_page": page.next_page,
         "previous_subtext_id": page.previous_subtext_id,
         "next_subtext_id": page.next_subtext_id,
-        "lines": [_line_to_dict(item) for item in page.lines],
+        "lines": [_line_to_dict(item, include_token_links) for item in page.lines],
     }
 
 

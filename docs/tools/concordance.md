@@ -208,7 +208,20 @@ CAL also searches the lexicon entries that cross-refer to your lemma, so one cal
 | `include_variants` | `false` searches only the lemma as given. |
 | `page` | Each page holds 100 occurrences. |
 
-**Dialect codes.** The one-digit ids `1`, `2` and `3` that `cal_kwic_dialects` lists for Old, Imperial and Biblical Aramaic do not work here; CAL's API refuses them. In the texts checked on 2026-12-25 the two-digit code was the first two digits of the CAL text number: Ezra is text 31000 and dialect `31`, Daniel is 32000 and `32`. If you do not know the code, use `text_ids`. Do not guess one, because CAL counts 0 for a code it does not know.
+**Dialect codes.** CAL [lists its codes](https://cal.huc.edu/Cal_dialect_codes.html) (checked 2026-12-26):
+
+| Group | Codes |
+| --- | --- |
+| Old Aramaic | `10` Eretz-Israel, `11` Halaf, `12` Samal, `13` Syria, `14` Eastern |
+| Imperial Aramaic | `21` General, `22` Mesopotamia, `23` Egypt, `24` Persian administration, Samaria, `27` inscriptions from Iran, Afghanistan and Pakistan, `28` western |
+| Biblical Aramaic | `31` Ezra, `32` Daniel |
+| Middle Aramaic | `41` Palmyrene, `42` Nabatean, `43` Hatran, `44` Qumran, `45` other Eastern texts |
+| Palestinian Aramaic | `50` manuscripts and archives, `51` canonical Jewish literary, `52` epigraphic, `53` Galilean, `54` Palestinian Targumic, `55` Christian Palestinian, `56` Samaritan |
+| Syriac | `6` |
+| Babylonian Aramaic | `7` for 70 to 72; `70` magic bowls, `71` Jewish Babylonian, `72` Gaonic, `74` Mandaic |
+| Late | `81` late Jewish literary |
+
+The one-digit ids `1`, `2` and `3` that `cal_kwic_dialects` lists for Old, Imperial and Biblical Aramaic do not work here; CAL's API refuses them. Do not guess a code, because CAL counts 0 for one it does not know.
 
 `kwic` in the result is CAL's JSON as CAL sends it, including any fields CAL adds later:
 
@@ -220,6 +233,22 @@ CAL also searches the lexicon entries that cross-refer to your lemma, so one cal
 | `counts` | matching words for each key; a word can match several keys, so these can add up to more than `total` |
 | `page`, `pages` | this page and the number of pages |
 | `hits` | for each occurrence: `coord` (the line), `word_num` (the word's position), `lemma` (the keys that matched), `parsing` and `line` (the text of the line) |
+
+**Which text is a hit in?** Pass the first five digits of `coord` to `cal_text_catalogue` as `category_id`. It lists the texts of that file, and the rest of the coordinate begins with the `subtext_id` of one of them: `4440320612103` is in file `44403`, subtext `206`, which CAL calls 4Q206. If more than one subtext fits, the coordinate alone does not decide.
+
+**Marks in the text.** A line is in CAL code and keeps the marks of the edition. CAL counts a marked word like any other, so look at the marks before you quote a word as attested. From [CAL's key](https://cal.huc.edu/cal_encoding.html):
+
+| Mark | Meaning |
+| --- | --- |
+| `[ ]` | broken text |
+| `?` | an unclear but quite certain letter |
+| `*` | a very uncertain letter |
+| `{ }`, `{{ }}` | deleted by the editor; deleted in the manuscript |
+| `< >`, `<< >>` | added by the editor; added in the manuscript |
+| `^ ^` | written between the lines |
+| `/ /` | a variant |
+
+For example, in `[,,,, bl]$?n?y nwr` the letters `bl` are in the broken part, and `$` and `n` are unclear. CAL's key does not explain the commas.
 
 `status` is `found`, `no_hits` when CAL knows the lemma but the total in this scope is 0, or `not_found` when CAL has neither an entry nor an occurrence. CAL leaves restricted texts out, so `no_hits` does not prove absence. `quota` is what is left of the key's daily allowance, or `null` for a cached result.
 

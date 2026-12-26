@@ -753,4 +753,13 @@ async def test_the_tool_text_fits_clients_that_cut_long_descriptions() -> None:
     assert "Do not crawl, prefetch, or mirror CAL" in opening
     async with Client(server_module.mcp) as client:
         tools = {tool.name: tool for tool in (await client.list_tools()).tools}
-    assert len(tools[OPERATION].description or "") <= 2000
+    description = tools[OPERATION].description or ""
+    assert len(description) <= 2000
+    # How to name the text of a hit, and what CAL's marks mean (#459).
+    for expected in ("cal_text_catalogue", "category_id", "broken text", "unclear letter"):
+        assert expected in description
+    # The codes are in the schema, which is not cut.
+    for name in (OPERATION, "cal_colloc_api"):
+        codes = tools[name].input_schema["properties"]["dialect_id"]["description"]
+        for expected in ("11 Halaf", "31 Ezra", "44 Qumran", "74 Mandaic"):
+            assert expected in codes
