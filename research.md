@@ -2418,3 +2418,18 @@ PyPI and the GitHub assets matched by SHA-256.
 Installs from PyPI listed 41 tools. The installed 0.7.1 returned `search_hint` for `octopus` and `vulva`, which match no CAL gloss.
 
 Zenodo archived the releases as [10.5281/zenodo.25658598](https://doi.org/10.5281/zenodo.25658598) and [10.5281/zenodo.25663230](https://doi.org/10.5281/zenodo.25663230).
+
+## R-140 — Search state and variant readings in CAL's JSON searches (2026-12-27, #478)
+
+`kwic_api.php` and `colloc_api.php` have changed since R-127 and R-131. The [API guide](https://cal.huc.edu/cal-api-guide.html) (Last-Modified 2026-12-25 18:28 GMT) did not describe the changes yet. Bounded keyed searches, one at a time:
+
+| Search | Result |
+| --- | --- |
+| `br N`, texts 54001 and 12200214 (Panamuwa) | total 2202; `text_status` `searched` and `no_text`; `scope` lists both |
+| `br N`, text 12200214 | 200, total 0, no hits, `text_status` `no_text` |
+| `br N`, text 54001, `xrefs=0`; the same with `variants=0` | the same answer: `searched` holds only `br N`, total 2202 |
+| `mlk N`, text 54001, page 1 of 2 | `variant_only` on every hit; `true` on one of 100, parsed `mlkw N05;mlk N02` |
+| `mlk N` near `br N`, texts 54001 and 12200214 | `text_status` as above; `variant_only` on each match and each word |
+| dialect `99`; text `99999` | 400: `unknown dialect: 99`, `unknown text: 99999`. R-127 found 200 with 0 |
+
+`not_lemmatized` and `restricted` are the other states CAL has named; they were not observed. By CAL's account `variant_only` is not exact: it marks what follows a `;` in the parsing, which can also be a mere word boundary, and older parsings with `+` for a variant are not marked. Dialect searches have no `text_status`.

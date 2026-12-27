@@ -768,3 +768,9 @@ Validate KWIC headings against the requested scope and the corresponding lexical
 CAL often glosses a meaning with an older or broader word (R-138). `cal_gloss_search` says so in its description and, when five rows or fewer match, in `search_hint`. The advice is limited to two or three further searches.
 
 CAL-MCP does not expand a query: a built-in thesaurus knows neither the question nor old dictionary English, and its choices could pass for CAL's. A semantic index would need a local copy of CAL's glosses, which the agreement with CAL excludes. A call with several words was considered and not added, because each word still costs one CAL request.
+
+## D-047 — A text CAL could not search is not a text without the word (#478, 2026-12-27)
+
+CAL now says for each requested text whether it was searched (R-140). In `cal_kwic_api` and `cal_colloc_api` the `status` is `not_searched` when the total is 0 and CAL gives a state for every requested text, none of them `searched`. A state CAL may add later counts as not searched. If at least one text was searched the status stays `no_hits`, and `text_status` in CAL's JSON shows which texts it covers. Without a usable `text_status`, as in dialect searches, nothing changes. This refines D-043 and D-044: CAL's JSON is still passed on whole.
+
+`include_variants` is now `include_xrefs`, because the option concerns lemmas cross-referenced in the lexicon and not textual variants. CAL's parameter is `xrefs`. The old name is not kept as an alias: assistants read the schema on connecting, and the unknown-argument check (D-045) answers an old call with the accepted names.
