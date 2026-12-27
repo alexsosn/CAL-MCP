@@ -151,7 +151,7 @@ async def test_text_search_sends_one_request_and_passes_cals_answer_on() -> None
         "dialect_id": None,
         "text_ids": ["54001"],
         "count_only": False,
-        "include_variants": True,
+        "include_xrefs": True,
         "page": 1,
         "kwic": HITS,
         "quota": {"units_remaining": 1999, "units_limit": 2000},
@@ -170,11 +170,11 @@ async def test_every_option_reaches_cal() -> None:
     service, transport = _service(
         _answer({**HITS, "requested": "mlk N", "scope": ["6"], "page": 3})
     )
-    await service.search("mlk N", dialect_id="6", include_variants=False, page=3)
+    await service.search("mlk N", dialect_id="6", include_xrefs=False, page=3)
     assert transport.requests[0].params == (
         ("lemma", "mlk N"),
         ("dialect", "6"),
-        ("variants", "0"),
+        ("xrefs", "0"),
         ("page", "3"),
     )
 
@@ -649,8 +649,8 @@ async def test_tool_without_a_key_answers_with_key_guidance(
     ("arguments", "params"),
     [
         (
-            {"text_ids": ["54001"], "count_only": True, "include_variants": False},
-            (("texts", "54001"), ("variants", "0"), ("count_only", "1")),
+            {"text_ids": ["54001"], "count_only": True, "include_xrefs": False},
+            (("texts", "54001"), ("xrefs", "0"), ("count_only", "1")),
         ),
         ({"dialect_id": "53", "page": 2}, (("dialect", "53"), ("page", "2"))),
     ],
@@ -763,3 +763,67 @@ async def test_the_tool_text_fits_clients_that_cut_long_descriptions() -> None:
         codes = tools[name].input_schema["properties"]["dialect_id"]["description"]
         for expected in ("11 Halaf", "31 Ezra", "44 Qumran", "74 Mandaic"):
             assert expected in codes
+
+
+# --- which texts CAL could search (#478) -----------------------------------------------------
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    ("text_status", "expected"),
+    [
+        ({"12200214": "no_text", "54001": "no_text"}, "not_searched"),
+        ({"12200214": "not_lemmatized", "54001": "restricted"}, "not_searched"),
+        # A state CAL may add later is not "searched" either.
+        ({"12200214": "a_new_state", "54001": "no_text"}, "not_searched"),
+        # CAL says nothing about the other text.
+        ({"12200214": "no_text"}, "no_hits"),
+        ({"54001": "searched"}, "no_hits"),
+        ({"54001": "searched", "12200214": "no_text"}, "no_hits"),
+        # Without a usable text_status CAL has not said that a text was left out.
+        (None, "no_hits"),
+        ({}, "no_hits"),
+        ([], "no_hits"),
+        ({"12200214": None}, "no_hits"),
+    ],
+)
+async def test_a_text_cal_could_not_search_is_not_a_text_without_the_word(
+    text_status: object, expected: str
+) -> None:
+    payload = {**TOTALS, "scope": [], "total": 0, "counts": {}, "text_status": text_status}
+    service, _ = _service(_answer(payload))
+    result = await service.search("hd) R", text_ids=["12200214", "54001"], count_only=True)
+    assert result.to_dict()["status"] == expected
+    assert result.to_dict()["kwic"] == payload
+
+
+@pytest.mark.anyio
+async def test_text_status_does_not_hide_occurrences() -> None:
+    status = {"54001": "searched", "12200214": "no_text"}
+    hit = {**HITS["hits"][0], "variant_only": True}
+    payload = {**HITS, "text_status": status, "hits": [hit]}
+    service, _ = _service(_answer(payload))
+    result = (await service.search("hd) R", text_ids=["54001", "12200214"])).to_dict()
+    assert result["status"] == "found"
+    assert result["kwic"] == payload
+
+
+@pytest.mark.anyio
+async def test_the_tools_explain_the_new_fields_and_refuse_the_old_argument() -> None:
+    server_module = importlib.import_module("cal_mcp.server")
+    async with Client(server_module.mcp) as client:
+        tools = {tool.name: tool for tool in (await client.list_tools()).tools}
+        for name, words in (
+            (OPERATION, {"lemma_key": "mlk N"}),
+            ("cal_colloc_api", {"words": [["mlk N"], ["br N"]]}),
+        ):
+            description = tools[name].description or ""
+            assert len(description) <= 2000
+            for expected in ("not_searched", "text_status", "variant_only", "include_xrefs"):
+                assert expected in description
+            assert "counts 0" not in str(tools[name].input_schema)
+            old = await client.call_tool(
+                name, {**words, "text_ids": ["54001"], "include_variants": False}
+            )
+            assert old.is_error is True
+            assert "include_xrefs" in str(old.content)

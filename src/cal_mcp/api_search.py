@@ -1,6 +1,6 @@
 """What CAL's JSON API searches have in common (#448, D-043, D-044).
 
-``kwic_api.php`` and ``colloc_api.php`` take the same scope, page and variant parameters and
+``kwic_api.php`` and ``colloc_api.php`` take the same scope, page and cross-reference parameters and
 answer in the same frame. CAL's JSON is passed on as CAL sends it. Only what ties the answer to
 the question is checked: what was requested, the dialect or texts, the page, the total, and hits
 that do not contradict it.
@@ -42,6 +42,7 @@ _LEXICON_POS = {"P": "R", "a": "X", "n": "b"}
 class ApiSearchStatus(StrEnum):
     FOUND = "found"
     NO_HITS = "no_hits"
+    NOT_SEARCHED = "not_searched"
     NOT_FOUND = "not_found"
 
 
@@ -52,7 +53,7 @@ class SearchScope:
     dialect_id: str | None
     text_ids: tuple[str, ...] | None
     count_only: bool
-    include_variants: bool
+    include_xrefs: bool
     page: int | None
 
     @classmethod
@@ -62,7 +63,7 @@ class SearchScope:
         dialect_id: str | None,
         text_ids: Sequence[str] | None,
         count_only: bool,
-        include_variants: bool,
+        include_xrefs: bool,
         page: int,
     ) -> SearchScope:
         texts = _validate_scope(dialect_id, text_ids)
@@ -70,7 +71,7 @@ class SearchScope:
             raise CalInputError(f"page must be an integer from 1 to {_MAX_PAGE}")
         if count_only and page != 1:
             raise CalInputError("count_only returns totals without pages; omit page")
-        return cls(dialect_id, texts, count_only, include_variants, None if count_only else page)
+        return cls(dialect_id, texts, count_only, include_xrefs, None if count_only else page)
 
     def params(self) -> list[tuple[str, str]]:
         params: list[tuple[str, str]] = []
@@ -78,8 +79,8 @@ class SearchScope:
             params.append(("texts", " ".join(self.text_ids)))
         elif self.dialect_id is not None:
             params.append(("dialect", self.dialect_id))
-        if not self.include_variants:
-            params.append(("variants", "0"))
+        if not self.include_xrefs:
+            params.append(("xrefs", "0"))
         if self.count_only:
             params.append(("count_only", "1"))
         elif self.page is not None and self.page != 1:
@@ -91,7 +92,7 @@ class SearchScope:
             "dialect_id": self.dialect_id,
             "text_ids": None if self.text_ids is None else list(self.text_ids),
             "count_only": self.count_only,
-            "include_variants": self.include_variants,
+            "include_xrefs": self.include_xrefs,
             "page": self.page,
         }
 
@@ -192,7 +193,7 @@ def _validate_scope(
                 "Jewish Babylonian Aramaic). The one-digit ids 1, 2 and 3 of cal_kwic_dialects "
                 "do not work here: use 10-14 for Old, 21-24, 27 or 28 for Imperial and 31 or 32 "
                 "for Biblical Aramaic, as listed at https://cal.huc.edu/Cal_dialect_codes.html. "
-                "text_ids also work. Do not guess a code: CAL counts 0 for an unknown one"
+                "text_ids also work. Do not guess a code"
             )
         return None
     if isinstance(text_ids, (str, bytes)):
@@ -263,7 +264,19 @@ def _parse_answer(
         within = page == 1 or (type(pages) is int and page <= pages)
         if (hits and not total) or (total and within and not hits):
             raise CalApiParseError("CAL API answer has hits that contradict its total")
-    return (ApiSearchStatus.FOUND if total else ApiSearchStatus.NO_HITS), payload
+    if total:
+        return ApiSearchStatus.FOUND, payload
+    if _no_text_was_searched(texts, payload.get("text_status")):
+        return ApiSearchStatus.NOT_SEARCHED, payload
+    return ApiSearchStatus.NO_HITS, payload
+
+
+def _no_text_was_searched(texts: tuple[str, ...] | None, text_status: object) -> bool:
+    """Whether CAL gave a state for every requested text and none is ``searched`` (#478)."""
+    if texts is None or type(text_status) is not dict:
+        return False
+    states = [text_status.get(text) for text in texts]
+    return all(type(state) is str and state != "searched" for state in states)
 
 
 __all__ = [
