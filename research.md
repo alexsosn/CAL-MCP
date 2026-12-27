@@ -2432,7 +2432,7 @@ Zenodo archived the releases as [10.5281/zenodo.25658598](https://doi.org/10.528
 | `mlk N` near `br N`, texts 54001 and 12200214 | `text_status` as above; `variant_only` on each match and each word |
 | dialect `99`; text `99999` | 400: `unknown dialect: 99`, `unknown text: 99999`. R-127 found 200 with 0 |
 
-`not_lemmatized` and `restricted` are the other states CAL has named; they were not observed. By CAL's account `variant_only` is not exact: it marks what follows a `;` in the parsing, which can also be a mere word boundary, and older parsings with `+` for a variant are not marked. Dialect searches have no `text_status`.
+`not_lemmatized` and `restricted` are further states; they were not observed. `variant_only` is not exact: it marks what follows a `;` in the parsing, which can also be a mere word boundary, and older parsings with `+` for a variant are not marked. Neither point can be checked in the public guide, which on 2026-12-28 was still the version of 2026-12-25. Dialect searches have no `text_status`.
 
 ## R-141 — Text search lists matching subtexts as rows of their own (2026-12-27, #480)
 
@@ -2448,4 +2448,4 @@ Zenodo archived the releases as [10.5281/zenodo.25658598](https://doi.org/10.528
 
 Every row links to `showsubtexts.php` with the number CAL prints: the five-digit file followed by the subtext.
 
-**Implication:** a row whose subtext has a letter names its file and subtext and points to `cal_text_page`. Rows with digits only keep pointing to `cal_text_catalogue`, which opens them. Of the lettered numbers only 6Q8 was seen in a search. The fixed `cal_text_search` returned all ten rows live, and `cal_text_page` opened 6Q8 from the last one.
+**Implication:** a row whose subtext has a letter names its file and subtext and points to `cal_text_page`. Rows with digits only and the lettered CPA rows of R-083 keep pointing to `cal_text_catalogue`, which opens them. Apart from those CPA rows, only 6Q8 was seen with a letter in a search. The fixed `cal_text_search` returned all ten rows live, and `cal_text_page` opened 6Q8 from the last one.
