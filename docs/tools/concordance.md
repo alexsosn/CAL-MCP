@@ -260,9 +260,11 @@ For example, in `[,,,, bl]$?n?y nwr` the letters `bl` are in the broken part, an
 | `no_text` | CAL stores no lines, for example Panamuwa (`12200214`) |
 | `restricted` | the text is not public and was not searched |
 
+CAL's public API guide does not describe these states yet, and `not_lemmatized` and `restricted` have not been seen in an answer. `total` counts all the texts together; to learn whether one of them lacks the word, search it alone.
+
 A search by dialect has no `text_status`, and CAL leaves restricted texts out of it.
 
-**Variant readings.** `variant_only: true` marks a word found only in a variant reading and not in the main text. CAL's mark is not exact: a few such marks may only show a word boundary, and some older variants are not marked.
+**Variant readings.** `variant_only: true` marks a word found only in a variant reading and not in the main text. Do not take the mark as exact: a few such marks may only show a word boundary, and some older variants are not marked. CAL's public API guide does not describe it yet.
 
 `status` is one of:
 
