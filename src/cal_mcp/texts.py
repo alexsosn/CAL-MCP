@@ -24,6 +24,7 @@ from cal_mcp.lexicon import _Line, _Link, _parse_lines
 from cal_mcp.syriac import syriac_text_category_slugs
 
 _ID_RE = re.compile(r"^\d+$")
+_FILE_ID_RE = re.compile(r"[0-9]{5}")
 _LINE_COMMENT_COORD_RE = re.compile(r"^[A-Za-z0-9]{1,64}$")
 _PAGE_MARKER_RE = re.compile(
     r"^Page\s+(?P<page>\d+)\s+of\s+(?P<count>\d+)"
@@ -1917,31 +1918,47 @@ def _search_text_ref_from_link(
     identifier = subtext_values[0]
     cset_values = query.get("cset") or []
     cset = cset_values[0] if len(cset_values) == 1 else None
-    if _ID_RE.fullmatch(identifier) is None and not (
-        cset in _CPA_SEARCH_CSETS and _is_cpa_node(identifier)
-    ):
-        raise TextParseError("CAL text search subtext result has an invalid file identifier")
     mandaic = identifier.startswith(_MANDAIC_COLLECTION_PREFIX)
     cpa = _is_cpa_node(identifier)
-    if (
+    lettered = _ID_RE.fullmatch(identifier) is None and not (cpa and cset in _CPA_SEARCH_CSETS)
+    lettered_file, lettered_subtext = identifier[:5], identifier[5:]
+    if lettered and (
+        mandaic
+        or cpa
+        or _FILE_ID_RE.fullmatch(lettered_file) is None
+        or not is_cal_subtext_id(lettered_subtext)
+    ):
+        raise TextParseError(
+            f"CAL text search subtext result has an invalid file identifier: {identifier[:40]!r}"
+        )
+    if not (
         (mandaic and cset in _MANDAIC_SEARCH_CSETS)
         or (cpa and cset in _CPA_SEARCH_CSETS)
         or (not mandaic and cset in _SCRIPT_CSETS)
     ):
-        file_id, category_id, tool = None, identifier, _FOLLOW_UP_CATALOGUE
-    else:
         raise TextParseError("CAL text search subtext result has an invalid cset")
 
     rendered_label = label.strip()
     if not rendered_label:
         raise TextParseError("CAL text search subtext result has no rendered label")
+    if lettered:
+        # CAL's own link for 444086Q8 opens an empty list, while its catalogue links the
+        # same text as file 44408, subtext 6Q8 (R-141).
+        return _search_match(
+            TextRef(
+                file_id=lettered_file,
+                subtext_id=lettered_subtext,
+                label=rendered_label,
+                description=description,
+            )
+        )
     return TextSearchMatch(
-        file_id=file_id,
+        file_id=None,
         subtext_id=None,
-        category_id=category_id,
+        category_id=identifier,
         label=rendered_label,
         description=description,
-        follow_up_tool=tool,
+        follow_up_tool=_FOLLOW_UP_CATALOGUE,
     )
 
 

@@ -2418,3 +2418,19 @@ PyPI and the GitHub assets matched by SHA-256.
 Installs from PyPI listed 41 tools. The installed 0.7.1 returned `search_hint` for `octopus` and `vulva`, which match no CAL gloss.
 
 Zenodo archived the releases as [10.5281/zenodo.25658598](https://doi.org/10.5281/zenodo.25658598) and [10.5281/zenodo.25663230](https://doi.org/10.5281/zenodo.25663230).
+
+## R-141 — Text search lists matching subtexts as rows of their own (2026-12-27, #480)
+
+`newsearchtxts.php` answered every search with HTTP 500 and an empty page on 2026-12-26. On 2026-12-27 it worked again and listed more than before. Checked live, one request at a time:
+
+| Request | Result |
+| --- | --- |
+| search `Giants` | 10 rows: `44408`, then its nine manuscripts, `44408123` to `44408533` and `444086Q8`. Before, 4Q530 was missing |
+| search `Enoch`, `Neofiti`, `zzqqxx` | 23 rows, 2 rows, the no-files message |
+| `showsubtexts.php?subtext=44408123&cset=H` | a list with one text, `get_a_chapter.php?file=44408&sub=123` |
+| `showsubtexts.php?subtext=444086Q8&cset=H` | "No texts found for this selection" |
+| `showsubtexts.php?subtext=44408&cset=H` | links 6Q8 as `get_a_chapter.php?file=44408&sub=6Q8` |
+
+Every row links to `showsubtexts.php` with the number CAL prints: the five-digit file followed by the subtext.
+
+**Implication:** a row whose subtext has a letter names its file and subtext and points to `cal_text_page`. Rows with digits only keep pointing to `cal_text_catalogue`, which opens them.
