@@ -941,8 +941,8 @@ async def cal_kwic_api(
     and ``word_num`` are the ``coordinate`` and ``word_index`` of ``cal_token_analysis``.
     ``variant_only`` true: the word is only in a variant reading; say so.
     ``status`` is ``found``, ``no_hits``, ``not_searched`` (CAL could search none of the texts) or
-    ``not_found`` (no such lemma). ``text_status`` gives each text's state: 0 means absence only
-    where it is ``searched``. A dialect search has no ``text_status`` and omits restricted texts.
+    ``not_found`` (no entry and no occurrence). ``text_status`` gives each text's state: 0 means
+    absence only if ``searched``. A dialect search has none and omits restricted texts.
 
     To name a hit's text, pass the first five digits of ``coord`` to ``cal_text_catalogue`` as
     ``category_id``. If that lists subtexts, the next digits begin with a ``subtext_id``

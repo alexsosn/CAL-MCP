@@ -6,6 +6,7 @@
 - Both tools explain CAL's new `variant_only`, which marks a word found only in a variant reading.
 - **Changed argument:** `include_variants` is now `include_xrefs` in both tools. It concerns lemmas cross-referenced in CAL's lexicon, not textual variants. A call with the old name is refused.
 - CAL now refuses an unknown dialect or text instead of counting 0, and the tools and guide say so.
+- `cal_text_search` works again when a result has a letter in its number. "Giants" lists all nine manuscripts of the Book of Giants, and 6QGiants (`6Q8`) opens with `cal_text_page` (#480).
 
 ## 0.7.1 — 2026-12-26 (other words for an English search)
 

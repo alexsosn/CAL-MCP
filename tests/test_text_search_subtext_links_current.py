@@ -1,6 +1,6 @@
-"""Issue #171: non-Mandaic showsubtexts.php links in text search results.
+"""Issues #171 and #480: non-Mandaic showsubtexts.php links in text search results.
 
-See docs/research/issue-171-text-search-subtext-links.md.
+See docs/research/issue-171-text-search-subtext-links.md and research.md R-141.
 """
 
 from __future__ import annotations
@@ -22,6 +22,7 @@ FIXTURES = Path(__file__).parent / "fixtures" / "cal"
 NEOFITI = FIXTURES / "text_search_neofiti_subtexts_current.html"
 ONKELOS = FIXTURES / "text_search_onkelos_subtexts_current.html"
 PESHITTA = FIXTURES / "text_search_peshitta_unicode_current.html"
+GIANTS = FIXTURES / "text_search_giants_subtexts_current.html"
 GINZA = FIXTURES / "text_search_ginza.html"
 
 
@@ -73,6 +74,19 @@ def test_peshitta_mixes_text_links_and_unicode_catalogue_nodes() -> None:
     ]
 
 
+def test_a_subtext_with_a_letter_opens_as_a_text() -> None:
+    matches = _parse(GIANTS.read_bytes()).matches
+
+    subtexts = ("", "123", "124", "203", "226", "530", "531", "532", "533")
+    assert [_shape(match) for match in matches] == [
+        *((None, None, f"44408{subtext}", "cal_text_catalogue") for subtext in subtexts),
+        # CAL's own link for 6Q8 opens an empty list, so the text itself is named.
+        ("44408", "6Q8", None, "cal_text_page"),
+    ]
+    assert matches[-1].label == "6Q8=6QGiants"
+    assert matches[-1].description is None
+
+
 def test_mandaic_subdivided_results_are_catalogue_nodes() -> None:
     matches = _parse(GINZA.read_bytes()).matches
 
@@ -94,7 +108,12 @@ def test_mandaic_collection_link_in_roman_script_is_still_a_catalogue_node() -> 
         (b"/showsubtexts.php?subtext=54001&cset=X", "invalid cset"),
         (b"/showsubtexts.php?subtext=54001", "invalid cset"),
         (b"/showsubtexts.php?subtext=54001&cset=H&cset=R", "invalid cset"),
-        (b"/showsubtexts.php?subtext=5400a&cset=H", "invalid file identifier"),
+        (b"/showsubtexts.php?subtext=5400a&cset=H", "invalid file identifier: '5400a'"),
+        (b"/showsubtexts.php?subtext=444086QX&cset=H", "invalid file identifier: '444086QX'"),
+        (b"/showsubtexts.php?subtext=444086Q8&cset=X", "invalid cset"),
+        # Lettered numbers were not seen for Mandaic texts, nor for CPA ones in this script
+        (b"/showsubtexts.php?subtext=55002001a&cset=H", "invalid file identifier"),
+        (b"/showsubtexts.php?subtext=74425001a&cset=M", "invalid file identifier"),
         # Mandaic selector outside the Mandaic collection
         (b"/showsubtexts.php?subtext=54001&cset=M", "invalid cset"),
     ],
