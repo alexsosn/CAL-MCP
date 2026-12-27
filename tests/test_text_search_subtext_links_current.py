@@ -111,7 +111,8 @@ def test_mandaic_collection_link_in_roman_script_is_still_a_catalogue_node() -> 
         (b"/showsubtexts.php?subtext=5400a&cset=H", "invalid file identifier: '5400a'"),
         (b"/showsubtexts.php?subtext=444086QX&cset=H", "invalid file identifier: '444086QX'"),
         (b"/showsubtexts.php?subtext=444086Q8&cset=X", "invalid cset"),
-        # Lettered numbers were not seen for Mandaic texts
+        # Lettered numbers were not seen for Mandaic texts, nor for CPA ones in this script
+        (b"/showsubtexts.php?subtext=55002001a&cset=H", "invalid file identifier"),
         (b"/showsubtexts.php?subtext=74425001a&cset=M", "invalid file identifier"),
         # Mandaic selector outside the Mandaic collection
         (b"/showsubtexts.php?subtext=54001&cset=M", "invalid cset"),

@@ -1924,7 +1924,7 @@ def _search_text_ref_from_link(
     lettered_file, lettered_subtext = identifier[:5], identifier[5:]
     if lettered and (
         mandaic
-        or cpa
+        or lettered_file in _CPA_TEXT_FILE_IDS
         or _FILE_ID_RE.fullmatch(lettered_file) is None
         or not is_cal_subtext_id(lettered_subtext)
     ):
