@@ -2449,3 +2449,25 @@ Zenodo archived the releases as [10.5281/zenodo.25658598](https://doi.org/10.528
 Every row links to `showsubtexts.php` with the number CAL prints: the five-digit file followed by the subtext.
 
 **Implication:** a row whose subtext has a letter names its file and subtext and points to `cal_text_page`. Rows with digits only and the lettered CPA rows of R-083 keep pointing to `cal_text_catalogue`, which opens them. Apart from those CPA rows, only 6Q8 was seen with a letter in a search. The fixed `cal_text_search` returned all ten rows live, and `cal_text_page` opened 6Q8 from the last one.
+
+## R-142 — Letters in text numbers and lines (2026-12-28, #484)
+
+Read live, at most eight requests a minute: `showsubtexts.php` for 23 sections of the text menu (2, 3, 8, 14, 22, 23, 27–29, 41–45, 50, 52–56, 70–72; section 2 contains 22, 23, 27 and 28) and 17 text pages.
+
+| File | Numbers | Line coordinates |
+| --- | --- | --- |
+| 54003, marginalia of Neofiti | `M101`–`M534` (187), `M239I`, `M421I`, `M511I` | `54003M10202`, `54003M23927I` |
+| 27351, ADAB | `C01`–`C10`, `D01`–`D18` | `27351C01R101`, `27351C01V251` |
+| 27550, ADAB | `A01`–`A10`, `B01`–`B10` | `27550A01R01`, `27550A01V14` |
+| 22556, Clermont-Ganneau | `X11`; the others are digits | `22556X11R01`, `22556001V04` |
+| 26300, Samaria papyri | `010` and similar, `10r`, `11v` | `26300010001`, `2630010r001`, `2630010v001` |
+
+Lowercase endings such as `004a` occur in 42200, 43200, 43201, 45201, 45202, 50303 and 55000, as before. No other list had capitals, apart from the two texts of R-133.
+
+- **CAL names some texts by a shorter number.** The information link and the no-lines message of 26300 omit the last character: `010` is `2630001`, `10r` is `2630010`. The page of `10r` holds recto and verso. `11r`, `11v` and `13r` give `NO LINES FOR 26300 11` (or `13`). `M239I` is named `54003M239` and holds the whole chapter.
+- **A shortened number returns several texts.** `sub=C0` returned the lines of C01 to C09 under the name `ADAB C1`, `sub=M10` those of seven chapters, `sub=6Q` those of 6Q8. This confirms the caution of R-133.
+- `showsubtexts.php` accepts letters since this day: `subtext=444086Q8` now lists 6Q8 (compare R-141).
+
+Through the fixed tools, live: section 54 lists 501 texts; `54003/M102` and `22556/002` open; the words `54003M10202` 1, `27351C01R101` 0 and `2630010r012` 7 have analyses; `cal_text_information` describes `26300/10r` as Samaria papyrus 10. `23r` is also `not_found`.
+
+**Implication:** a list keeps any number of up to eight letters and digits that has a digit. Only the forms above are opened, and each line must begin with the number under which CAL shows the text.
