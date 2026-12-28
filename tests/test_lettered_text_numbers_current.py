@@ -86,6 +86,7 @@ def _list(*subtexts: tuple[str, str]) -> CalResponse:
         ("26300", "10r"),
         # A form CAL has not used yet must not hide the rest of the list.
         ("27351", "E1b2"),
+        ("23302", "123456789"),
     ],
 )
 def test_a_list_keeps_every_number_cal_prints(file_id: str, subtext_id: str) -> None:
@@ -138,6 +139,9 @@ async def test_the_text_opens(
         ("26300", "10r", "10", "2630011r001"),
         ("26300", "10r", "11", "2630010r001"),
         ("26300", "10r", "10", "26300100001"),
+        # CAL lists no such numbers; they must not show papyrus 1 or 10.
+        ("26300", "019", "01", "26300010001"),
+        ("26300", "10z", "10", "2630010r001"),
         # Only the Samaria papyri are shown under a shorter number.
         ("26350", "010", "01", "26350010001"),
     ],
@@ -147,6 +151,33 @@ async def test_rows_of_another_text_are_refused(
 ) -> None:
     with pytest.raises(TextParseError):
         await _open(file_id, subtext_id, _page(file_id, shown, coordinate))
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    ("file_id", "subtext_id", "shown", "coordinate"),
+    [
+        ("22556", "001", "001", "22556001R01"),
+        ("27351", "C01", "C01", "27351C01V251"),
+        ("54003", "M239I", "M239", "54003M23927I"),
+        ("26300", "10r", "10", "2630010v001"),
+        ("26300", "010", "01", "26300010001"),
+        ("13200", "202", "202", "13200202a01"),
+    ],
+)
+async def test_a_line_without_word_links_keeps_its_coordinate(
+    file_id: str, subtext_id: str, shown: str, coordinate: str
+) -> None:
+    body = _page(file_id, shown).replace(
+        "</table>",
+        f'<tr><td valign="top"><a href="comment.php?coord={coordinate}">line 1</a></td>'
+        "<td>mlk</td></tr></table>",
+    )
+
+    result = await _open(file_id, subtext_id, body)
+
+    assert result.page is not None
+    assert result.page.lines[0].coordinate == coordinate
 
 
 @pytest.mark.anyio

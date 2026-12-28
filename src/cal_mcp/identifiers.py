@@ -29,7 +29,9 @@ def is_cal_subtext_id(value: object) -> bool:
 def is_listed_subtext_id(value: object) -> bool:
     """Return whether value can be a subtext number in one of CAL's lists."""
 
-    return isinstance(value, str) and _LISTED_SUBTEXT_ID_RE.fullmatch(value) is not None
+    return is_cal_subtext_id(value) or (
+        isinstance(value, str) and _LISTED_SUBTEXT_ID_RE.fullmatch(value) is not None
+    )
 
 
 def is_cal_machine_coordinate(value: object) -> bool:

@@ -48,6 +48,9 @@ _FILE_LINE_NUMBER_RES = {
     "54003": re.compile(r"[0-9]+I?"),
 }
 _SAMARIA_PAPYRI_FILE_ID = "26300"
+# Every number CAL lists there ends in 0, r or v. Another ending would open a text that the
+# number does not name.
+_SAMARIA_PAPYRUS_RE = re.compile(r"[0-9]{2}[0rv]")
 _NEOFITI_MARGINALIA_FILE_ID = "54003"
 _FILE_ID_LENGTH = 5
 _NO_LINES_RE = re.compile(
@@ -1199,7 +1202,13 @@ def _parse_text_page(
                 for row in table.rows
             )
         elif table.rows:
-            plain_coordinate_prefix = f"{requested_file_id}{requested_subtext_id or ''}"
+            plain_coordinate_prefix = requested_file_id
+            if requested_subtext_id is not None:
+                plain_coordinate_prefix += (
+                    _cal_page_subtext_id(requested_file_id, requested_subtext_id)
+                    if has_subtext_letter(requested_subtext_id)
+                    else requested_subtext_id
+                )
             text_lines = tuple(
                 _plain_text_line_from_row(
                     row,
@@ -1533,7 +1542,7 @@ def _cal_page_subtext_id(file_id: str, subtext_id: str) -> str:
     (interlinear) of a Neofiti marginalia chapter.
     """
 
-    if file_id == _SAMARIA_PAPYRI_FILE_ID and len(subtext_id) == 3:
+    if file_id == _SAMARIA_PAPYRI_FILE_ID and _SAMARIA_PAPYRUS_RE.fullmatch(subtext_id):
         return subtext_id[:-1]
     if file_id == _NEOFITI_MARGINALIA_FILE_ID:
         return subtext_id.removesuffix("I")
@@ -2528,8 +2537,7 @@ def _plain_text_line_from_row(
         coordinate_tail = coordinate[len(expected_coordinate_prefix) :]
         if (
             not coordinate.startswith(expected_coordinate_prefix)
-            or not coordinate_tail
-            or not coordinate_tail.isdigit()
+            or _line_number_re(expected_coordinate_prefix).fullmatch(coordinate_tail) is None
         ):
             raise TextParseError(
                 "CAL plain text row comment coordinate differs from the requested text identity"
@@ -2547,6 +2555,14 @@ def _plain_text_line_from_row(
         comment_url=comment_url,
         empty_word_indexes=(),
     )
+
+
+def _line_number_re(coordinate_prefix: str) -> re.Pattern[str]:
+    file_id = coordinate_prefix[:_FILE_ID_LENGTH]
+    if coordinate_prefix[_FILE_ID_LENGTH:].isdecimal() and file_id == _SAMARIA_PAPYRI_FILE_ID:
+        # The prefix of 10r is 2630010 and its lines are r001; those of 010 are plain digits.
+        return _FILE_LINE_NUMBER_RES[file_id] if len(coordinate_prefix) == 7 else _LINE_NUMBER_RE
+    return _FILE_LINE_NUMBER_RES.get(file_id, _LINE_NUMBER_RE)
 
 
 def _parse_text_machine_coordinate(
@@ -2578,10 +2594,7 @@ def _parse_text_machine_coordinate(
     if not value.startswith(expected_coordinate_prefix):
         raise TextParseError("CAL text coordinate differs from the requested subtext")
     tail = value[len(expected_coordinate_prefix) :]
-    line_number_re = _FILE_LINE_NUMBER_RES.get(
-        expected_coordinate_prefix[:_FILE_ID_LENGTH], _LINE_NUMBER_RE
-    )
-    if line_number_re.fullmatch(tail) is None:
+    if _line_number_re(expected_coordinate_prefix).fullmatch(tail) is None:
         raise TextParseError("CAL text coordinate lacks a line number after its subtext")
     return value
 
