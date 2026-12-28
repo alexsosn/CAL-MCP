@@ -1,6 +1,6 @@
 # CAL-MCP v0.8.0 release checklist
 
-**Preparation, 2026-12-28: v0.8.0.** The keyed searches say when CAL searched none of the named texts, and `include_variants` becomes `include_xrefs` (#478, D-047). `cal_text_search` reads text numbers with a letter (#480). The 41 tools and the 51-case gate are unchanged. Verify publication separately after tagging.
+**Preparation, 2026-12-28: v0.8.0.** The keyed searches say when CAL searched none of the named texts, and `include_variants` becomes `include_xrefs` (#478, D-047). `cal_text_search` reads text numbers with a letter (#480), and lists, text pages and word analysis accept them (#484). The 41 tools and the 51-case gate are unchanged. Verify publication separately after tagging.
 
 **Previous release record, 2026-12-26: v0.7.1 published.** Annotated tag [v0.7.1](https://github.com/alexsosn/CAL-MCP/releases/tag/v0.7.1) points to `3c8e11e53574a1ad34483922a8a86c4bb0b92cc8` (PR #473). [Main CI](https://github.com/alexsosn/CAL-MCP/actions/runs/51974898660) and the [release workflow](https://github.com/alexsosn/CAL-MCP/actions/runs/51975066115) passed. The installed wheel passed the keyless and script checks without a CAL request and 47/47 scenarios in 46 CAL transport attempts. [PyPI](https://pypi.org/project/cal-mcp/0.7.1/) and GitHub published identical distributions. Zenodo archived the release as [10.5281/zenodo.25663230](https://doi.org/10.5281/zenodo.25663230). See R-139.
 

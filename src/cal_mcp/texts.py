@@ -19,6 +19,7 @@ from cal_mcp.identifiers import (
     is_cal_machine_coordinate,
     is_cal_mandaic_machine_coordinate,
     is_cal_subtext_id,
+    is_listed_subtext_id,
 )
 from cal_mcp.lexicon import _Line, _Link, _parse_lines
 from cal_mcp.syriac import syriac_text_category_slugs
@@ -38,7 +39,19 @@ _RAW_TEXT_LT_RE = re.compile(r"<(?![A-Za-z][A-Za-z0-9-]*[\s/>]|/[A-Za-z][A-Za-z0
 # a letter can belong to the subtext (CPA 01001a), and CAL matches a shortened selector as a
 # prefix, so the letter would hide that several texts were returned.
 _FACE_NUMBERED_FILE_IDS = frozenset({"13200"})
-_FACE_LETTER_RE = re.compile(r"[a-z]")
+# What follows the subtext in a line coordinate: an optional R or V for recto and verso and
+# the line number, unless the file has its own form (R-134, R-142).
+_LINE_NUMBER_RE = re.compile(r"[RV]?[0-9]+")
+_FILE_LINE_NUMBER_RES = {
+    "13200": re.compile(r"[a-z]?[0-9]+"),
+    "26300": re.compile(r"[rv][0-9]+"),
+    "54003": re.compile(r"[0-9]+I?"),
+}
+_SAMARIA_PAPYRI_FILE_ID = "26300"
+# Every number CAL lists there ends in 0, r or v. Another ending would open a text that the
+# number does not name.
+_SAMARIA_PAPYRUS_RE = re.compile(r"[0-9]{2}[0rv]")
+_NEOFITI_MARGINALIA_FILE_ID = "54003"
 _FILE_ID_LENGTH = 5
 _NO_LINES_RE = re.compile(
     r"^NO LINES FOR (?P<file>\d+)(?: (?P<selector>[0-9A-Za-z]+))? ARE CURRENTLY STORED$",
@@ -1013,7 +1026,11 @@ def _has_explicit_no_lines_marker(
     if (
         marker_selector is not None
         and requested_subtext_id is not None
-        and marker_selector != requested_subtext_id
+        and marker_selector
+        not in {
+            requested_subtext_id,
+            _cal_page_subtext_id(requested_file_id, requested_subtext_id),
+        }
     ):
         raise TextParseError("CAL no-lines marker subtext differs from the requested subtext")
     return True
@@ -1156,13 +1173,9 @@ def _parse_text_page(
         expected_coordinate_prefix = "74421col"
     else:
         expected_coordinate_prefix = (
-            f"{requested_file_id}{requested_subtext_id}"
-            if requested_subtext_id is not None
-            and (
-                has_subtext_letter(requested_subtext_id)
-                or requested_file_id in _FACE_NUMBERED_FILE_IDS
-            )
-            else None
+            None
+            if requested_subtext_id is None
+            else _line_coordinate_prefix(response, requested_file_id, requested_subtext_id)
         )
     if (
         requested_subtext_id is None
@@ -1189,7 +1202,13 @@ def _parse_text_page(
                 for row in table.rows
             )
         elif table.rows:
-            plain_coordinate_prefix = f"{requested_file_id}{requested_subtext_id or ''}"
+            plain_coordinate_prefix = requested_file_id
+            if requested_subtext_id is not None:
+                plain_coordinate_prefix += (
+                    _cal_page_subtext_id(requested_file_id, requested_subtext_id)
+                    if has_subtext_letter(requested_subtext_id)
+                    else requested_subtext_id
+                )
             text_lines = tuple(
                 _plain_text_line_from_row(
                     row,
@@ -1516,6 +1535,34 @@ def _is_cpa_node(value: str) -> bool:
     )
 
 
+def _cal_page_subtext_id(file_id: str, subtext_id: str) -> str:
+    """The number under which CAL shows a text (R-142).
+
+    CAL drops the last character of every Samaria papyrus (``010``, ``10r``) and the ``I``
+    (interlinear) of a Neofiti marginalia chapter.
+    """
+
+    if file_id == _SAMARIA_PAPYRI_FILE_ID and _SAMARIA_PAPYRUS_RE.fullmatch(subtext_id):
+        return subtext_id[:-1]
+    if file_id == _NEOFITI_MARGINALIA_FILE_ID:
+        return subtext_id.removesuffix("I")
+    return subtext_id
+
+
+def _line_coordinate_prefix(response: CalResponse, file_id: str, subtext_id: str) -> str | None:
+    """The file and subtext every line must begin with, or None for plain decimal lines."""
+
+    if has_subtext_letter(subtext_id):
+        return file_id + _cal_page_subtext_id(file_id, subtext_id)
+    prefix = file_id + subtext_id
+    if file_id in _FACE_NUMBERED_FILE_IDS:
+        return prefix
+    # Any text on papyrus or an ostracon can have recto and verso lines (22556001R01).
+    if re.search(rf"coord={prefix}[RV][0-9]", response.body.decode("utf-8", "replace")):
+        return prefix
+    return None
+
+
 def _is_suffixed_cpa_node(value: str) -> bool:
     return _ID_RE.fullmatch(value) is None and _is_cpa_node(value)
 
@@ -1532,8 +1579,9 @@ def _validate_category_id(value: str) -> str:
 def _validate_subtext_id(value: str) -> str:
     if not is_cal_subtext_id(value):
         raise CalInputError(
-            "subtext_id must be a CAL subtext identifier as returned by the catalogue, "
-            "such as 530, 01001a or 6Q8"
+            "subtext_id must be a complete CAL subtext identifier as returned by the catalogue, "
+            "such as 530, 01001a, 6Q8, C01 or M101; CAL-MCP cannot open other forms, because "
+            "CAL answers a shortened one with several texts"
         )
     return value
 
@@ -1563,7 +1611,7 @@ def _parse_id(value: str, name: str) -> str:
 
 
 def _parse_subtext_id(value: str) -> str:
-    if not is_cal_subtext_id(value):
+    if not is_listed_subtext_id(value):
         shown = value if len(value) <= 40 else f"{value[:40]}…"
         raise TextParseError(f"CAL returned an unsupported subtext_id: {shown!r}")
     return value
@@ -1926,7 +1974,7 @@ def _search_text_ref_from_link(
         mandaic
         or lettered_file in _CPA_TEXT_FILE_IDS
         or _FILE_ID_RE.fullmatch(lettered_file) is None
-        or not is_cal_subtext_id(lettered_subtext)
+        or not is_listed_subtext_id(lettered_subtext)
     ):
         raise TextParseError(
             f"CAL text search subtext result has an invalid file identifier: {identifier[:40]!r}"
@@ -2036,6 +2084,9 @@ def _page_text_ref(
     accepted_coords = {requested_file_id}
     if submitted_sub is not None:
         accepted_coords.add(requested_file_id + submitted_sub)
+        accepted_coords.add(
+            requested_file_id + _cal_page_subtext_id(requested_file_id, submitted_sub)
+        )
     for line in lines:
         for link in line.links:
             if not _is_path(link.href, "get_file_info.php"):
@@ -2486,8 +2537,7 @@ def _plain_text_line_from_row(
         coordinate_tail = coordinate[len(expected_coordinate_prefix) :]
         if (
             not coordinate.startswith(expected_coordinate_prefix)
-            or not coordinate_tail
-            or not coordinate_tail.isdigit()
+            or _line_number_re(expected_coordinate_prefix).fullmatch(coordinate_tail) is None
         ):
             raise TextParseError(
                 "CAL plain text row comment coordinate differs from the requested text identity"
@@ -2505,6 +2555,14 @@ def _plain_text_line_from_row(
         comment_url=comment_url,
         empty_word_indexes=(),
     )
+
+
+def _line_number_re(coordinate_prefix: str) -> re.Pattern[str]:
+    file_id = coordinate_prefix[:_FILE_ID_LENGTH]
+    if coordinate_prefix[_FILE_ID_LENGTH:].isdecimal() and file_id == _SAMARIA_PAPYRI_FILE_ID:
+        # The prefix of 10r is 2630010 and its lines are r001; those of 010 are plain digits.
+        return _FILE_LINE_NUMBER_RES[file_id] if len(coordinate_prefix) == 7 else _LINE_NUMBER_RE
+    return _FILE_LINE_NUMBER_RES.get(file_id, _LINE_NUMBER_RE)
 
 
 def _parse_text_machine_coordinate(
@@ -2536,10 +2594,7 @@ def _parse_text_machine_coordinate(
     if not value.startswith(expected_coordinate_prefix):
         raise TextParseError("CAL text coordinate differs from the requested subtext")
     tail = value[len(expected_coordinate_prefix) :]
-    line_number = tail
-    if expected_coordinate_prefix[:_FILE_ID_LENGTH] in _FACE_NUMBERED_FILE_IDS:
-        line_number = tail[1:] if _FACE_LETTER_RE.match(tail) else tail
-    if not line_number.isdecimal():
+    if _line_number_re(expected_coordinate_prefix).fullmatch(tail) is None:
         raise TextParseError("CAL text coordinate lacks a line number after its subtext")
     return value
 

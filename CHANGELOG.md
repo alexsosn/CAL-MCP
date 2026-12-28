@@ -1,12 +1,14 @@
 # Changelog
 
-## 0.8.0 — 2026-12-28 (texts CAL could not search, text search)
+## 0.8.0 — 2026-12-28 (texts with letters in their numbers, texts CAL could not search)
 
 - `cal_kwic_api` and `cal_colloc_api` have a new `status`, `not_searched`: CAL could search none of the texts you named, so 0 says nothing about the word (#478). Before, this was `no_hits`. `text_status` gives the state of each text.
 - Both tools explain CAL's new `variant_only`, which marks a word found only in a variant reading.
 - **Changed argument:** `include_variants` is now `include_xrefs` in both tools. It concerns lemmas cross-referenced in CAL's lexicon, not textual variants. A call with the old name is refused.
 - CAL now refuses an unknown dialect or text instead of counting 0, and the tools and guide say so.
 - `cal_text_search` works again when a result has a letter in its number. "Giants" lists all nine manuscripts of the Book of Giants, and 6QGiants (`6Q8`) opens with `cal_text_page` (#480).
+- `cal_text_catalogue` opens three lists that failed: the Yerushalmi Targum (`54`), the eastern inscriptions (`27`) and the informal Egyptian texts (`22`). The marginalia of Targum Neofiti, the Aramaic documents from ancient Bactria, the Clermont-Ganneau ostraca and the Samaria papyri open in `cal_text_page`, and their words can be analysed (#484).
+- A number in a form CAL-MCP does not know no longer hides the rest of a list.
 - There are still 41 tools.
 
 ## 0.7.1 — 2026-12-26 (other words for an English search)
