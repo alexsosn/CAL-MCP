@@ -2471,3 +2471,10 @@ Lowercase endings such as `004a` occur in 42200, 43200, 43201, 45201, 45202, 503
 Through the fixed tools, live: section 54 lists 501 texts; `54003/M102` and `22556/002` open; the words `54003M10202` 1, `27351C01R101` 0 and `2630010r012` 7 have analyses; `cal_text_information` describes `26300/10r` as Samaria papyrus 10. `23r` is also `not_found`.
 
 **Implication:** a list keeps any number of up to eight letters and digits that has a digit. Only the forms above are opened, and each line must begin with the number under which CAL shows the text.
+
+## R-143 — XX catalogue identifiers in text search (2026-12-30)
+
+[CAL text search](https://cal.huc.edu/newsearchtxts.php) (POST `search=papyrus`, 18:23:54 UTC) returned 87 rows, including 17 with `XX` followed by seven digits.
+[CAL's XX2335303 node](https://cal.huc.edu/showsubtexts.php?subtext=XX2335303&cset=R) (14:01:40 UTC) links to a chapter with `file=XX233` and `sub=5303`. The numeric file reader cannot use that selector. The prefix's meaning remains unknown.
+
+Keep the identifier as an opaque category in the search result with a null follow-up tool. This preserves the ordered results without changing reader validation or adding requests.

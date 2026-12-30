@@ -580,8 +580,8 @@ async def cal_text_search(
     CAL indexes labels, abbreviations, and extended catalogue descriptions. Use the
     concordance tools for occurrences of a lemma in the texts.
 
-    One explicit call submits at most one new logical CAL request and returns CAL file/subtext
-    identifiers suitable for explicit follow-up retrieval. Each match's ``follow_up_tool``
+    One explicit call submits at most one new logical CAL request. For XX catalogue nodes
+    ``follow_up_tool`` is null (no supported reader). Otherwise ``follow_up_tool``
     names the tool that reads it: ``cal_text_page`` with its ``file_id`` (and any
     ``subtext_id``), or ``cal_text_catalogue`` with its ``category_id`` for a catalogue node
     such as Targum Neofiti ``54001``. A completed cache hit performs no new upstream I/O.

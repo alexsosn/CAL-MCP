@@ -263,7 +263,7 @@ class TextSearchMatch:
     """One text-search result and the tool that follows it (R-053).
 
     A readable text has ``file_id`` (and any ``subtext_id``); a catalogue node has only
-    ``category_id``.
+    ``category_id``. XX nodes have no supported follow-up tool.
     """
 
     file_id: str | None
@@ -271,7 +271,7 @@ class TextSearchMatch:
     category_id: str | None
     label: str
     description: str | None
-    follow_up_tool: str
+    follow_up_tool: str | None
 
 
 @dataclass(frozen=True, slots=True)
@@ -1956,7 +1956,8 @@ def _search_text_ref_from_link(
     if not _is_path(link.href, "showsubtexts.php"):
         return None
 
-    query = parse_qs(urlsplit(link.href).query, keep_blank_values=True)
+    parsed = urlsplit(link.href)
+    query = parse_qs(parsed.query, keep_blank_values=True)
     subtext_values = query.get("subtext")
     if subtext_values is None or len(subtext_values) != 1:
         raise TextParseError("CAL text search subtext result has an invalid file identifier")
@@ -1968,7 +1969,22 @@ def _search_text_ref_from_link(
     cset = cset_values[0] if len(cset_values) == 1 else None
     mandaic = identifier.startswith(_MANDAIC_COLLECTION_PREFIX)
     cpa = _is_cpa_node(identifier)
-    lettered = _ID_RE.fullmatch(identifier) is None and not (cpa and cset in _CPA_SEARCH_CSETS)
+    # R-143: preserve XX nodes as listed. The regular catalogue cannot open them.
+    xx_node = re.fullmatch(r"XX[0-9]{7}", identifier) is not None
+    if xx_node and (
+        parsed.scheme
+        or parsed.netloc
+        or parsed.path not in {"/showsubtexts.php", "showsubtexts.php"}
+        or parsed.fragment
+        or query.keys() != {"subtext", "cset"}
+        or link.text.strip() != identifier
+    ):
+        raise TextParseError("CAL text search has an inconsistent XX catalogue link")
+    lettered = (
+        not xx_node
+        and _ID_RE.fullmatch(identifier) is None
+        and not (cpa and cset in _CPA_SEARCH_CSETS)
+    )
     lettered_file, lettered_subtext = identifier[:5], identifier[5:]
     if lettered and (
         mandaic
@@ -2006,7 +2022,7 @@ def _search_text_ref_from_link(
         category_id=identifier,
         label=rendered_label,
         description=description,
-        follow_up_tool=_FOLLOW_UP_CATALOGUE,
+        follow_up_tool=None if xx_node else _FOLLOW_UP_CATALOGUE,
     )
 
 
