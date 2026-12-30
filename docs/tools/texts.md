@@ -54,18 +54,20 @@ CAL's "View in" script control on a catalogue page (for example `Syriac`/`Roman`
 cal_text_search(query: string)
 ```
 
-This tool submits one query to [CAL's index of text names and descriptions](https://cal.huc.edu/searching/searchtopic.html). CAL can match a text's label, abbreviation, or extended catalogue description. Use the [concordance tools](concordance.md) to find occurrences of a lemma in texts. Search results retain CAL's order and point to explicit follow-up operations.
+This tool submits one query to [CAL's index of text names and descriptions](https://cal.huc.edu/searching/searchtopic.html). CAL can match a text's label, abbreviation, or extended catalogue description. Use the [concordance tools](concordance.md) to find occurrences of a lemma in texts. Search results retain CAL's order.
 
 The result contains:
 
-- `matches`: ordered CAL search results, each with `file_id`, `subtext_id`, `category_id`, `label`, `description`, and `follow_up_tool` naming the tool that reads it. For `cal_text_page`, pass `file_id` and any `subtext_id`; `category_id` is `null`. For `cal_text_catalogue`, pass `category_id`; `file_id` and `subtext_id` are `null`;
+- `matches`: ordered CAL search results, each with `file_id`, `subtext_id`, `category_id`, `label`, `description`, and `follow_up_tool` naming the tool that reads it when available. For `cal_text_page`, pass `file_id` and any `subtext_id`; `category_id` is `null`. For `cal_text_catalogue`, pass `category_id`; `file_id` and `subtext_id` are `null`;
 - `provenance.original_query`: exactly what the caller supplied;
 - `provenance.submitted_query`: the bounded query sent to CAL after deterministic ASCII-space cleanup;
 - CAL source URL and retrieval timestamp.
 
+Some results of `cal_text_search("papyrus")` have a `category_id` consisting of `XX` and seven digits, such as `XX2335303`. These rows retain their label, description and position. Their `follow_up_tool` is `null` because CAL-MCP cannot open them. Keep the prefix intact and skip automatic follow-up for those rows.
+
 Current CAL searches may return ordinary text links or `showsubtexts.php` catalogue nodes. A current Mandaic search hit such as Ginza Rabba uses the upstream `cset=M` / `subtext=<file>` collection link; CAL-MCP therefore returns `category_id=<file>` and `follow_up_tool: "cal_text_catalogue"`, not a fabricated direct text. Follow that category explicitly to obtain CAL's real child `subtext_id` values, then pass a returned `file_id` + `subtext_id` to `cal_text_page`. The same composition applies to non-Mandaic catalogue-node results: for example, `cal_text_search("Neofiti")` returns Targum Neofiti `54001`, `"Onkelos"` returns `70703012` (HS 3030), and `"Peshitta"` returns biblical books such as `62001` alongside the directly readable `62018`. Christian Palestinian Aramaic nodes use CAL's CPA script selector (`cset=C`) and may carry a letter-suffixed identifier: `cal_text_search("John")` returns, for example, `5500056125a` ("John 13:15-16:9 Cambridge TS") and `55400122` as `category_id` values. `cset=C` is accepted only on identifiers formed from an observed subdivided CPA file; elsewhere it remains parser drift. A direct `get_a_chapter.php` search result remains `follow_up_tool: "cal_text_page"`.
 
-CAL lists every matching text of a collection as its own row: `Giants` returns the Book of Giants (`44408`) and its nine manuscripts. Outside Christian Palestinian Aramaic, a text whose number contains a letter, such as `444086Q8`, is returned as `file_id: "44408"`, `subtext_id: "6Q8"` for `cal_text_page`, because CAL's own search link for 6Q8 opens an empty list.
+CAL lists every matching text of a collection as its own row: `Giants` returns the Book of Giants (`44408`) and its nine manuscripts. Outside Christian Palestinian Aramaic, a five-digit file number followed by a subtext containing a letter, such as `444086Q8`, is returned as `file_id: "44408"`, `subtext_id: "6Q8"` for `cal_text_page`, because CAL's own search link for 6Q8 opens an empty list.
 
 CAL separates a search result's label from its description with a colon followed by whitespace. A colon inside a label, as in a verse range such as `John 13:15-16:9`, is kept as part of the label. A `": "` inside parentheses is also part of the label: `JElet (Jacob of Edessa: Letter to John the Stylite of Litarab)` is returned whole. When a row's parentheses do not balance, CAL-MCP cannot tell where the label ends and splits at the first `": "`. Search submits at most one new logical CAL request and never follows a returned result automatically; each catalogue/page step is caller-controlled and a completed cache hit performs zero new upstream I/O.
 
