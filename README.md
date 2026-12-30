@@ -1,5 +1,7 @@
 # CAL-MCP
 
+[![Zenodo DOI for CAL-MCP v0.8.0: 10.5281/zenodo.25806119](https://img.shields.io/badge/Zenodo-10.5281%2Fzenodo.25806119-1682D4?logo=zenodo&logoColor=white)](https://zenodo.org/records/25806119)
+
 CAL-MCP lets your AI assistant use the [Comprehensive Aramaic Lexicon (CAL)](https://cal.huc.edu/). Ask in plain language to look up an Aramaic or Syriac word, read a text, see where a word occurs, compare Targum readings or find scholarship. The assistant gets the answer from CAL itself, together with the CAL page it came from and when it was retrieved, so you can check it and cite it.
 
 CAL-MCP is a [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) server: a small program that runs on your computer and that AI assistants such as Claude Desktop, Claude Code, Codex or Cursor can use. It is an independent project, not affiliated with or endorsed by the Comprehensive Aramaic Lexicon Project or Hebrew Union College.
