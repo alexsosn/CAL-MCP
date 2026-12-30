@@ -2478,3 +2478,16 @@ Through the fixed tools, live: section 54 lists 501 texts; `54003/M102` and `225
 [CAL's XX2335303 node](https://cal.huc.edu/showsubtexts.php?subtext=XX2335303&cset=R) (14:01:40 UTC) links to a chapter with `file=XX233` and `sub=5303`. The numeric file reader cannot use that selector. The prefix's meaning remains unknown.
 
 Keep the identifier as an opaque category in the search result with a null follow-up tool. This preserves the ordered results without changing reader validation or adding requests.
+
+## R-144 — CAL-MCP 0.8.0 publication (2026-12-30)
+
+[Release run 52815719498](https://github.com/alexsosn/CAL-MCP/actions/runs/52815719498) built and tested commit `1e2e45d99f2c04fa4b99be08829d9151fda1fd89` after [main CI](https://github.com/alexsosn/CAL-MCP/actions/runs/52815437478). The three keyed API tests passed locally before tagging. The installed wheel passed the offline checks and 21 dependent, 13 independent and 13 representative scenarios with 21, 13 and 12 transport attempts respectively.
+
+[GitHub release](https://github.com/alexsosn/CAL-MCP/releases/tag/v0.8.0) downloads matched the [PyPI metadata](https://pypi.org/pypi/cal-mcp/0.8.0/json) by SHA-256.
+
+| File | SHA-256 |
+| --- | --- |
+| cal_mcp-0.8.0-py3-none-any.whl | `53b038e0fb7cc3d207f17b4c5b77f4723a515b4082d8404c266a777f0428ad59` |
+| cal_mcp-0.8.0.tar.gz | `d8d8f2781ba9851afbea6e080e4609bcaf902d71ee1a0470404bc12298f80e25` |
+
+A fresh Python 3.11 environment installed the wheel downloaded from PyPI with cached dependencies. The CLI reported `cal-mcp 0.8.0` and stdio discovery matched the 41-tool manifest without contacting CAL.
