@@ -152,3 +152,67 @@ def test_search_match_fields_are_serialized() -> None:
     assert matches[1]["file_id"] is None
     assert matches[1]["category_id"] == "62001"
     assert matches[1]["follow_up_tool"] == "cal_text_catalogue"
+
+
+def test_xx_nodes_keep_their_position_without_promising_a_reader() -> None:
+    body = PESHITTA.read_bytes().replace(b"62001", b"XX2335303").replace(b"62002", b"XX2335320")
+    matches = _parse(body).matches
+    assert [_shape(match) for match in matches] == [
+        ("62018", None, None, "cal_text_page"),
+        (None, None, "XX2335303", None),
+        (None, None, "XX2335320", None),
+        (None, None, "6203504", "cal_text_catalogue"),
+    ]
+
+
+def test_xx_only_search_serializes_the_listed_node_without_a_reader() -> None:
+    page = _parse(
+        b"<h3>CAL search for texts like: papyrus. Click on the file number to view.</h3>"
+        b'<div><a href="/showsubtexts.php?subtext=XX2335303&cset=R"><b>XX2335303 </a></b>'
+        b": MiscPapFrags.13: B.3.c.55 Papyrus Fragments 13</div>"
+    )
+    result = TextSearchResult(
+        matches=page.matches,
+        provenance=TextProvenance(
+            source="CAL",
+            source_url="https://cal.huc.edu/newsearchtxts.php",
+            retrieved_at=datetime(2026, 12, 30, tzinfo=UTC),
+            operation="search",
+        ),
+    )
+    assert result.to_dict()["matches"] == [
+        {
+            "category_id": "XX2335303",
+            "file_id": None,
+            "subtext_id": None,
+            "follow_up_tool": None,
+            "label": "MiscPapFrags.13",
+            "description": "B.3.c.55 Papyrus Fragments 13",
+        }
+    ]
+
+
+@pytest.mark.parametrize(
+    "href",
+    [
+        b"https://outside.example/showsubtexts.php?subtext=XX2335303&cset=R",
+        b"/other/showsubtexts.php?subtext=XX2335303&cset=R",
+        b"/showsubtexts.php?subtext=XX2335303&cset=R#other",
+        b"/showsubtexts.php?subtext=XX2335303&cset=R&file=54001",
+        b"/showsubtexts.php?subtext=XX2335303&cset=R&cset=R",
+        b"/showsubtexts.php?subtext=XX2335303&cset=M",
+        b"/showsubtexts.php?subtext=XX2335304&cset=R",
+    ],
+)
+def test_xx_node_requires_an_unambiguous_cal_link(href: bytes) -> None:
+    body = NEOFITI.read_bytes().replace(b"54001", b"XX2335303")
+    with pytest.raises(TextParseError):
+        _parse(body.replace(b"/showsubtexts.php?subtext=XX2335303&cset=H", href))
+
+
+@pytest.mark.parametrize(
+    "value", [b"XX", b"XX233530A", b"XX233530", b"XX23353030", b"XX2335303%2F"]
+)
+def test_malformed_xx_node_still_fails(value: bytes) -> None:
+    with pytest.raises(TextParseError):
+        _parse(NEOFITI.read_bytes().replace(b"54001", value))
