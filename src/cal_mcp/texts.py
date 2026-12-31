@@ -2939,15 +2939,12 @@ def _specialized_collection_to_dict(
 
 
 def _token_to_dict(token: TextToken, include_links: bool) -> dict[str, object]:
-    if not include_links:
-        # The line has the coordinate: the parser refuses a line whose tokens disagree (D-045).
-        return {"word_index": token.word_index, "text": token.text}
-    return {
-        "coordinate": token.coordinate,
-        "word_index": token.word_index,
-        "text": token.text,
-        "lexical_url": token.lexical_url,
-    }
+    data: dict[str, object] = {"word_index": token.word_index, "text": token.text}
+    if token.coordinate.startswith("74") and token.text in {"%", "."}:
+        data["is_lexical"] = False
+    if include_links:
+        data.update(coordinate=token.coordinate, lexical_url=token.lexical_url)
+    return data
 
 
 def _line_to_dict(line: TextLine, include_token_links: bool) -> dict[str, object]:

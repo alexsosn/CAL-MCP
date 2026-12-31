@@ -211,3 +211,34 @@ async def test_current_mandaic_navigation_mismatch_fails_closed(
             await TextService(client).page("74401", subtext_id="12", page=2)
     finally:
         await client.aclose()
+
+
+@pytest.mark.parametrize(("cset", "separator"), [("T", "%"), ("R", "%"), ("J", ".")])
+def test_ginza_separator_retains_its_index_and_markup(cset, separator):
+    from cal_mcp.texts import _token_to_dict
+
+    body = (
+        LEGACY_FIXTURE.read_text().replace("001:02", "001:04").replace("7441000102", "7441000104")
+    )
+    body = body.replace("ḏhiia", "hual{{H}}ia").replace('word=3">nukraiia', 'word=9">' + separator)
+    from dataclasses import replace
+
+    body = "\n".join(row for row in body.splitlines() if "next page" not in row)
+    body += f'<a href="ask_ai_prompt.php?cset={cset}">AI</a>'
+    resp = _legacy_response(body.encode())
+    page = parse_text_page(
+        replace(resp, url=resp.url.replace("cset=M", "cset=" + cset)),
+        requested_cset=cset,
+        requested_file_id="74410",
+        requested_subtext_id=None,
+        requested_page=1,
+    )
+    assert page is not None
+    line = page.lines[1]
+    assert line.coordinate == "7441000104" and line.text.endswith(separator)
+    assert "hual{{H}}ia" in line.text
+    assert _token_to_dict(line.tokens[-1], False) == {
+        "word_index": 9,
+        "text": separator,
+        "is_lexical": False,
+    }
