@@ -774,3 +774,7 @@ CAL-MCP does not expand a query: a built-in thesaurus knows neither the question
 CAL now says for each requested text whether it was searched (R-140). In `cal_kwic_api` and `cal_colloc_api` the `status` is `not_searched` when the total is 0 and CAL gives a state for every requested text, none of them `searched`. A state CAL may add later counts as not searched. If at least one text was searched the status stays `no_hits`, and `text_status` in CAL's JSON shows which texts it covers. Without a usable `text_status`, as in dialect searches, nothing changes. This refines D-043 and D-044: CAL's JSON is still passed on whole.
 
 `include_variants` is now `include_xrefs`, because the option concerns lemmas cross-referenced in the lexicon and not textual variants. CAL's parameter is `xrefs`. The old name is not kept as an alias: assistants read the schema on connecting, and the unknown-argument check (D-045) answers an old call with the accepted names.
+
+## D-048 — Line analysis and bounded selectors (2026-12-31)
+
+Keep whole-line API analysis separate from token lookup (#474). Use the authenticated API transport and the search retry policy to avoid repeating a potentially charged request. Preserve the word array with per-position errors. Return one cached or live response under the existing size bound. The JLA and bibliography selectors (#475, #476) each read a single page and never trigger linked calls. JLA outlines remain ordered text because the full dictionary sense structure would imply correspondences CAL does not supply.

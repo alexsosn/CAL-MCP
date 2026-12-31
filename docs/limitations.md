@@ -73,7 +73,7 @@ CAL asks automated tools to leave at least 10 seconds between HTML word analyses
 
 `cal_token_analysis_api` (0.3.0 and later) reads CAL's [JSON API](https://cal.huc.edu/cal-api-guide.html) only with a personal key that the user asks CAL for and sets as `CAL_API_KEY`; CAL-MCP does not come with one. Its limits:
 
-- **One word per call.** It reads one token with `getlex_api.php`. CAL's line endpoint (`getlex_line_api.php`) is not used, so analysing a line still takes one call per word.
+- Version 0.8.0 analyses one word per call. The development tool `cal_line_analysis_api` reads one line via `getlex_line_api.php` with a separate scope. Long responses above the default 2 MiB limit fail explicitly. Use individual words to limit quota and output.
 - **One page per search.** [`cal_kwic_api`](tools/concordance.md#cal_kwic_api) and [`cal_colloc_api`](tools/concordance.md#cal_colloc_api) (both 0.6.0 and later) return 100 results per call and fetch no further page by themselves. CAL must open its `kwic` and `colloc` endpoints for your key separately.
 - **Nearby words are found by lemma, not by meaning.** `cal_colloc_api` takes CAL lemma keys. To search for "horse", first find the Aramaic words for it and give them as alternatives; a word you leave out is not searched.
 - **API pacing.** Each client permits 30 JSON API starts per rolling minute, including retries. CAL applies its limit across all clients that use the same key.

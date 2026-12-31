@@ -63,12 +63,16 @@ _HEAVY_PAGE_PATHS = frozenset(
 )
 # CAL's authenticated JSON API (R-105, D-031). Only these paths ever get the user's key,
 # answer in JSON, and report their "no data" answer as HTTP 404 with a JSON body.
-_API_PATHS = frozenset({"getlex_api.php", "kwic_api.php", "colloc_api.php"})
+_API_PATHS = frozenset({"getlex_line_api.php", "getlex_api.php", "kwic_api.php", "colloc_api.php"})
 # A concordance search of a large dialect takes CAL several seconds (R-127), and a search for
 # nearby words took it 32 (R-131). They get more time, as (read, total) seconds, and a search
 # that was cut off once sent is not repeated: it may still be running at CAL and each one
 # costs a unit. Its HTTP 400 explains what was wrong with the search (D-043).
-_API_SEARCH_TIMEOUTS = {"kwic_api.php": (30.0, 35.0), "colloc_api.php": (50.0, 55.0)}
+_API_SEARCH_TIMEOUTS = {
+    "getlex_line_api.php": (30.0, 35.0),
+    "kwic_api.php": (30.0, 35.0),
+    "colloc_api.php": (50.0, 55.0),
+}
 # These mean that the search was never sent, so it can be retried as usual.
 _NOT_SENT_EXCEPTIONS = (httpx2.ConnectError, httpx2.ConnectTimeout, httpx2.PoolTimeout)
 # Of the transient statuses only this one says that CAL did not take the search on.

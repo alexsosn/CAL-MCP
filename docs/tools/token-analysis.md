@@ -229,3 +229,9 @@ Offline tests use reduced semantic excerpts rechecked against current CAL behavi
 - MCP schema exposure without private upstream `coord` / `word` parameter names.
 
 The fixtures are parser contracts, not archived CAL pages. Normal CI makes zero CAL requests.
+
+## Whole lines (development)
+
+Call `cal_line_analysis_api` with `coordinate="7441000101"` or another exact line coordinate from `cal_text_page`. One API request retrieves that line only. It costs one quota unit per word, including positions that may have no analysis. Ask for one word instead if the line is long or quota is low.
+
+Read `analysis.word_count` and `analysis.words` in CAL order. Preserve zero-based `word_num` values and handle a word's `error` independently. CAL may report more positions than the page displays. A missing line has status `not_found`, an ambiguous coordinate is rejected. The result carries API provenance and live quota when available. Stop on 403 or 429. See the [API guide](https://cal.huc.edu/cal-api-guide.html).

@@ -16,7 +16,7 @@ from mcp.server.mcpserver.exceptions import ToolError, UnexpectedToolError
 from mcp.types import CallToolResult, InputRequiredResult, TextContent
 from pydantic import Field, ValidationError
 
-from cal_mcp import __version__
+from cal_mcp import __version__, extensions
 from cal_mcp.api_key import ApiKeySetting, CalApiKey
 from cal_mcp.biblical import BIBLICAL_BOOK_LABELS
 from cal_mcp.bibliography import BibliographyService
@@ -621,6 +621,7 @@ async def cal_text_page(
     ``include_token_links`` every token also has its own ``coordinate`` (always the line's) and
     ``lexical_url``; this usually makes the answer more than twice as long.
 
+    Mandaic separators have is_lexical=false. CAL may retain D/H/S in transliteration.
     ``script`` picks the script CAL renders the text in. Omitted (``null`` in the result),
     CAL shows its default: CAL code for ordinary texts, CAL's Mandaic transliteration for
     Mandaic texts and CPA script for Christian Palestinian Aramaic texts. Ordinary texts accept
@@ -682,6 +683,52 @@ async def cal_text_line_comments(
     client = ctx.request_context.lifespan_context.client
     result = await TextService(client).line_comments(coordinate)
     return result.to_dict()
+
+
+@mcp.tool(name="cal_line_analysis_api", title="Analyze one CAL line", structured_output=True)
+async def cal_line_analysis_api(coordinate: str, ctx: Context[AppContext]) -> dict[str, object]:
+    """Analyze one cal_text_page line coordinate. Requires CAL_API_KEY with getlex_line scope.
+    Each live line costs one unit per word. analysis.words preserves CAL's zero-based positions
+    and per-word errors. No adjacent lines are fetched. Stop after a 403 or 429 and ask the user.
+    """
+    context = ctx.request_context.lifespan_context
+    return await extensions.line_api(context.client, context.api_key, coordinate)
+
+
+@mcp.tool(
+    name="cal_bibliography_tags",
+    title="Browse CAL bibliography by text and subject",
+    structured_output=True,
+)
+async def cal_bibliography_tags(
+    ctx: Context[AppContext], general_class: str | None = None, subclass: str | None = None
+) -> dict[str, object]:
+    """Browse one bibliography level per call. Start without arguments. Copy general_class
+    and any subclass from one choice exactly. Pass keyword unchanged to cal_bibliography_keyword.
+    """
+    return await extensions.tags(
+        ctx.request_context.lifespan_context.client, general_class, subclass
+    )
+
+
+@mcp.tool(
+    name="cal_jla",
+    title="Read the Dictionary of the Jewish Literary Aramaic Tradition",
+    structured_output=True,
+)
+async def cal_jla(
+    ctx: Context[AppContext],
+    prefix: str | None = None,
+    lemma_key: str | None = None,
+    citations: bool = False,
+) -> dict[str, object]:
+    """Browse one JLA page by a two- or three-letter CAL prefix or open one exact lemma_key
+    including part of speech. Set citations=true on an entry to include citations. Use
+    cal_lexicon_lookup separately for the full CAL dictionary.
+    """
+    return await extensions.jla(
+        ctx.request_context.lifespan_context.client, prefix, lemma_key, citations
+    )
 
 
 @mcp.tool(

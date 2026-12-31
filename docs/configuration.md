@@ -267,3 +267,7 @@ CAL's [Automated Access Policy](https://cal.huc.edu/automated-access.html), read
 These limits are per client process. They do not coordinate across separately running CAL-MCP instances or IP addresses, and they cannot guarantee that CAL accepts every permitted request.
 
 The installed-wheel smoke runner now spaces completed CAL-backed tool cases by a full 60 seconds (issue #299), so its fixed matrix no longer blindly emits a cross-case burst against the rolling limit. A single tool can still exhaust either local window or receive an upstream 429. The separate 37-token acceptance passed under the documented caller waits; the fixed 12-case release smoke remains a separate publication gate and must pass on the selected installed artifact.
+
+### Line analysis in development builds
+
+`cal_line_analysis_api` reads the same server-side `CAL_API_KEY` and requires CAL's separate `getlex_line` permission. One line costs one unit per word. Never include a key in a prompt, URL or checked-in file.

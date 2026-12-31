@@ -189,3 +189,7 @@ Normal tests use reduced semantic excerpts rather than archived full CAL pages. 
 - current recent-bibliography heading, ordered duplicate records, Unicode, one fixed GET, provenance, absent empty marker and unexpected pagination/drift.
 
 Normal CI performs zero CAL requests.
+
+## Find a tag (development)
+
+Call `cal_bibliography_tags` without arguments for texts by dialect and general subjects. Each call reads one level. Copy a choice's `general_class` (for example `Qumran`) to list subclasses. If the choice already includes `subclass`, pass both together. Keep spaces and slashes intact. For example, `general_class="Qumran", subclass="Qumran Enoch"` offers `keyword="6Q8"`. Pass that value unchanged to `cal_bibliography_keyword`. An explicit empty list has `choices: []`.

@@ -60,6 +60,7 @@ You don't need to know the tool names: your assistant picks the right ones. They
 | Area | What you can do | Tools |
 | --- | --- | --- |
 | Scripts | Turn Aramaic typed in Hebrew, Syriac or another script, or in transliteration (`š`), into CAL code, the Roman letters CAL uses for its texts (`$` for shin). Rewrite a word or a passage from one script or transliteration into another, such as Syriac into Hebrew, Mandaic or Paleo-Hebrew. Runs on your computer, without contacting CAL. | `cal_convert_to_code`, `cal_convert_script` |
+| Development (not yet released) | Read one line with a CAL API key, browse Jewish Literary Aramaic or find bibliography tags. | `cal_line_analysis_api`, `cal_jla`, `cal_bibliography_tags` |
 | Lexicon | Open a CAL lemma key or look up a word, root or headword and read its CAL entry; browse entries alphabetically; open the full passage behind a citation. | `cal_lexicon_lookup`, `cal_lexicon_browse`, `cal_lexicon_citation_context` |
 | English search | Find Aramaic words by their English meaning, search specialised gloss fields, or search the English text of CAL's citations. | `cal_gloss_search`, `cal_gloss_field`, `cal_citation_text_search` |
 | Texts | Find texts by catalogue or by name and description, read a page (in CAL code, transliteration, or Hebrew, Syriac or Mandaic script, where CAL offers it), see a text's edition and source details, and read line comments and translations. | `cal_text_catalogue`, `cal_text_search`, `cal_text_page`, `cal_text_information`, `cal_text_line_comments` |
@@ -73,7 +74,7 @@ You don't need to know the tool names: your assistant picks the right ones. They
 
 ## Optional: your own CAL API key
 
-Three tools need a key: `cal_token_analysis_api`, `cal_kwic_api` and `cal_colloc_api` (the last two in 0.6.0 and later). Every other tool works without one. All three use CAL's JSON API, which needs a personal key from the CAL project. Without a key, they answer with a ready-made email you can send to the CAL project to request one, as CAL's [API guide](https://cal.huc.edu/cal-api-guide.html) describes. Once you have a key, add it to CAL-MCP's settings in your assistant as `CAL_API_KEY`, then restart the assistant. For clients configured with JSON:
+In 0.8.0, three tools need a key: `cal_token_analysis_api`, `cal_kwic_api` and `cal_colloc_api` (the last two in 0.6.0 and later). Every other tool works without one. All three use CAL's JSON API, which needs a personal key from the CAL project. Without a key, they answer with a ready-made email you can send to the CAL project to request one, as CAL's [API guide](https://cal.huc.edu/cal-api-guide.html) describes. Once you have a key, add it to CAL-MCP's settings in your assistant as `CAL_API_KEY`, then restart the assistant. For clients configured with JSON:
 
 ```json
 {
