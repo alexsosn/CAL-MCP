@@ -130,3 +130,7 @@ When the MCP session ends, the client should close or terminate the stdio server
 Downstream coordinates are `cal-mcp==0.8.0`, `command: cal-mcp`, no arguments, and stdio transport. A release is published only after its tagged workflow has checked the exact built wheel over stdio, including bounded live CAL operations; a later repository merge never changes a published release.
 
 CAL-MCP does not need Agora and does not import it. For the version Agora's registry pins and how it was checked, see [Agora integration](agora.md).
+
+### Connected inventory
+
+[Connected verification](../research/issue-383-connected-tool-inventory.md) compared the active Codex namespace with an independent stdio session and checked both title search and word analysis. Compare tool names on the same installed version before diagnosing a missing tool. The development build adds three tools beyond the 41 in 0.8.0, including keyed `cal_line_analysis_api`.
