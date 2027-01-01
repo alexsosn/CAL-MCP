@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- `cal_greek_text_api` returns the Greek Bible text of a verse or chapter, with the Peshitta beside it, through CAL's JSON API (#491). It covers the Old and New Testaments and the deuterocanonical books that CAL has in Syriac. It needs your own CAL API key, with CAL's `kwic` endpoint opened for it.
+
 ## 0.8.0 — 2026-12-30 (texts with letters in their numbers, texts CAL could not search)
 
 - `cal_kwic_api` and `cal_colloc_api` have a new `status`, `not_searched`: CAL could search none of the texts you named, so 0 says nothing about the word (#478). Before, this was `no_hits`. `text_status` gives the state of each text.

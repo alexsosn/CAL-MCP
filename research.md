@@ -2491,3 +2491,24 @@ Keep the identifier as an opaque category in the search result with a null follo
 | cal_mcp-0.8.0.tar.gz | `d8d8f2781ba9851afbea6e080e4609bcaf902d71ee1a0470404bc12298f80e25` |
 
 A fresh Python 3.11 environment installed the wheel downloaded from PyPI with cached dependencies. The CLI reported `cal-mcp 0.8.0` and stdio discovery matched the 41-tool manifest without contacting CAL.
+
+## R-146 — CAL's Greek Bible endpoint (2027-01-01, #491)
+
+CAL's JSON API now has `text_api.php`. The public [API guide](https://cal.huc.edu/cal-api-guide.html) (Last-Modified 2026-12-25 18:28 GMT) does not describe it yet. `coord` is `G` and the digits of a Peshitta coordinate after its leading 6, matched as a prefix. `pair=1` adds the Peshitta. A key with the `kwic` scope works. Single requests, at least two seconds apart:
+
+| Books | Layout after `G` | Checked |
+| --- | --- | --- |
+| most | book (4), chapter (2), verse (2) | Genesis, Jeremiah, Malachi, 1 Chronicles, Matthew, Romans, Titus and others |
+| Psalms | chapter (3), verse (3) | `G2027023`: 6 verses |
+| 1 Kings | one more digit after the verse | `G201007`: `G201007011` to `G201007511` |
+| 2 Peter | chapter (1), verse (2) | `G30611`: 21 verses |
+| 2 and 3 John, Jude, Revelation | chapter (2), verse (2), although also numbered 30xx | `G306301`, `G306401`, `G306501`, `G306601`, `G306622` |
+| Daniel | `2035`, `001`, chapter (2), verse (2) | `G203500101`: 21 verses |
+| Bel; Dragon | `2035`, `002` or `003`, `00`, verse (2) | verses 1–22 and 23–42 |
+| Susanna | `2035`, `04`, verse (2) | `G203504`: 64 verses |
+| Letter of Jeremiah | `2074`, verse (2) | `G207402`; `G2074` alone gives 400 |
+
+- **Prefixes.** `G2035001` is all of Daniel and was cut at 400 lines with `truncated: true`. A book without a chapter (`G3065`) gives 400, a chapter with no lines 404.
+- **Coverage.** Greek was found in chapter 1 of Judith, Sirach, Tobit, Baruch, Wisdom, 1–4 Maccabees, 1 Esdras and the Psalms of Solomon. CAL's second Syriac versions of Tobit (`2068`) and 1 Maccabees (`2078`) had no Greek in the one chapter requested of each. Chapter 1 of the Prayer of Manasseh (`2084`) and of the Apocryphal Psalms (`2085`) gave 404. These four are not offered. The remaining books follow CAL's Peshitta catalogue numbers and were not each requested.
+- **Alignment.** Malachi 3:22–24 keeps Swete's order, so the same coordinates hold different verses. In Daniel 3 both languages have 24 to 33 twice, the second time with `x`. Psalm 64:3 is missing from the Greek.
+- **Sources.** The [SBLGNT](https://github.com/LogosBible/SBLGNT) is CC BY 4.0. The [Swete repository](https://github.com/eliranwong/LXX-Swete-1930) declares GPL-3.0 and names public-domain scans of the printed volumes. CAL-MCP stores neither text.
