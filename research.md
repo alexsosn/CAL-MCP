@@ -2499,6 +2499,30 @@ A fresh Python 3.11 environment installed the wheel downloaded from PyPI with ca
 - #476. [Root](https://cal.huc.edu/allsigs.html) offers classes and direct subclasses, including General Topics. [Qumran](https://cal.huc.edu/browsegclass.php?generalclass=Qumran) offers 11 choices. [Qumran Enoch](https://cal.huc.edu/browsesigla.php?subclass=Qumran+Enoch&generalclass=Qumran) yielded the exact [6Q8 keyword](https://cal.huc.edu/getbibsigla.php?myauthor=6Q8) and three records via MCP at 00:05:41–44.
 - #483. [CAL encoding](https://cal.huc.edu/cal_encoding.html) separates internal codes from display. [T](https://cal.huc.edu/get_a_chapter.php?cset=T&file=74410&sub=001), [R](https://cal.huc.edu/get_a_chapter.php?cset=R&file=74410&sub=001) and [J](https://cal.huc.edu/get_a_chapter.php?cset=J&file=74410&sub=001) at 00:01:38, 00:01:50 and 00:01:55 respectively preserve 7441000104 index 9 as %, % and period. CAL-MCP marks these standalone separators nonlexical and leaves CAL's display intact.
 
+## R-146 — CAL's Greek Bible endpoint (2027-01-01, #491)
+
+CAL's JSON API now has `text_api.php`. The public [API guide](https://cal.huc.edu/cal-api-guide.html) (Last-Modified 2026-12-25 18:28 GMT) does not describe it yet. `coord` is `G` and the digits of a Peshitta coordinate after its leading 6, matched as a prefix. `pair=1` adds the Peshitta. A key with the `kwic` scope works. Single requests, at least two seconds apart:
+
+| Books | Layout after `G` | Checked |
+| --- | --- | --- |
+| most | book (4), chapter (2), verse (2) | Genesis, Jeremiah, Malachi, 1 Chronicles, Matthew, Romans, Titus and others |
+| Psalms | chapter (3), verse (3) | `G2027023`: 6 verses |
+| 1 Kings | one more digit after the verse | `G201007`: `G201007011` to `G201007511` |
+| 2 Peter | chapter (1), verse (2) | `G30611`: 21 verses |
+| 2 and 3 John, Jude, Revelation | chapter (2), verse (2), although also numbered 30xx | `G306301`, `G306401`, `G306501`, `G306601`, `G306622` |
+| Daniel | `2035`, `001`, chapter (2), verse (2) | `G203500101`: 21 verses |
+| Bel; Dragon | `2035`, `002` or `003`, `00`, verse (2) | verses 1–22 and 23–42 |
+| Susanna | `2035`, `04`, verse (2) | `G203504`: 64 verses |
+| Letter of Jeremiah | `2074`, verse (2) | `G207402`; `G20740` gives verses 1–9; `G2074` alone gives 400 |
+
+- **Prefixes.** `G2035001` is all of Daniel and was cut at 400 lines with `truncated: true`. A book without a chapter (`G3065`) gives 400, a chapter with no lines 404.
+- **Coverage.** Greek was found in chapter 1 of Judith, Sirach, Tobit, Baruch, Wisdom, 1–4 Maccabees, 1 Esdras and the Psalms of Solomon. CAL's second Syriac versions of Tobit (`2068`) and 1 Maccabees (`2078`) had no Greek in the one chapter requested of each. Chapter 1 of the Prayer of Manasseh (`2084`) and of the Apocryphal Psalms (`2085`) gave 404. These four are not offered. The remaining books follow the numbers of CAL's [Old Testament](https://cal.huc.edu/ot_peshitta.html) and [New Testament](https://cal.huc.edu/nt_peshitta.html) Peshitta lists and were not each requested.
+- **Alignment.** Malachi 3:22–24 keeps Swete's order, so the same coordinates hold different verses. In Daniel 3 both languages have 24 to 33 twice, the second time with `x`. Psalm 64:3 is missing from the Greek.
+- **Verses the edition leaves out.** In Romans 16 the Greek goes from verse 23 to 27. The SBLGNT, in its first version and now, ends with the grace as 16:24 and has the doxology (16:25–27) only in its apparatus. CAL gives that grace the number 27, where the Peshitta has it, so nothing is lost. John 8 starts at verse 12 in the Greek and at 1 in the Peshitta, and 7:53 has Syriac only. The SBLGNT files had no John 7:53–8:11 in 2010, added it in [July 2023](https://github.com/LogosBible/SBLGNT/commit/736fdc76158950c3d04b949b7e013ca14305145a) and removed it again on 2026-12-15 (commit `489e9591`).
+- **Text under another number.** These give 404: `G203500113` and `G203500114` (Daniel 13 and 14), `G206906` (Baruch 6), `G202604` (Malachi 4) and `G203411` (Esther 11). CAL has the text as Susanna, Bel and the Dragon, the Letter of Jeremiah and Malachi 3:19–24. The additions to Esther, 10:4–16:24 in printed Bibles, stand inside the Greek of 1:1, 3:13, 4:17, 5:1, 5:2, 8:12 and 10:3, as very long lines. Daniel 3 ends at verse 90; 3:91–100 of Greek editions is 24 to 33 with `x`. Joel has four chapters, of which 3 has 5 verses and 4 has 21. Psalm 151 (`G2027151`) gives 404.
+- **Permission and cost.** That the `kwic` permission opens the endpoint, and that a request without result costs a unit, is information from the CAL project. The project's key, which has `kwic`, works, and the remaining units fell by one on a 404.
+- **Sources.** That CAL used these two editions is information from the CAL project; the answers do not name them. The [SBLGNT](https://github.com/LogosBible/SBLGNT) is CC BY 4.0. The [Swete repository](https://github.com/eliranwong/LXX-Swete-1930) declares GPL-3.0 and names public-domain scans of the printed volumes. CAL-MCP stores neither text.
+
 ## R-147 — Script toggles carry a page number on texts of several pages (2027-01-01, #493)
 
 **Probes.** Two GETs on 2027-01-01 through CAL-MCP's own HTTP client, both HTTP 200:

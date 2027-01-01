@@ -1,6 +1,6 @@
 # CAL Syriac Studies
 
-CAL-MCP exposes four bounded task-level operations over CAL's current Syriac Studies interfaces. Each valid explicit operation submits at most one new logical CAL request to the shared client. Returned text/group/catalogue navigation, lexicon-entry links, and Peshitta chapter links are metadata for explicit follow-up calls; CAL-MCP never walks categories, opens every text, expands every lexical entry, advances through verses, or builds a local Syriac corpus.
+CAL-MCP exposes four bounded task-level operations over CAL's current Syriac Studies interfaces, and one, [`cal_greek_text_api`](#cal_greek_text_api), over CAL's JSON API with your own key. Each valid explicit operation submits at most one new logical CAL request to the shared client. Returned text/group/catalogue navigation, lexicon-entry links, and Peshitta chapter links are metadata for explicit follow-up calls; CAL-MCP never walks categories, opens every text, expands every lexical entry, advances through verses, or builds a local Syriac corpus.
 
 ## Which tool to use
 
@@ -10,6 +10,7 @@ CAL-MCP exposes four bounded task-level operations over CAL's current Syriac Stu
 | Follow one returned Syriac grouped-text selector | `cal_syriac_group(group_id)` |
 | List one CAL-curated class of Syriac headwords absent from *A Syriac Lexicon* | `cal_syriac_missing_words(category)` |
 | Compare one biblical verse in MT and CAL's Peshitta view | `cal_syriac_peshitta_parallel(book, chapter, verse)` |
+| Read a verse or chapter of the Greek Bible beside the Peshitta (needs your CAL API key; not yet released) | `cal_greek_text_api(book, chapter, verse=None, include_peshitta=True)` |
 
 The CAL Syriac Studies page also links to citations from texts that are not in the online text database. That is the same generic external-citation family exposed by `cal_external_citation_dialects`, `cal_external_citation_sources`, and `cal_external_citations`, so CAL-MCP deliberately does **not** duplicate it as a Syriac-only tool.
 
@@ -190,6 +191,47 @@ CAL currently reports a nonexistent coordinate through an HTTP-200 page containi
 Conflicting script labels within a parallel reading cause `parser_drift`. Inline formatting preserves the order of the text.
 
 The returned Peshitta chapter URL is navigation metadata only. CAL-MCP never follows previous/next verse links or prefetches the chapter.
+
+## `cal_greek_text_api`
+
+Not yet released. It answers questions such as "how does the Peshitta of 1 Chronicles 12 compare with the Greek?". It needs [your own CAL API key](../configuration.md#cal-api-key-optional), and CAL must have opened its `kwic` endpoint for that key. CAL has no public page of the Greek text.
+
+```text
+cal_greek_text_api(book="1 Chronicles", chapter=12)
+cal_greek_text_api(book="Psalms", chapter=23, verse=1)
+cal_greek_text_api(book="Matthew", chapter=5, include_peshitta=False)
+```
+
+**References.** `book` is one of the labels in the tool's schema. The Hebrew Bible has the same labels as in `cal_syriac_peshitta_parallel`. CAL-MCP builds CAL's coordinate, whose form differs from book to book. Give the numbers of the Hebrew Bible, which the Peshitta shares, and not those of a printed Septuagint: for Greek Psalm 50 ask for Psalm 51. `Bel`, `Dragon`, `Susanna` and `Letter of Jeremiah` have only chapter 1. The verses of `Dragon` start at 23. CAL-MCP reads the `Letter of Jeremiah` one verse at a time.
+
+Some chapters of printed Bibles have other numbers in CAL. The tool refuses them without a request and says where the text is:
+
+| Printed | In CAL |
+| --- | --- |
+| Daniel 13; 14 | `Susanna`; `Bel` and `Dragon` |
+| Daniel 3:91–100 (Greek editions) | Daniel 3:24–33, in the lines marked `x` |
+| Baruch 6 | `Letter of Jeremiah` |
+| Malachi 4:1–6 | Malachi 3:19–24 |
+| Esther 10:4–16:24 (the additions) | inside Esther 1:1, 3:13, 4:17, 5:1, 5:2, 8:12 and 10:3 |
+
+Joel has four chapters, as in the Hebrew Bible. Joel 2:28–32 of English Bibles is 3:1–5, and Joel 3 is chapter 4. The Prayer of Manasseh, the Apocryphal Psalms and the second Syriac versions of Tobit and 1 Maccabees are not offered, because no Greek was found for them.
+
+**Result.** `text` is CAL's JSON as CAL sends it:
+
+- `greek` and `peshitta` are lists of lines with `coord` and `line`. The Syriac is in CAL code, with CAL's marks for variants. For Syriac script, open the chapter with `cal_text_page`; `cal_convert_script` does not read every variant mark.
+- `truncated` is `true` if CAL cut either list at 400 lines.
+
+`status` is `found`, or `not_found` if CAL has no lines at this number. One call costs one unit of quota, also when nothing is found.
+
+**Comparing the two texts.** Match lines by `coord` without its first character (`G20010101` and `620010101`), because the lists can differ in length. Then compare the contents:
+
+- Either text may lack a verse. A missing verse may be a gap in CAL's text: Psalm 64:3 is missing from the Greek. Or the edition leaves it out: the SBL Greek New Testament that CAL uses has no John 7:53–8:11 and no doxology in Romans 16:25–27, which other editions print. CAL's Greek Romans 16:27 is the closing grace, as in the Peshitta. Do not conclude that the Greek Bible lacks it.
+- The same number can hold different verses. In Malachi 3, "Remember the law of Moses" is verse 24 in the Greek and verse 22 in the Peshitta.
+- In Daniel 3 the additions and the rest of the chapter share the numbers 24 to 33. CAL marks the second group with `x`, and a request for verse 24 returns both.
+
+CAL gives no parsing or lemmas for the Greek. Any analysis of it is the assistant's, not CAL's.
+
+**Credit.** CAL took the New Testament from the [SBL Greek New Testament](https://github.com/LogosBible/SBLGNT) and the other books from a [digital edition of Swete](https://github.com/eliranwong/LXX-Swete-1930). Name the edition as well as CAL; `provenance.greek_source` gives it. `provenance.source_url` is the API request, which opens only with a key.
 
 ## Unicode and rendered-text fidelity
 

@@ -30,7 +30,10 @@ _WORD_ANALYSIS_PATHS = frozenset({"/getlex.php", "/bablex.php"})
 # CAL's authenticated JSON API (R-105, D-031).
 # The searches among them: CAL opens each for a key separately, under this name.
 _API_SEARCH_ENDPOINTS = {"/kwic_api.php": "kwic", "/colloc_api.php": "colloc"}
-_API_PATHS = frozenset({"/getlex_line_api.php", "/getlex_api.php", *_API_SEARCH_ENDPOINTS})
+_GREEK_TEXT_PATH = "/text_api.php"
+_API_PATHS = frozenset(
+    {"/getlex_line_api.php", "/getlex_api.php", _GREEK_TEXT_PATH, *_API_SEARCH_ENDPOINTS}
+)
 _API_SEARCH_OPERATIONS = frozenset({"cal_kwic_api", "cal_colloc_api"})
 _NO_FALLBACK = (
     "CAL-MCP does not switch to CAL's public word-analysis page instead; "
@@ -50,6 +53,10 @@ _KWIC_STOP = (
     "CAL-MCP does not switch to CAL's public KWIC pages. Do not retry or work around it "
     "automatically; ask the user."
 )
+_GREEK_TEXT_KEYLESS = (
+    "cal_text_page shows the Peshitta without a key; CAL has no public page of the Greek text."
+)
+_GREEK_TEXT_STOP = "Do not retry or work around it automatically; ask the user."
 _MAX_PUBLIC_MESSAGE_CHARS = 500
 _UNEXPECTED_CONTENT_TYPE_PREFIX = "CAL returned unexpected content type "
 _MAINTENANCE_PAGE_PREFIX = "CAL maintenance page returned"
@@ -123,6 +130,8 @@ def classify_public_tool_error(operation: str, error: BaseException) -> PublicTo
         keyless = (
             "cal_kwic_texts and cal_kwic_dialect search CAL's concordance without a key."
             if operation in _API_SEARCH_OPERATIONS
+            else _GREEK_TEXT_KEYLESS
+            if operation == "cal_greek_text_api"
             else "cal_token_analysis gives CAL's word analysis without a key."
         )
         return PublicToolError(
@@ -243,6 +252,10 @@ def classify_public_tool_error(operation: str, error: BaseException) -> PublicTo
         stop = _STOP if search is None else _KWIC_STOP
         # CAL grants each endpoint separately: a key for word analysis may lack this one.
         endpoint = "this endpoint" if search is None else f"the {search} endpoint"
+        if path == _GREEK_TEXT_PATH:
+            no_fallback, stop = _GREEK_TEXT_KEYLESS, _GREEK_TEXT_STOP
+            # CAL opens the Greek text with the kwic permission (R-146).
+            endpoint = "the kwic endpoint, which also opens the Greek text"
         search_may_have_run = path is not None and may_have_run_search(path, error.status_code)
         if search_may_have_run and path == "/getlex_line_api.php":
             message = f"{message} CAL may have charged one unit per word. Ask before trying again."
