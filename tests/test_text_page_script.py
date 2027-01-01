@@ -20,6 +20,7 @@ from cal_mcp.texts import (
 FIXTURES = Path(__file__).parent / "fixtures" / "cal"
 TEL_DAN_HEBREW = FIXTURES / "text_page_tel_dan_13250_hebrew_current.html"
 TEL_DAN_TRANSLITERATION = FIXTURES / "text_page_tel_dan_13250_transliteration_current.html"
+AHIQAR_TRANSLITERATION = FIXTURES / "text_page_ahiqar_23600_transliteration_current.html"
 TEL_DAN_DEFAULT = FIXTURES / "text_page_tel_dan.html"
 PHILEMON_SYRIAC = FIXTURES / "text_page_philemon_62057_syriac_current.html"
 BT_BER_HEBREW = FIXTURES / "text_page_bt_ber_p2_hebrew_current.html"
@@ -362,6 +363,57 @@ def test_page_rendered_in_another_cset_is_parser_drift() -> None:
 async def test_page_echoing_another_script_is_parser_drift() -> None:
     with pytest.raises(TextParseError, match="cset"):
         await _page(TEL_DAN_HEBREW.read_bytes(), "13250", script="syriac")
+
+
+@pytest.mark.anyio
+async def test_script_toggles_that_carry_a_page_are_not_echoes() -> None:
+    # Issue #493: on a text of several pages CAL's "View in ..." toggles keep the page number.
+    result, transport = await _page(
+        AHIQAR_TRANSLITERATION.read_bytes(), "23600", script="unicode_transliteration"
+    )
+
+    assert transport.requests[0].params == (("file", "23600"), ("cset", "T"), ("page", "0"))
+    assert result.script == "unicode_transliteration"
+    assert result.page is not None
+    assert (result.page.page, result.page.page_count, result.page.next_page) == (1, 5, 2)
+    (line,) = result.page.lines
+    assert line.coordinate == "236000001"
+    assert [(token.word_index, token.text) for token in line.tokens[2:5]] == [
+        (2, "\u02be\u1e25yqr"),
+        (3, "\u0161mh"),
+        (4, "spr"),
+    ]
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    ("old", "new"),
+    [
+        (b"cset=T&return=", b"cset=R&return="),
+        (b"cset=T&page=0&variants=0", b"cset=R&page=0&variants=0"),
+        (b"cset=T&clen=5&page=1", b"cset=R&clen=5&page=1"),
+        (b"cset=T&amp;page=all", b"cset=R&amp;page=all"),
+    ],
+    ids=["ask-ai", "variants", "next", "show-all"],
+)
+async def test_each_echo_beside_paged_toggles_is_still_checked(old: bytes, new: bytes) -> None:
+    body = AHIQAR_TRANSLITERATION.read_bytes()
+    assert old in body
+
+    with pytest.raises(TextParseError, match="rendered this text page with cset=R,"):
+        await _page(body.replace(old, new), "23600", script="unicode_transliteration")
+
+
+@pytest.mark.anyio
+async def test_script_toggles_alone_do_not_confirm_the_script() -> None:
+    # A toggle naming the requested script offers it; it does not say the page is in it.
+    body = (
+        b'<html><body><a href="get_a_chapter.php?file=23600&sub=&cset=T&page=0">'
+        b"View in <b>Transliteration</b></a></body></html>"
+    )
+
+    with pytest.raises(TextParseError, match="repeats no cset"):
+        await _page(body, "23600", script="unicode_transliteration")
 
 
 @pytest.mark.anyio

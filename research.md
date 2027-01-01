@@ -2491,3 +2491,22 @@ Keep the identifier as an opaque category in the search result with a null follo
 | cal_mcp-0.8.0.tar.gz | `d8d8f2781ba9851afbea6e080e4609bcaf902d71ee1a0470404bc12298f80e25` |
 
 A fresh Python 3.11 environment installed the wheel downloaded from PyPI with cached dependencies. The CLI reported `cal-mcp 0.8.0` and stdio discovery matched the 41-tool manifest without contacting CAL.
+
+## R-147 — Script toggles carry a page number on texts of several pages (2027-01-01, #493)
+
+**Probes.** Two GETs on 2027-01-01 through CAL-MCP's own HTTP client, both HTTP 200:
+
+| Request | "View in Cal Code / Syriac / Hebrew" links | Ask-AI, variants and navigation links |
+| --- | --- | --- |
+| `get_a_chapter.php?file=23600&cset=T&page=0` (Ahiqar, page 1 of 5; 19:41:17 UTC) | `…&cset=R&page=0`, `S`, `H` | all `cset=T` |
+| `get_a_chapter.php?file=13250&cset=T&page=0` (Tel Dan, one page; 19:41:32 UTC) | `…&cset=R`, `S`, `H`, without `page` | all `cset=T` |
+
+CAL renders Ahiqar in transliteration as asked (`ʾḥyqr šmh spr ḥkym`). CAL-MCP told the toggles from the links that repeat the script by the missing `page`, so it reported `parser_drift` on a correct page.
+
+**Not known.** Two texts suggest that the toggles carry `page` whenever a text has several pages. Whether CAL always did so is not recorded: the R-108 fixture of a page from a longer text (`71001`) has no toggles in it.
+
+**Implication:** the label "View in …" identifies a toggle. Every other link is checked as before (D-032, rule 4).
+
+**After the fix** (19:44:24 and 19:44:27 UTC, two more GETs, HTTP 200): `cal_text_page`'s service opened Ahiqar page 1 with `cset=T` (50 lines) and page 2 with `cset=H` (49 lines).
+
+Reduced fixture: `text_page_ahiqar_23600_transliteration_current.html`.
