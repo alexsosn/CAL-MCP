@@ -780,7 +780,7 @@ CAL now says for each requested text whether it was searched (R-140). In `cal_kw
 `cal_greek_text_api` calls `text_api.php` (R-146) and follows D-031: the user's own key, CAL's JSON passed on whole, no fallback. Pacing is D-041's.
 
 - **A reference, not a coordinate.** The caller gives a book, a chapter and an optional verse. CAL matches coordinates by prefix, so a short chapter number silently selects other chapters, and the layout differs by book. One table in `cal_mcp.greek_text_api` holds the layouts. Its numbers are Peshitta file numbers and not the Targum selector numbers of `cal_mcp.biblical`.
-- **References CAL numbers otherwise.** Daniel 13, 14 and 3:91–100, Baruch 6, Malachi 4 and Esther 11–16 are refused before any request, with the place where CAL has the text, because CAL's 404 would look like a missing text.
+- **References CAL numbers otherwise.** Daniel 13, 14 and 3:91–100, Baruch 6, Malachi 4 and Esther 10:4–16:24 are refused before any request, with the place where CAL has the text, because CAL's 404 would look like a missing text.
 - **At most a chapter per call.** The Letter of Jeremiah has no chapters and is read by verse. Whole books are not offered. CAL refuses most of them, and this keeps the no-bulk boundary.
 - **What is checked.** The answer must name the requested coordinate, say whether it is truncated, and contain only lines of that coordinate. Everything else is passed on.
 - **No alignment by CAL-MCP.** It does not pair, reorder or correct verses. The description and the guide warn that a shared coordinate does not prove correspondence.

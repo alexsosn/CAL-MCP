@@ -1060,9 +1060,9 @@ async def cal_greek_text_api(
     the same number. The same ``coord`` does not prove that the lines correspond: in Malachi
     3:22-24 they are different verses. Compare the contents before drawing conclusions, and do not
     report a missing verse as absent from the Greek Bible. CAL's text has gaps, such as Psalm
-    64:3, and the SBL edition leaves out verses that other editions print: John 7:53-8:11, Romans
-    16:25-27. CAL gives no Greek parsing or lemmas, so any analysis of the Greek is yours, not
-    CAL's.
+    64:3, and the SBL edition leaves out verses that other editions print: John 7:53-8:11 and the
+    doxology of Romans 16:25-27 (CAL's Greek 16:27 is the closing grace). CAL gives no Greek
+    parsing or lemmas, so any analysis of the Greek is yours, not CAL's.
 
     ``status`` is ``found`` or ``not_found`` (CAL has no lines at this number). Credit the
     edition in ``provenance.greek_source`` as well as CAL. CAL has no public page of the Greek;

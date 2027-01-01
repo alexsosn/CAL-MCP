@@ -138,6 +138,10 @@ _BOOKS = {**_OLD_TESTAMENT, **_NEW_TESTAMENT}
 GREEK_BOOK_LABELS: tuple[str, ...] = tuple(_BOOKS)
 # References of printed Bibles whose text CAL has under another number. CAL answers "no lines"
 # for them, which would read as if the text were missing (R-146).
+_ESTHER_ADDITIONS = (
+    "Esther 10:4-16:24 of printed Bibles are the additions, which CAL has inside verses 1:1, "
+    "3:13, 4:17, 5:1, 5:2, 8:12 and 10:3"
+)
 _NUMBERED_OTHERWISE = {
     ("Daniel", 13): "CAL files Daniel 13 as another book: use 'Susanna', chapter 1",
     ("Daniel", 14): (
@@ -149,15 +153,16 @@ _NUMBERED_OTHERWISE = {
         "time"
     ),
     ("Malachi", 4): "Malachi has three chapters in CAL's numbering: Malachi 4:1-6 is 3:19-24",
-    **{
-        ("Esther", chapter): (
-            f"CAL has no Esther {chapter} here: the additions to Esther stand inside verses 1:1, "
-            "3:13, 4:17, 5:1, 5:2, 8:12 and 10:3"
-        )
-        for chapter in range(11, 17)
-    },
+    **{("Esther", chapter): _ESTHER_ADDITIONS for chapter in range(11, 17)},
 }
-_DANIEL_3_LAST_VERSE = 90
+# The same for verses after the last one CAL has in a chapter.
+_VERSES_NUMBERED_OTHERWISE = {
+    ("Daniel", 3): (
+        90,
+        "Daniel 3:91-100 of Greek editions is 3:24-33 in CAL's numbering, in the lines marked x",
+    ),
+    ("Esther", 10): (3, _ESTHER_ADDITIONS),
+}
 
 # The editions CAL took the text from.
 _SWETE = {
@@ -292,13 +297,12 @@ def greek_coordinate(book: str, chapter: int, verse: int | None = None) -> str:
         if layout.verse_required:
             raise CalInputError(f"CAL-MCP reads {book} one verse at a time; give a verse")
         return coordinate
+    last_of_chapter, explanation = _VERSES_NUMBERED_OTHERWISE.get((book, chapter), (None, ""))
+    if last_of_chapter is not None and type(verse) is int and verse > last_of_chapter:
+        raise CalInputError(explanation)
     last_verse = 10**layout.verse_digits - 1
     if type(verse) is not int or not 1 <= verse <= last_verse:
         raise CalInputError(f"verse must be an integer from 1 to {last_verse} for {book}")
-    if (book, chapter) == ("Daniel", 3) and verse > _DANIEL_3_LAST_VERSE:
-        raise CalInputError(
-            "Daniel 3:91-100 of Greek editions is 3:24-33 in CAL's numbering, in the lines marked x"
-        )
     return coordinate + str(verse).zfill(layout.verse_digits)
 
 

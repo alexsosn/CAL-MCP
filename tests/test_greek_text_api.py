@@ -205,8 +205,11 @@ def test_every_book_has_its_own_catalogue_number_and_layout() -> None:
 
 
 ESTHER_ADDITIONS = (
-    "CAL has no Esther {} here: the additions to Esther stand inside verses 1:1, 3:13, 4:17, "
-    "5:1, 5:2, 8:12 and 10:3"
+    "Esther 10:4-16:24 of printed Bibles are the additions, which CAL has inside verses 1:1, "
+    "3:13, 4:17, 5:1, 5:2, 8:12 and 10:3"
+)
+DANIEL_3_ADDITIONS = (
+    "Daniel 3:91-100 of Greek editions is 3:24-33 in CAL's numbering, in the lines marked x"
 )
 
 
@@ -239,15 +242,11 @@ ESTHER_ADDITIONS = (
             None,
             "Malachi has three chapters in CAL's numbering: Malachi 4:1-6 is 3:19-24",
         ),
-        ("Esther", 11, None, ESTHER_ADDITIONS.format(11)),
-        ("Esther", 16, None, ESTHER_ADDITIONS.format(16)),
-        (
-            "Daniel",
-            3,
-            91,
-            "Daniel 3:91-100 of Greek editions is 3:24-33 in CAL's numbering, in the lines "
-            "marked x",
-        ),
+        ("Esther", 10, 4, ESTHER_ADDITIONS),
+        ("Esther", 10, 13, ESTHER_ADDITIONS),
+        *(("Esther", chapter, None, ESTHER_ADDITIONS) for chapter in range(11, 17)),
+        ("Daniel", 3, 91, DANIEL_3_ADDITIONS),
+        ("Daniel", 3, 100, DANIEL_3_ADDITIONS),
     ],
 )
 async def test_a_reference_cal_numbers_otherwise_is_explained(
@@ -270,6 +269,8 @@ async def test_a_reference_cal_numbers_otherwise_is_explained(
         ("Baruch", 5, None),
         ("Malachi", 3, 24),
         ("Esther", 10, None),
+        ("Esther", 10, 3),
+        ("Esther", 9, 4),
         ("Joel", 4, None),
     ],
 )

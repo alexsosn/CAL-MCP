@@ -212,7 +212,7 @@ Some chapters of printed Bibles have other numbers in CAL. The tool refuses them
 | Daniel 3:91–100 (Greek editions) | Daniel 3:24–33, in the lines marked `x` |
 | Baruch 6 | `Letter of Jeremiah` |
 | Malachi 4:1–6 | Malachi 3:19–24 |
-| Esther 11–16 (the additions) | inside Esther 1:1, 3:13, 4:17, 5:1, 5:2, 8:12 and 10:3 |
+| Esther 10:4–16:24 (the additions) | inside Esther 1:1, 3:13, 4:17, 5:1, 5:2, 8:12 and 10:3 |
 
 Joel has four chapters, as in the Hebrew Bible. Joel 2:28–32 of English Bibles is 3:1–5, and Joel 3 is chapter 4. The Prayer of Manasseh, the Apocryphal Psalms and the second Syriac versions of Tobit and 1 Maccabees are not offered, because no Greek was found for them.
 
@@ -225,7 +225,7 @@ Joel has four chapters, as in the Hebrew Bible. Joel 2:28–32 of English Bibles
 
 **Comparing the two texts.** Match lines by `coord` without its first character (`G20010101` and `620010101`), because the lists can differ in length. Then compare the contents:
 
-- Either text may lack a verse. A missing verse may be a gap in CAL's text: Psalm 64:3 is missing from the Greek. Or the edition leaves it out: the SBL Greek New Testament that CAL uses has no John 7:53–8:11 and no Romans 16:25–27, which other editions print. Do not conclude that the Greek Bible lacks it.
+- Either text may lack a verse. A missing verse may be a gap in CAL's text: Psalm 64:3 is missing from the Greek. Or the edition leaves it out: the SBL Greek New Testament that CAL uses has no John 7:53–8:11 and no doxology in Romans 16:25–27, which other editions print. CAL's Greek Romans 16:27 is the closing grace, as in the Peshitta. Do not conclude that the Greek Bible lacks it.
 - The same number can hold different verses. In Malachi 3, "Remember the law of Moses" is verse 24 in the Greek and verse 22 in the Peshitta.
 - In Daniel 3 the additions and the rest of the chapter share the numbers 24 to 33. CAL marks the second group with `x`, and a request for verse 24 returns both.
 
