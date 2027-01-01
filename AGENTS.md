@@ -79,7 +79,8 @@ An implementation PR is complete only when:
 - `wiki/decisions.md` is updated for durable architecture changes;
 - user-facing docs are updated in the same PR as the capability they describe;
 - provenance, request-load, and data-rights implications are stated in the PR;
-- the repository state is sufficient for a different agent to resume the work without chat history.
+- the repository state is sufficient for a different agent to resume the work without chat history;
+- for code changes, a subagent has reviewed the final code and its findings are settled (see "Automatic subagent review").
 
 ## Preferred issue decomposition
 
@@ -108,6 +109,18 @@ Do not implement multiple unrelated CAL forms in one PR merely because they shar
 - `wiki/backlog.md` — staged issue map and release gates.
 - `wiki/testing.md` — TDD and validation requirements.
 - `wiki/agentic-dev-loop.md` — exact automated development/review loop.
+
+## Automatic subagent review
+
+The repository owner asks for this on every code change, so start the review yourself. This section is the owner's explicit, standing request to use a subagent for it: do not wait to be asked and do not ask for permission.
+
+- **When:** once the change is complete and its tests pass, before you report it as done. Open the PR before or after the review, but do not call it ready to merge until the review is settled. This covers any change to `src/`, `tests/`, scripts, packaging or CI. Changes only to prose do not need it.
+- **Who:** one fresh subagent that does not inherit your conversation. Give it the issue, the branch or diff, this file and the review posture below, not your own conclusions about the change. Use more than one only if the owner asks.
+- **Limits:** the reviewer does not edit, commit, push or post, and makes no CAL requests unless the change cannot be judged without one; then the request-policy rules apply.
+- **Findings:** check each one yourself. Fix the real ones with a failing test first, rerun the checks, and send material fixes back to the same reviewer. If you reject a finding, say why.
+- **Report:** put the outcome in the PR description and tell the owner what was found, what was fixed and what remains open.
+
+If the client has no subagents, or the review fails to run, say so plainly. Rereading your own diff is not this review.
 
 ## Review posture
 
