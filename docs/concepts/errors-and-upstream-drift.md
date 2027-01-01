@@ -20,7 +20,7 @@ Anticipated CAL-MCP failures return an MCP tool result with `isError=true`, one 
 }
 ```
 
-`kind` is one of `invalid_input`, `network`, `upstream_http`, `local_rate_limit`, `response_too_large`, `content`, or `parser_drift`, and for `cal_token_analysis_api` (v0.3.0 and later), `cal_kwic_api` and `cal_colloc_api` (both v0.6.0 and later), `cal_greek_text_api` and `cal_line_analysis_api` (both not yet released) also `api_key_required` or `api_key_invalid`; see [CAL API key errors](#cal-api-key-errors).
+`kind` is one of `invalid_input`, `network`, `upstream_http`, `local_rate_limit`, `response_too_large`, `content`, or `parser_drift`, and for `cal_token_analysis_api` (v0.3.0 and later), `cal_kwic_api` and `cal_colloc_api` (both v0.6.0 and later), `cal_greek_text_api` and `cal_line_analysis_api` (both v0.9.0 and later) also `api_key_required` or `api_key_invalid`; see [CAL API key errors](#cal-api-key-errors).
 
 `upstream_reached` is deliberately three-valued:
 
@@ -64,7 +64,7 @@ Redirect responses are not followed automatically. A 3xx therefore remains an up
 
 ## CAL API key errors
 
-`cal_token_analysis_api` (v0.3.0 and later), `cal_kwic_api` and `cal_colloc_api` (both v0.6.0 and later), `cal_greek_text_api` and `cal_line_analysis_api` (both not yet released) use CAL's JSON API with the user's own key; see [Configuration](../configuration.md#cal-api-key-optional). Two kinds report a key problem found before any request, both with `upstream_reached: false` and `retryable: false`:
+`cal_token_analysis_api` (v0.3.0 and later), `cal_kwic_api` and `cal_colloc_api` (both v0.6.0 and later), `cal_greek_text_api` and `cal_line_analysis_api` (both v0.9.0 and later) use CAL's JSON API with the user's own key; see [Configuration](../configuration.md#cal-api-key-optional). Two kinds report a key problem found before any request, both with `upstream_reached: false` and `retryable: false`:
 
 - `api_key_required`: no `CAL_API_KEY` is set. Only this error has a `key_request` object, with CAL's API guide URL, a contact address, a subject and a request email to fill in, and where to put the key once it arrives. The user decides whether to send the email; CAL-MCP never does.
 - `api_key_invalid`: `CAL_API_KEY` is set to something that cannot be sent as a key, such as a value with spaces.
@@ -78,7 +78,7 @@ CAL's answers from the API are `upstream_http` errors with the status code, none
 | 403 | CAL refused the key: revoked, expired or not authorised for the endpoint | at least 60 s for all CAL requests |
 | 429 | the daily quota is used up (it resets at 00:00 UTC) or a rate limit was hit | at least 60 s for all CAL requests |
 
-The 401, 403 and 429 messages say that CAL-MCP did not switch to the public HTML page. Those of `cal_greek_text_api` do not, because CAL has no public page of the Greek text. Only the 401 message names what works without a key: `cal_token_analysis`, or `cal_kwic_texts` and `cal_kwic_dialect` for a `cal_kwic_api` or `cal_colloc_api` call, or `cal_text_page` for a `cal_greek_text_api` call (not yet released). After a 403 or 429 CAL asks clients to stop, so those messages say not to retry or work around the refusal and to ask the user, and an API 429 is `retryable: false` because it may be a daily quota that lasts until 00:00 UTC. No error message, `source_url` or result contains the key. CAL's 404 "no data for this word" answer is not an error: it is a `not_found` result.
+The 401, 403 and 429 messages say that CAL-MCP did not switch to the public HTML page. Those of `cal_greek_text_api` do not, because CAL has no public page of the Greek text. Only the 401 message names what works without a key: `cal_token_analysis`, or `cal_kwic_texts` and `cal_kwic_dialect` for a `cal_kwic_api` or `cal_colloc_api` call, or `cal_text_page` for a `cal_greek_text_api` call. After a 403 or 429 CAL asks clients to stop, so those messages say not to retry or work around the refusal and to ask the user, and an API 429 is `retryable: false` because it may be a daily quota that lasts until 00:00 UTC. No error message, `source_url` or result contains the key. CAL's 404 "no data for this word" answer is not an error: it is a `not_found` result.
 
 ## Content and size failures
 

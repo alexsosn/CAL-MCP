@@ -1,6 +1,6 @@
 # Getting started
 
-You don't call these tools yourself: ask your assistant in plain language. The calls below show what it does, so you can follow and check its steps. This guide describes CAL-MCP 0.8.0; to set it up, see [Installation](installation.md).
+You don't call these tools yourself: ask your assistant in plain language. The calls below show what it does, so you can follow and check its steps. This guide describes CAL-MCP 0.9.0; to set it up, see [Installation](installation.md).
 
 Each tool call is one research step. Start with the narrowest step that answers the question, and pass an identifier CAL returned to a second tool only when you need the next layer of context. [CAL identifiers](concepts/cal-identifiers.md) explains the identifiers.
 
@@ -83,6 +83,17 @@ Use the smallest scope you know. KWIC stands for keyword in context: each hit sh
 Take lemma, text and dialect identifiers from earlier results where possible. For the full context of one hit, pass that hit's selectors to `cal_kwic_full_context`; a hit with text coordinates can also be read with `cal_text_page`. Neither happens automatically.
 
 See [Concordance and KWIC](tools/concordance.md).
+
+## Try the new tools in 0.9.0
+
+| Ask your assistant | What to expect |
+| --- | --- |
+| “Look up `mlk` in the Dictionary of the Jewish Literary Aramaic Tradition.” | [`cal_jla`](tools/lexicon.md#jewish-literary-aramaic) lists matching headwords. Choose an entry to read its examples. |
+| “Find the bibliography tag for 6Q8.” | [`cal_bibliography_tags`](tools/bibliography.md#find-a-tag) lets you follow the Qumran category to the tag. Use that tag to find publications. |
+| “Show Psalm 23 in Greek alongside the Peshitta.” | [`cal_greek_text_api`](tools/syriac.md#cal_greek_text_api) needs a key with `kwic` access. It returns the texts without grammatical analysis. |
+| “Analyse each word of this line.” | [`cal_line_analysis_api`](tools/token-analysis.md#whole-lines) uses the line coordinate from the text page. CAL charges one unit per word and requires `getlex_line` access. |
+
+The first two examples work without a key. For the other two, see [API key setup](configuration.md#cal-api-key-optional).
 
 ## Find bibliography
 

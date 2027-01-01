@@ -293,7 +293,7 @@ Offline tests use deliberately reduced semantic excerpts captured/rechecked on 2
 
 The fixtures are parser contracts, not archived CAL pages. Normal CI performs zero CAL requests.
 
-### Mandaic separators and transliteration (development)
+### Mandaic separators and transliteration
 
 CAL-MCP preserves the text CAL renders. In Ginza Rabba, `unicode_transliteration` can retain D, H and S. The [CAL encoding table](https://cal.huc.edu/cal_encoding.html) gives internal equivalents ḏ, ẖ and ṣ. Display conventions vary. Double braces indicate a manuscript deletion, so the H in `{{H}}` remains inside the markup.
 

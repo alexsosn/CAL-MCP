@@ -1,4 +1,4 @@
-"""Keyless installed-wheel check of the three CAL JSON API tools for the tagged release gate.
+"""Keyless installed-wheel check of the five CAL JSON API tools for the tagged release gate.
 
 The release workflow never holds a CAL API key (D-031), so it cannot call CAL's JSON API.
 Instead it starts the installed server without ``CAL_API_KEY`` and requires each tool's
@@ -46,7 +46,23 @@ KEYLESS_COLLOC_API_CASE = SmokeCase(
     {"words": [["mlk N"], ["swsy N", "rk$ N"]], "text_ids": ["54001"]},
     needs_provenance=False,
 )
-KEYLESS_API_CASES = (KEYLESS_API_CASE, KEYLESS_KWIC_API_CASE, KEYLESS_COLLOC_API_CASE)
+KEYLESS_API_CASES = (
+    KEYLESS_API_CASE,
+    KEYLESS_KWIC_API_CASE,
+    KEYLESS_COLLOC_API_CASE,
+    SmokeCase(
+        "line_analysis_api_keyless",
+        "cal_line_analysis_api",
+        {"coordinate": "7441000101"},
+        needs_provenance=False,
+    ),
+    SmokeCase(
+        "greek_text_api_keyless",
+        "cal_greek_text_api",
+        {"book": "Psalms", "chapter": 23},
+        needs_provenance=False,
+    ),
+)
 
 _EXPECTED_ERROR: Mapping[str, object] = {
     "kind": "api_key_required",

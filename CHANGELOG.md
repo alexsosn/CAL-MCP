@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.9.0 — 2027-01-01 (line analysis, Greek Bible, Jewish Literary Aramaic and bibliography tags)
+
+- CAL-MCP now has 45 tools.
 
 - `cal_line_analysis_api` analyses a whole line in one call (#474). It needs your own CAL API key with CAL's `getlex_line` endpoint, and CAL charges one unit per word.
 - `cal_jla` browses and reads CAL's Dictionary of the Jewish Literary Aramaic Tradition (#475).

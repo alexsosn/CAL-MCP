@@ -190,9 +190,9 @@ Normal tests use reduced semantic excerpts rather than archived full CAL pages. 
 
 Normal CI performs zero CAL requests.
 
-## Find a tag (development)
+## Find a tag
 
-Not yet released. `cal_bibliography_tags` finds the exact tag that `cal_bibliography_keyword` needs. Each call reads one level of CAL's subject bibliography:
+`cal_bibliography_tags` finds the exact tag that `cal_bibliography_keyword` needs. Each call reads one level of CAL's subject bibliography:
 
 1. Call it without arguments for texts by dialect and general topics.
 2. Pass the `general_class` of one choice, for example `Qumran`. If the choice also has a `subclass`, pass both.

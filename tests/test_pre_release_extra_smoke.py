@@ -16,7 +16,7 @@ def test_batch_uses_distinct_uncovered_public_tools() -> None:
     batch = _batch()
     existing = {case.tool for case in DEFAULT_SMOKE_CASES}
     actual = [case.tool for case in batch.BATCH_CASES]
-    assert len(actual) == len(set(actual)) == 13
+    assert len(actual) == len(set(actual)) == 15
     assert set(actual) <= CURRENT_PUBLIC_TOOLS - existing
     assert {case.name for case in batch.BATCH_CASES} == set(batch.REQUIRED_CONTENT_FIELDS)
     assert all(case.from_case is None for case in batch.BATCH_CASES)
@@ -25,17 +25,17 @@ def test_batch_uses_distinct_uncovered_public_tools() -> None:
 def test_success_requires_every_reviewed_case_and_actual_transport() -> None:
     batch = _batch()
     passed = tuple(SmokeOutcome(case.name, "ok", "success") for case in batch.BATCH_CASES)
-    assert batch.complete_batch(passed, 13)
+    assert batch.complete_batch(passed, 15)
     assert batch.complete_batch(passed, 25)
-    assert not batch.complete_batch(passed, 12)
+    assert not batch.complete_batch(passed, 14)
     assert not batch.complete_batch(passed, 26)
-    assert not batch.complete_batch(passed[:-1], 13)
-    assert not batch.complete_batch(passed + passed[-1:], 14)
+    assert not batch.complete_batch(passed[:-1], 15)
+    assert not batch.complete_batch(passed + passed[-1:], 16)
     assert not batch.complete_batch(
-        passed[:-1] + (SmokeOutcome(passed[-1].case, "drift", "empty result"),), 13
+        passed[:-1] + (SmokeOutcome(passed[-1].case, "drift", "empty result"),), 15
     )
     assert not batch.complete_batch(
-        passed[:-1] + (SmokeOutcome(passed[-1].case, "skipped_dependency", "missing"),), 13
+        passed[:-1] + (SmokeOutcome(passed[-1].case, "skipped_dependency", "missing"),), 15
     )
 
 

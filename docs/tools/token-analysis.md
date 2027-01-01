@@ -230,9 +230,9 @@ Offline tests use reduced semantic excerpts rechecked against current CAL behavi
 
 The fixtures are parser contracts, not archived CAL pages. Normal CI makes zero CAL requests.
 
-## Whole lines (development)
+## Whole lines
 
-Not yet released. Call `cal_line_analysis_api` with the exact `coordinate` of a line from `cal_text_page`, for example `7441000101`. It reads that line only, in one API request, and needs [your own CAL API key](../configuration.md#cal-api-key-optional) with CAL's `getlex_line` endpoint.
+Call `cal_line_analysis_api` with the exact `coordinate` of a line from `cal_text_page`, for example `7441000101`. It reads that line only, in one API request, and needs [your own CAL API key](../configuration.md#cal-api-key-optional) with CAL's `getlex_line` endpoint.
 
 **Cost.** CAL charges one unit per word, including positions without an analysis. For a long line or a low quota, ask for single words with `cal_token_analysis_api`. After a timeout or a server error CAL may already have charged for the line, so CAL-MCP does not repeat the request.
 

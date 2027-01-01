@@ -56,10 +56,10 @@ async def test_current_release_surface_matches_actual_runtime_registry(
         == release_surface.V06_PUBLIC_TOOLS
     )
     assert (
-        release_surface.V06_PUBLIC_TOOLS | release_surface.UNRELEASED_PUBLIC_TOOLS
+        release_surface.V09_PUBLIC_TOOLS | release_surface.UNRELEASED_PUBLIC_TOOLS
         == release_surface.CURRENT_PUBLIC_TOOLS
     )
-    assert not release_surface.V06_PUBLIC_TOOLS & release_surface.UNRELEASED_PUBLIC_TOOLS
+    assert not release_surface.V09_PUBLIC_TOOLS & release_surface.UNRELEASED_PUBLIC_TOOLS
 
     server_module = importlib.import_module("cal_mcp.server")
     async with Client(server_module.mcp, raise_exceptions=True) as client:
@@ -69,22 +69,22 @@ async def test_current_release_surface_matches_actual_runtime_registry(
 
 
 def test_release_gate_covers_every_tool_of_the_release() -> None:
-    """The tagged preflight pins 41 tools, each covered by an installed-wheel check."""
+    """The tagged preflight pins 45 tools, each covered by an installed-wheel check."""
     release_surface = _load_release_surface()
     workflow = (Path(__file__).resolve().parents[1] / ".github/workflows/release.yml").read_text(
         encoding="utf-8"
     )
-    assert "assert len(CURRENT_PUBLIC_TOOLS) == 41" in workflow
+    assert "assert len(CURRENT_PUBLIC_TOOLS) == 45" in workflow
     assert "assert base | extra | dependent | keyless | local == CURRENT_PUBLIC_TOOLS" in workflow
     assert len(release_surface.V06_PUBLIC_TOOLS) == 41
-    # A tool added after 0.6.0 makes the current surface larger, so a tag fails at preflight
+    # A tool added after 0.9.0 makes the current surface larger, so a tag fails at preflight
     # until a release preparation covers it.
     assert {
         "cal_greek_text_api",
         "cal_line_analysis_api",
         "cal_bibliography_tags",
         "cal_jla",
-    } == release_surface.UNRELEASED_PUBLIC_TOOLS
+    } == release_surface.V09_PUBLIC_TOOLS - release_surface.V06_PUBLIC_TOOLS
     assert len(release_surface.CURRENT_PUBLIC_TOOLS) == 45
 
     from cal_mcp.keyless_api_smoke import KEYLESS_API_CASES
@@ -99,7 +99,7 @@ def test_release_gate_covers_every_tool_of_the_release() -> None:
         | {step.tool for step in STEPS}
     )
     offline = {case.tool for case in KEYLESS_API_CASES} | {SCRIPT_CONVERSION_CASE.tool}
-    assert live | offline == release_surface.V06_PUBLIC_TOOLS
+    assert live | offline == release_surface.V09_PUBLIC_TOOLS
     assert not live & offline
 
 

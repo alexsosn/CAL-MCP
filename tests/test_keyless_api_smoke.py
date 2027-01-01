@@ -71,7 +71,11 @@ def test_keyless_case_is_fixed() -> None:
     assert KEYLESS_KWIC_API_CASE.tool == "cal_kwic_api"
     assert KEYLESS_COLLOC_API_CASE.name == "colloc_api_keyless"
     assert KEYLESS_COLLOC_API_CASE.tool == "cal_colloc_api"
-    assert KEYLESS_API_CASES == (
+    assert [c.tool for c in KEYLESS_API_CASES[3:]] == [
+        "cal_line_analysis_api",
+        "cal_greek_text_api",
+    ]
+    assert KEYLESS_API_CASES[:3] == (
         KEYLESS_API_CASE,
         KEYLESS_KWIC_API_CASE,
         KEYLESS_COLLOC_API_CASE,
@@ -203,7 +207,13 @@ def test_main_requires_ok_and_zero_cal_attempts(
                 "category": "ok",
                 "message": "api_key_required without a CAL request",
             }
-            for name in ("token_analysis_api_keyless", "kwic_api_keyless", "colloc_api_keyless")
+            for name in (
+                "token_analysis_api_keyless",
+                "kwic_api_keyless",
+                "colloc_api_keyless",
+                "line_analysis_api_keyless",
+                "greek_text_api_keyless",
+            )
         ],
     }
 
