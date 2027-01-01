@@ -405,6 +405,57 @@ async def test_each_echo_beside_paged_toggles_is_still_checked(old: bytes, new: 
 
 
 @pytest.mark.anyio
+@pytest.mark.parametrize(
+    ("old", "new"),
+    [
+        (b"cset=T&return=", b"cset=R&return="),
+        (b"cset=T&page=0&variants=0", b"cset=R&page=0&variants=0"),
+    ],
+    ids=["ask-ai", "variants"],
+)
+async def test_only_a_script_link_can_be_a_toggle(old: bytes, new: bytes) -> None:
+    # The label alone does not exempt CAL's other links from the check.
+    body = AHIQAR_TRANSLITERATION.read_bytes().replace(old, new)
+    for label in (b"Ask AI about a passage", b"Hide manuscript variants"):
+        assert label in body
+        body = body.replace(label, b"View in another window")
+
+    with pytest.raises(TextParseError, match="rendered this text page with cset=R,"):
+        await _page(body, "23600", script="unicode_transliteration")
+
+
+@pytest.mark.anyio
+async def test_toggle_label_may_use_other_whitespace() -> None:
+    body = AHIQAR_TRANSLITERATION.read_bytes().replace(b"View in ", b"View&nbsp;in\n")
+
+    result, _ = await _page(body, "23600", script="unicode_transliteration")
+
+    assert result.page is not None
+
+
+@pytest.mark.anyio
+async def test_text_after_a_link_is_not_its_label() -> None:
+    link = b'<a href="get_a_chapter.php?file=23600&sub=&cset=R&page=1"></a>View in '
+    body = AHIQAR_TRANSLITERATION.read_bytes().replace(b"<table", link + b"<table", 1)
+
+    with pytest.raises(TextParseError, match="rendered this text page with cset=R,"):
+        await _page(body, "23600", script="unicode_transliteration")
+
+
+@pytest.mark.anyio
+async def test_variants_link_without_a_page_is_checked() -> None:
+    body = TEL_DAN_TRANSLITERATION.read_bytes()
+    assert b"cset=T&variants=0" in body
+
+    with pytest.raises(TextParseError, match="rendered this text page with cset=R,"):
+        await _page(
+            body.replace(b"cset=T&variants=0", b"cset=R&variants=0"),
+            "13250",
+            script="unicode_transliteration",
+        )
+
+
+@pytest.mark.anyio
 async def test_script_toggles_alone_do_not_confirm_the_script() -> None:
     # A toggle naming the requested script offers it; it does not say the page is in it.
     body = (

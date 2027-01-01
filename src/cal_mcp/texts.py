@@ -1097,9 +1097,13 @@ def _require_cset_echo(response: CalResponse, requested_cset: str) -> None:
     collector.close()
     echoed: list[str | None] = []
     for href, label in collector.links:
-        if label.startswith(_SCRIPT_TOGGLE_LABEL_PREFIX):
-            continue
         query = parse_qs(urlsplit(href).query, keep_blank_values=True)
+        if (
+            label.startswith(_SCRIPT_TOGGLE_LABEL_PREFIX)
+            and _is_path(href, "get_a_chapter.php")
+            and "variants" not in query
+        ):
+            continue
         if _is_path(href, "ask_ai_prompt.php") or (
             _is_path(href, "get_a_chapter.php") and ("variants" in query or "page" in query)
         ):
