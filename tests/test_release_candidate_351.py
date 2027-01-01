@@ -1,4 +1,4 @@
-"""Release contract for v0.8.0, which has 41 tools.
+"""Release contract for v0.9.0, which has 45 tools.
 
 Pure local inspection: no CAL requests, no PyPI publication, no git tagging.
 """
@@ -15,18 +15,19 @@ from cal_mcp.release_surface import (
     V03_PUBLIC_TOOLS,
     V04_PUBLIC_TOOLS,
     V06_PUBLIC_TOOLS,
+    V09_PUBLIC_TOOLS,
 )
 
 ROOT = Path(__file__).resolve().parents[1]
 RELEASE_WORKFLOW = ROOT / ".github/workflows/release.yml"
-VERSION = "0.8.0"
+VERSION = "0.9.0"
 
 
 def _read(path: str) -> str:
     return (ROOT / path).read_text(encoding="utf-8")
 
 
-def test_release_version_has_the_41_tool_surface() -> None:
+def test_release_version_has_the_45_tool_surface() -> None:
     project = tomllib.loads(_read("pyproject.toml"))["project"]
     assert project["name"] == "cal-mcp"
     assert project["readme"] == "README.md"
@@ -40,24 +41,25 @@ def test_release_version_has_the_41_tool_surface() -> None:
     assert {"cal_kwic_api", "cal_colloc_api"} == V06_PUBLIC_TOOLS - V04_PUBLIC_TOOLS
     assert V04_PUBLIC_TOOLS <= V06_PUBLIC_TOOLS
     assert len(V06_PUBLIC_TOOLS) == 41
-    # Tools on main after 0.6.0 are listed apart and are not part of the 0.6.0 surface.
-    assert CURRENT_PUBLIC_TOOLS == V06_PUBLIC_TOOLS | UNRELEASED_PUBLIC_TOOLS
-    assert not V06_PUBLIC_TOOLS & UNRELEASED_PUBLIC_TOOLS
+    # Keep future additions separate from the 0.9.0 manifest.
+    assert CURRENT_PUBLIC_TOOLS == V09_PUBLIC_TOOLS | UNRELEASED_PUBLIC_TOOLS
+    assert not V09_PUBLIC_TOOLS & UNRELEASED_PUBLIC_TOOLS
 
 
 def test_documentation_describes_the_current_release() -> None:
     changelog = _read("CHANGELOG.md")
-    # 0.8.0 has its own dated heading above 0.7.1. Changes made on main since then go in an
+    # 0.9.0 has its own dated heading above 0.8.0. Changes made on main since then go in an
     # Unreleased section above it, which the checks below leave out.
-    assert re.search(r"^## 0\.8\.0 — \d{4}-\d{2}-\d{2} ", changelog, re.MULTILINE)
-    assert changelog.index("\n## 0.8.0 — ") < changelog.index("\n## 0.7.1 — ")
+    assert re.search(r"^## 0\.9\.0 — \d{4}-\d{2}-\d{2} ", changelog, re.MULTILINE)
+    assert changelog.index("\n## 0.9.0 — ") < changelog.index("\n## 0.8.0 — ")
     if "## Unreleased" in changelog:
-        assert changelog.index("\n## Unreleased") < changelog.index("\n## 0.8.0 — ")
-    section = changelog.split("\n## 0.8.0 — ", 1)[1].split("\n## ", 1)[0]
-    assert "not_searched" in section
-    assert "include_xrefs" in section
-    assert "cal_text_search" in section
-    assert "41 tools" in section
+        assert changelog.index("\n## Unreleased") < changelog.index("\n## 0.9.0 — ")
+    section = changelog.split("\n## 0.9.0 — ", 1)[1].split("\n## ", 1)[0]
+    assert "cal_line_analysis_api" in section
+    assert "cal_jla" in section
+    assert "cal_greek_text_api" in section
+    assert "cal_bibliography_tags" in section
+    assert "45 tools" in section
 
     for path in (
         "README.md",
@@ -66,9 +68,11 @@ def test_documentation_describes_the_current_release() -> None:
         "docs/getting-started.md",
         "docs/limitations.md",
         "docs/tools/script-conversion.md",
+        "docs/concepts/errors-and-upstream-drift.md",
     ):
         content = _read(path)
-        assert VERSION in content, path
+        if path in _VERSION_GUIDES:
+            assert VERSION in content, path
         # A row naming a tool that is on main but in no release must say so; nothing else
         # may read as unreleased.
         released = "\n".join(
@@ -83,7 +87,7 @@ def test_documentation_describes_the_current_release() -> None:
     readme = _read("README.md")
     installation = _read("docs/installation.md")
     assert "pypi.org/project/cal-mcp/" in readme
-    assert "41 tools" in readme
+    assert "45 tools" in readme
     for document in (readme, installation):
         assert f'pip install "cal-mcp=={VERSION}"' in document
         for older in ("0.1.0", "0.2.0", "0.2.1", "0.2.2", "0.3.0"):
@@ -124,14 +128,14 @@ def test_new_user_pages_name_the_current_release_and_link_the_history() -> None:
     assert "https://cal.huc.edu/automated-access.html" in installation
 
 
-def test_release_tag_pipeline_checks_full_41_51_same_artifact_before_pypi() -> None:
+def test_release_tag_pipeline_checks_full_45_55_same_artifact_before_pypi() -> None:
     workflow = RELEASE_WORKFLOW.read_text(encoding="utf-8")
     assert '    tags:\n      - "v*"' in workflow
     assert "timeout-minutes: 90" in workflow
-    assert "Full 41-tool" in workflow
+    assert "Full 45-tool" in workflow
     assert "Full 39-tool" not in workflow
-    assert "len(CURRENT_PUBLIC_TOOLS) == 41" in workflow
-    assert "len(names) == len(set(names)) == 51" in workflow
+    assert "len(CURRENT_PUBLIC_TOOLS) == 45" in workflow
+    assert "len(names) == len(set(names)) == 55" in workflow
     assert "base | extra | dependent | keyless | local == CURRENT_PUBLIC_TOOLS" in workflow
     for module in (
         "cal_mcp.keyless_api_smoke",
@@ -173,6 +177,7 @@ _VERSION_GUIDES = (
 )
 # Pages that mention a release only for what it added or its request policy.
 _POLICY_PAGES = (
+    "docs/concepts/errors-and-upstream-drift.md",
     "docs/configuration.md",
     "docs/tools/token-analysis.md",
     "docs/tools/bibliography.md",
@@ -232,10 +237,10 @@ def test_readme_gives_new_users_a_working_upgrade_and_key_setup() -> None:
 
 def test_release_preparation_does_not_claim_publication_to_agents() -> None:
     # PRODUCT_GOALS steers autonomous agents; it is not frozen into the package, so it must
-    # not call 0.8.0 verified or published until the release record confirms PyPI and GitHub.
+    # not call 0.9.0 verified or published until the release record confirms PyPI and GitHub.
     checklist = _read("wiki/release-checklist.md")
     goals = _read("PRODUCT_GOALS.md")
-    marker = "**Preparation, 2026-12-28: v0.8.0.**"
+    marker = "**Preparation, 2027-01-01: v0.9.0.**"
     assert marker in checklist
     if "**Release record" not in checklist.split(marker, 1)[0]:
         assert re.search(rf"published v?{re.escape(VERSION)}", goals, re.IGNORECASE) is None

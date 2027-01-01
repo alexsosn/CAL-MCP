@@ -64,6 +64,8 @@ BATCH_CASES: tuple[SmokeCase, ...] = (
         "cal_syriac_texts",
         {"category": "metrical-homilies-hymns"},
     ),
+    SmokeCase("jla", "cal_jla", {"prefix": "mlk"}),
+    SmokeCase("bibliography_tags", "cal_bibliography_tags", {}),
     SmokeCase("syriac_missing", "cal_syriac_missing_words", {"category": "verbs"}),
 )
 
@@ -82,6 +84,8 @@ REQUIRED_CONTENT_FIELDS: dict[str, str] = {
     "targum_concordance": "rows",
     "targum_hebrew_lemmas": "candidates",
     "syriac_texts": "items",
+    "jla": "entries",
+    "bibliography_tags": "choices",
     "syriac_missing": "items",
 }
 
@@ -148,9 +152,9 @@ def complete_batch(outcomes: tuple[SmokeOutcome, ...], actual_attempts: int) -> 
     """Fail closed on shortened, altered, repeated, or cache-only smoke results."""
     expected = tuple(case.name for case in BATCH_CASES)
     return (
-        len(BATCH_CASES) == 13
-        and len({case.tool for case in BATCH_CASES}) == 13
-        and len(set(expected)) == 13
+        len(BATCH_CASES) == 15
+        and len({case.tool for case in BATCH_CASES}) == 15
+        and len(set(expected)) == 15
         and {case.tool for case in BATCH_CASES} <= CURRENT_PUBLIC_TOOLS
         and tuple(item.case for item in outcomes) == expected
         and all(item.category == "ok" for item in outcomes)

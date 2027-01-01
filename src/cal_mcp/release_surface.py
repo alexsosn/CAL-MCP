@@ -58,11 +58,12 @@ V06_PUBLIC_TOOLS: frozenset[str] = V04_PUBLIC_TOOLS | {
     "cal_colloc_api",
 }
 
-# Tools on main that no release has published yet. The tagged release gate pins the current
-# tool count and requires every tool to be covered by an installed-wheel smoke case, so a tag
-# fails until a release preparation covers new tools there (wiki/release-checklist.md).
-UNRELEASED_PUBLIC_TOOLS: frozenset[str] = frozenset(
-    {"cal_greek_text_api", "cal_line_analysis_api", "cal_bibliography_tags", "cal_jla"}
-)
+V09_PUBLIC_TOOLS: frozenset[str] = V06_PUBLIC_TOOLS | {
+    "cal_greek_text_api",
+    "cal_line_analysis_api",
+    "cal_bibliography_tags",
+    "cal_jla",
+}
 
-CURRENT_PUBLIC_TOOLS: frozenset[str] = V06_PUBLIC_TOOLS | UNRELEASED_PUBLIC_TOOLS
+UNRELEASED_PUBLIC_TOOLS: frozenset[str] = frozenset()
+CURRENT_PUBLIC_TOOLS: frozenset[str] = V09_PUBLIC_TOOLS | UNRELEASED_PUBLIC_TOOLS

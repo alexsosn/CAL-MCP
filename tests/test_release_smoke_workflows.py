@@ -1,4 +1,4 @@
-"""Tag publishing gates all 41 tools; manual drift smoke remains representative."""
+"""Tag publishing gates all 45 tools; manual drift smoke remains representative."""
 
 from __future__ import annotations
 
@@ -85,3 +85,29 @@ def test_both_smoke_workflow_jobs_allow_bounded_inter_case_wait() -> None:
     # No automatic live CAL probing while the observed 429 release gate is open.
     assert "workflow_dispatch:" in weekly
     assert "schedule:" not in weekly
+
+
+def test_release_notes_include_only_the_tagged_section_and_publish_evidence() -> None:
+    import subprocess
+    import textwrap
+    import tomllib
+
+    workflow = RELEASE.read_text(encoding="utf-8").split("  github-release:", 1)[1]
+    command = textwrap.dedent(workflow.split("          version=", 1)[1].split("\n", 1)[1])
+    extract = command.split(" > notes.md", 1)[0]
+    version = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]["version"]
+    result = subprocess.run(
+        ["bash", "-c", extract],
+        cwd=ROOT,
+        env={"version": version},
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert result.stdout.startswith(f"## {version} — ")
+    assert "\n## " not in result.stdout
+    section = (ROOT / "CHANGELOG.md").read_text().split(f"## {version} — ", 1)[1]
+    assert result.stdout.strip() == f"## {version} — " + section.split("\n## ", 1)[0].strip()
+    assert "sha256sum dist/*" in command
+    assert "actions/runs/$GITHUB_RUN_ID" in command
+    assert "--notes-file notes.md" in command

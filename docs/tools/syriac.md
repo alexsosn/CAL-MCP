@@ -10,7 +10,7 @@ CAL-MCP exposes four bounded task-level operations over CAL's current Syriac Stu
 | Follow one returned Syriac grouped-text selector | `cal_syriac_group(group_id)` |
 | List one CAL-curated class of Syriac headwords absent from *A Syriac Lexicon* | `cal_syriac_missing_words(category)` |
 | Compare one biblical verse in MT and CAL's Peshitta view | `cal_syriac_peshitta_parallel(book, chapter, verse)` |
-| Read a verse or chapter of the Greek Bible beside the Peshitta (needs your CAL API key; not yet released) | `cal_greek_text_api(book, chapter, verse=None, include_peshitta=True)` |
+| Read a verse or chapter of the Greek Bible beside the Peshitta (needs your CAL API key) | `cal_greek_text_api(book, chapter, verse=None, include_peshitta=True)` |
 
 The CAL Syriac Studies page also links to citations from texts that are not in the online text database. That is the same generic external-citation family exposed by `cal_external_citation_dialects`, `cal_external_citation_sources`, and `cal_external_citations`, so CAL-MCP deliberately does **not** duplicate it as a Syriac-only tool.
 
@@ -194,7 +194,7 @@ The returned Peshitta chapter URL is navigation metadata only. CAL-MCP never fol
 
 ## `cal_greek_text_api`
 
-Not yet released. It answers questions such as "how does the Peshitta of 1 Chronicles 12 compare with the Greek?". It needs [your own CAL API key](../configuration.md#cal-api-key-optional), and CAL must have opened its `kwic` endpoint for that key. CAL has no public page of the Greek text.
+It answers questions such as "how does the Peshitta of 1 Chronicles 12 compare with the Greek?". It needs [your own CAL API key](../configuration.md#cal-api-key-optional), and CAL must have opened its `kwic` endpoint for that key. CAL has no public page of the Greek text.
 
 ```text
 cal_greek_text_api(book="1 Chronicles", chapter=12)

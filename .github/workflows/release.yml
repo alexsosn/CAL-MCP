@@ -86,7 +86,7 @@ jobs:
           python -m venv "$RUNNER_TEMP/cal-mcp-smoke-venv"
           "$RUNNER_TEMP/cal-mcp-smoke-venv/bin/python" -m pip install \
             --disable-pip-version-check --no-cache-dir "${wheels[0]}"
-      - name: Full 41-tool offline installed-wheel registry and 51-case gate
+      - name: Full 45-tool offline installed-wheel registry and 55-case gate
         shell: bash
         run: |
           set -euo pipefail
@@ -111,14 +111,14 @@ jobs:
               + [case.name for case in KEYLESS_API_CASES]
               + [SCRIPT_CONVERSION_CASE.name]
           )
-          assert len(CURRENT_PUBLIC_TOOLS) == 41
-          assert (len(DEFAULT_SMOKE_CASES), len(BATCH_CASES), len(STEPS)) == (13, 13, 21)
-          assert len(names) == len(set(names)) == 51
+          assert len(CURRENT_PUBLIC_TOOLS) == 45
+          assert (len(DEFAULT_SMOKE_CASES), len(BATCH_CASES), len(STEPS)) == (13, 15, 21)
+          assert len(names) == len(set(names)) == 55
           assert base | extra | dependent | keyless | local == CURRENT_PUBLIC_TOOLS
           assert not (keyless | local) & (base | extra | dependent)
           assert not keyless & local
           assert sum(case.tool != "cal_convert_to_code" for case in DEFAULT_SMOKE_CASES) == 12
-          print("Full 41-tool preflight PASS: 51 cases; 46 CAL-backed tool invocations")
+          print("Full 45-tool preflight PASS: 55 cases; 48 CAL-backed tool invocations")
           PY
       - name: Keyless installed-wheel CAL JSON API check (no CAL request)
         shell: bash
@@ -134,14 +134,14 @@ jobs:
           cd "$RUNNER_TEMP"
           "$RUNNER_TEMP/cal-mcp-smoke-venv/bin/python" -m cal_mcp.script_conversion_smoke \
             --executable "$RUNNER_TEMP/cal-mcp-smoke-venv/bin/cal-mcp"
-      - name: Full 41-tool dependent installed-wheel MCP smoke (21 scenarios)
+      - name: Full 45-tool dependent installed-wheel MCP smoke (21 scenarios)
         shell: bash
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP"
           "$RUNNER_TEMP/cal-mcp-smoke-venv/bin/python" -m cal_mcp.pre_release_followup_smoke \
             --executable "$RUNNER_TEMP/cal-mcp-smoke-venv/bin/cal-mcp"
-      - name: Full 41-tool independent installed-wheel MCP smoke (13 scenarios)
+      - name: Full 45-tool independent installed-wheel MCP smoke (15 scenarios)
         shell: bash
         run: |
           set -euo pipefail
@@ -149,7 +149,7 @@ jobs:
           cd "$RUNNER_TEMP"
           "$RUNNER_TEMP/cal-mcp-smoke-venv/bin/python" -m cal_mcp.pre_release_smoke \
             --executable "$RUNNER_TEMP/cal-mcp-smoke-venv/bin/cal-mcp"
-      - name: Full 41-tool representative release smoke (13 scenarios)
+      - name: Full 45-tool representative release smoke (13 scenarios)
         shell: bash
         run: |
           set -euo pipefail
@@ -194,8 +194,22 @@ jobs:
       - name: Create GitHub release from the same distributions
         env:
           GH_TOKEN: ${{ github.token }}
-        run: >-
-          gh release create "${GITHUB_REF_NAME}" dist/*
-          --verify-tag
-          --title "CAL-MCP ${GITHUB_REF_NAME}"
-          --notes-file CHANGELOG.md
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#v}"
+          awk -v version="$version" '
+            /^## / { if (found) exit; found = ($2 == version) }
+            found { print }
+            END { if (!found) exit 1 }
+          ' CHANGELOG.md > notes.md
+          {
+            echo "[PyPI](https://pypi.org/project/cal-mcp/$version/) · [Build and smoke tests]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)"
+            echo
+            echo "Commit \`$GITHUB_SHA\`"
+            echo
+            echo '### SHA-256'
+            echo '```'
+            sha256sum dist/*
+            echo '```'
+          } >> notes.md
+          gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --title "CAL-MCP $GITHUB_REF_NAME" --notes-file notes.md
