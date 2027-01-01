@@ -101,6 +101,8 @@ Large PRs spanning independent CAL surfaces should be split unless the issue dem
 
 ## 7. Independent review
 
+For code changes, the implementing agent starts a fresh subagent for this review without being asked; see [AGENTS.md](../AGENTS.md#automatic-subagent-review).
+
 The review agent should not assume the implementation agent's design is correct. Review from the issue and repository invariants.
 
 ### Required review questions

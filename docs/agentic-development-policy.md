@@ -40,7 +40,7 @@ Be explicit when a supposedly completed work item has only a successful internal
 
 ## 4. Independent, adversarial PR review
 
-Every finalized PR receives logically independent failure-seeking review, including if performed in the same agent session/context. Review the final diff against PRODUCT_GOALS.md, the user-facing contract, real source/ontology or downstream consumer evidence and the installed public API, without relying on the implementation author's claims. Seek incorrect provenance, silent data loss, stale version claims, unbounded work, unsafe trust changes, regressions, redundant infrastructure and simpler working alternatives.
+Every finalized PR receives logically independent failure-seeking review. For code changes a fresh subagent does it, started automatically as [AGENTS.md](../AGENTS.md#automatic-subagent-review) describes; other PRs may be reviewed in the same agent session/context. Review the final diff against PRODUCT_GOALS.md, the user-facing contract, real source/ontology or downstream consumer evidence and the installed public API, without relying on the implementation author's claims. Seek incorrect provenance, silent data loss, stale version claims, unbounded work, unsafe trust changes, regressions, redundant infrastructure and simpler working alternatives.
 
 Fix material findings, rerun relevant gates and re-review changed code at the final head. Do not expand current scope for optional improvements unrelated to the acceptance criterion. Never call a review independent merely because tests were rerun.
 
