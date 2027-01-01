@@ -38,6 +38,92 @@ GENESIS: dict[str, Any] = {
     "greek": [{"coord": "G20010101", "line": "synthetic Greek"}],
     "peshitta": [{"coord": "620010101", "line": "synthetic Syriac"}],
 }
+# Chapter 1, verse 2 of every book. The numbers come from CAL's Peshitta and apocrypha
+# catalogues, read on 2027-01-01 (62030 is Ruth), and the layouts from its answers (R-146).
+# A wrong number would silently return another book, so this list is written out in full.
+EVERY_BOOK = {
+    "Gen": "G20010102",
+    "Exod": "G20020102",
+    "Levit": "G20030102",
+    "Numb": "G20040102",
+    "Deut": "G20050102",
+    "Joshua": "G20060102",
+    "Judges": "G20070102",
+    "1 Sam": "G20080102",
+    "2 Sam": "G20090102",
+    "1 Kings": "G20100102",
+    "2 Kings": "G20110102",
+    "Isaiah": "G20120102",
+    "Jeremiah": "G20130102",
+    "Ezekiel": "G20140102",
+    "Hosea": "G20150102",
+    "Joel": "G20160102",
+    "Amos": "G20170102",
+    "Obadiah": "G20180102",
+    "Jonah": "G20190102",
+    "Micah": "G20200102",
+    "Nahum": "G20210102",
+    "Hab.": "G20220102",
+    "Zeph.": "G20230102",
+    "Haggai": "G20240102",
+    "Zechariah": "G20250102",
+    "Malachi": "G20260102",
+    "Job": "G20280102",
+    "Proverbs": "G20290102",
+    "Ruth": "G20300102",
+    "Song of Songs": "G20310102",
+    "Qoheleth": "G20320102",
+    "Lamentations": "G20330102",
+    "Esther": "G20340102",
+    "Ezra": "G20360102",
+    "Nehemiah": "G20370102",
+    "1 Chronicles": "G20380102",
+    "2 Chronicles": "G20390102",
+    "Matthew": "G20400102",
+    "Mark": "G20410102",
+    "Luke": "G20420102",
+    "John": "G20430102",
+    "Acts": "G20440102",
+    "Romans": "G20450102",
+    "1 Corinthians": "G20460102",
+    "2 Corinthians": "G20470102",
+    "Galatians": "G20480102",
+    "Ephesians": "G20490102",
+    "Philippians": "G20500102",
+    "Colossians": "G20510102",
+    "1 Thessalonians": "G20520102",
+    "2 Thessalonians": "G20530102",
+    "1 Timothy": "G20540102",
+    "2 Timothy": "G20550102",
+    "Titus": "G20560102",
+    "Philemon": "G20570102",
+    "Hebrews": "G20580102",
+    "James": "G20590102",
+    "1 Peter": "G20600102",
+    "1 John": "G20620102",
+    "Judith": "G20650102",
+    "Sirach": "G20660102",
+    "Tobit": "G20670102",
+    "Baruch": "G20690102",
+    "Wisdom": "G20700102",
+    "1 Maccabees": "G20770102",
+    "2 Maccabees": "G20790102",
+    "3 Maccabees": "G20800102",
+    "4 Maccabees": "G20810102",
+    "1 Esdras": "G20820102",
+    "Psalms of Solomon": "G20870102",
+    "2 John": "G30630102",
+    "3 John": "G30640102",
+    "Jude": "G30650102",
+    "Revelation": "G30660102",
+    "Psalms": "G2027001002",
+    "2 Peter": "G3061102",
+    "Daniel": "G20350010102",
+    "Bel": "G20350020002",
+    "Dragon": "G20350030002",
+    "Susanna": "G20350402",
+    "Letter of Jeremiah": "G207402",
+}
 NO_LINES = {"error": "no lines for this coordinate"}
 
 
@@ -77,7 +163,7 @@ def _service(
 @pytest.mark.parametrize(
     ("book", "chapter", "verse", "expected"),
     [
-        # Every coordinate here was answered by CAL on 2027-01-01 (R-146).
+        # CAL answered each of these on 2027-01-01, or a wider request that contains it (R-146).
         ("Gen", 1, 1, "G20010101"),
         # The Peshitta file number, not CAL's Targum selector number (34).
         ("1 Chronicles", 12, None, "G203812"),
@@ -112,9 +198,29 @@ def test_the_coordinate_follows_the_layout_of_the_book(
 
 def test_books_shared_with_the_other_tools_keep_their_labels() -> None:
     assert set(BIBLICAL_BOOK_LABELS) < set(GREEK_BOOK_LABELS)
-    assert len(set(GREEK_BOOK_LABELS)) == len(GREEK_BOOK_LABELS)
-    coordinates = {greek_coordinate(book, 1, 1) for book in GREEK_BOOK_LABELS}
-    assert len(coordinates) == len(GREEK_BOOK_LABELS)
+
+
+def test_every_book_has_its_own_catalogue_number_and_layout() -> None:
+    assert {book: greek_coordinate(book, 1, 2) for book in GREEK_BOOK_LABELS} == EVERY_BOOK
+
+
+@pytest.mark.parametrize(
+    ("book", "chapter", "label"),
+    [
+        ("Daniel", 13, "Susanna"),
+        ("Daniel", 14, "Dragon"),
+        ("Baruch", 6, "Letter of Jeremiah"),
+    ],
+)
+async def test_a_chapter_cal_files_as_another_book_is_named(
+    book: str, chapter: int, label: str
+) -> None:
+    service, transport = _service(NO_LINES, 404)
+    with pytest.raises(CalInputError, match=label):
+        await service.read(book, chapter, 1)
+    assert transport.requests == []
+    # The last chapter before it is still read.
+    assert greek_coordinate(book, 12 if book == "Daniel" else 5)
 
 
 @pytest.mark.parametrize(
@@ -134,7 +240,7 @@ def test_books_shared_with_the_other_tools_keep_their_labels() -> None:
         ("2 Peter", 10, None),
         ("Bel", 2, None),
         ("Susanna", 13, None),
-        # CAL refuses the book alone, and it has no chapters.
+        # It has no chapters, and CAL refuses the book number alone.
         ("Letter of Jeremiah", 1, None),
     ],
 )

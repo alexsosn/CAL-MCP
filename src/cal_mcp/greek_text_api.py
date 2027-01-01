@@ -96,7 +96,7 @@ _OLD_TESTAMENT = {
     "Tobit": _Book("2067"),
     "Baruch": _Book("2069"),
     "Wisdom": _Book("2070"),
-    # CAL refuses a request for the book alone.
+    # It has no chapters, and CAL refuses the book number alone (R-146).
     "Letter of Jeremiah": _Book("2074", chapter_digits=0, verse_required=True),
     "1 Maccabees": _Book("2077"),
     "2 Maccabees": _Book("2079"),
@@ -136,8 +136,15 @@ _NEW_TESTAMENT = {
 }
 _BOOKS = {**_OLD_TESTAMENT, **_NEW_TESTAMENT}
 GREEK_BOOK_LABELS: tuple[str, ...] = tuple(_BOOKS)
+# Chapters of printed Bibles that CAL files as books of their own. CAL answers "no lines" for
+# them here, which would read as if the text were missing (R-146).
+_FILED_ELSEWHERE = {
+    ("Daniel", 13): "'Susanna', chapter 1",
+    ("Daniel", 14): "'Bel' (verses 1-22) or 'Dragon' (verses 23-42), chapter 1",
+    ("Baruch", 6): "'Letter of Jeremiah', chapter 1",
+}
 
-# The editions CAL took the text from, which it asks users to credit.
+# The editions CAL took the text from.
 _SWETE = {
     "edition": "H. B. Swete, The Old Testament in Greek, digital edition LXX-Swete-1930",
     "url": "https://github.com/eliranwong/LXX-Swete-1930",
@@ -260,12 +267,15 @@ def greek_coordinate(book: str, chapter: int, verse: int | None = None) -> str:
             if last_chapter > 1
             else f"{book} has one chapter; use chapter 1"
         )
+    elsewhere = _FILED_ELSEWHERE.get((book, chapter))
+    if elsewhere is not None:
+        raise CalInputError(f"CAL files {book} {chapter} as another book: use {elsewhere}")
     coordinate = f"G{layout.prefix}"
     if layout.chapter_digits:
         coordinate += str(chapter).zfill(layout.chapter_digits)
     if verse is None:
         if layout.verse_required:
-            raise CalInputError(f"CAL returns {book} only by verse; give a verse")
+            raise CalInputError(f"CAL-MCP reads {book} one verse at a time; give a verse")
         return coordinate
     last_verse = 10**layout.verse_digits - 1
     if type(verse) is not int or not 1 <= verse <= last_verse:

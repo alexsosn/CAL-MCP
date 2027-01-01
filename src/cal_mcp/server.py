@@ -1048,7 +1048,7 @@ async def cal_greek_text_api(
 
     Omit ``verse`` for the whole chapter. Chapters and verses follow the Hebrew and Peshitta
     numbering, not printed Greek editions: Psalm 23 is Greek Psalm 22. Bel, Dragon (verses from
-    23), Susanna and Letter of Jeremiah (by verse only) have chapter 1. One call costs one unit of
+    23), Susanna and Letter of Jeremiah (verse required) have chapter 1. One call costs one unit of
     quota. Ask the user before reading many chapters.
 
     ``text`` is CAL's JSON: ``greek`` and ``peshitta`` lists of ``coord`` and ``line``. The Syriac

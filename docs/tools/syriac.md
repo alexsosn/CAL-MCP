@@ -1,6 +1,6 @@
 # CAL Syriac Studies
 
-CAL-MCP exposes four bounded task-level operations over CAL's current Syriac Studies interfaces. Each valid explicit operation submits at most one new logical CAL request to the shared client. Returned text/group/catalogue navigation, lexicon-entry links, and Peshitta chapter links are metadata for explicit follow-up calls; CAL-MCP never walks categories, opens every text, expands every lexical entry, advances through verses, or builds a local Syriac corpus.
+CAL-MCP exposes four bounded task-level operations over CAL's current Syriac Studies interfaces, and one, [`cal_greek_text_api`](#cal_greek_text_api), over CAL's JSON API with your own key. Each valid explicit operation submits at most one new logical CAL request to the shared client. Returned text/group/catalogue navigation, lexicon-entry links, and Peshitta chapter links are metadata for explicit follow-up calls; CAL-MCP never walks categories, opens every text, expands every lexical entry, advances through verses, or builds a local Syriac corpus.
 
 ## Which tool to use
 
@@ -202,7 +202,7 @@ cal_greek_text_api(book="Psalms", chapter=23, verse=1)
 cal_greek_text_api(book="Matthew", chapter=5, include_peshitta=False)
 ```
 
-**References.** `book` is one of the labels in the tool's schema. The Hebrew Bible has the same labels as in `cal_syriac_peshitta_parallel`. CAL-MCP builds CAL's coordinate, whose form differs from book to book. Chapters and verses follow the Hebrew and Peshitta numbering, not printed Greek editions, so Psalm 23 is Greek Psalm 22. `Bel`, `Dragon`, `Susanna` and `Letter of Jeremiah` have only chapter 1. The verses of `Dragon` start at 23. CAL returns the `Letter of Jeremiah` only by verse.
+**References.** `book` is one of the labels in the tool's schema. The Hebrew Bible has the same labels as in `cal_syriac_peshitta_parallel`. CAL-MCP builds CAL's coordinate, whose form differs from book to book. Chapters and verses follow the Hebrew and Peshitta numbering, not printed Greek editions, so Psalm 23 is Greek Psalm 22. `Bel`, `Dragon`, `Susanna` and `Letter of Jeremiah` have only chapter 1. The verses of `Dragon` start at 23. They are Daniel 13 and 14 and Baruch 6 in many printed Bibles. CAL-MCP reads the `Letter of Jeremiah` one verse at a time.
 
 **Result.** `text` is CAL's JSON as CAL sends it:
 
