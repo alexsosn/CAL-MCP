@@ -31,7 +31,10 @@ _WORD_ANALYSIS_PATHS = frozenset({"/getlex.php", "/bablex.php"})
 # The searches among them: CAL opens each for a key separately, under this name.
 _API_SEARCH_ENDPOINTS = {"/kwic_api.php": "kwic", "/colloc_api.php": "colloc"}
 _GREEK_TEXT_PATH = "/text_api.php"
-_API_PATHS = frozenset({"/getlex_api.php", _GREEK_TEXT_PATH, *_API_SEARCH_ENDPOINTS})
+_LINE_ANALYSIS_PATH = "/getlex_line_api.php"
+_API_PATHS = frozenset(
+    {"/getlex_api.php", _LINE_ANALYSIS_PATH, _GREEK_TEXT_PATH, *_API_SEARCH_ENDPOINTS}
+)
 _API_SEARCH_OPERATIONS = frozenset({"cal_kwic_api", "cal_colloc_api"})
 _NO_FALLBACK = (
     "CAL-MCP does not switch to CAL's public word-analysis page instead; "
@@ -194,7 +197,13 @@ def classify_public_tool_error(operation: str, error: BaseException) -> PublicTo
             operation=operation,
             upstream_reached=None,
             retryable=retryable,
-            message=_safe_message(error),
+            message=(
+                "Line analysis interrupted. CAL may have charged one unit per word. "
+                "Ask the user before trying again."
+                if operation == "cal_line_analysis_api"
+                and isinstance(error, CalSearchInterruptedError)
+                else _safe_message(error)
+            ),
         )
     if isinstance(error, CalLocalRequestBudgetError):
         return PublicToolError(
@@ -249,7 +258,9 @@ def classify_public_tool_error(operation: str, error: BaseException) -> PublicTo
             # CAL opens the Greek text with the kwic permission (R-146).
             endpoint = "the kwic endpoint, which also opens the Greek text"
         search_may_have_run = path is not None and may_have_run_search(path, error.status_code)
-        if search_may_have_run:
+        if search_may_have_run and path == _LINE_ANALYSIS_PATH:
+            message = f"{message}. CAL may have charged one unit per word. Ask before trying again"
+        elif search_may_have_run:
             message = (
                 f"{message} during this search, and it may still have used a unit. CAL-MCP did "
                 "not repeat it; ask the user before trying again"

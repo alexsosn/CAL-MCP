@@ -14,7 +14,7 @@ from cal_mcp.identifiers import is_cal_subtext_id
 from cal_mcp.lemma_key import _UndocumentedCapitalKeyError
 from cal_mcp.lemma_key import validate_lemma_key as _validate_lemma_key
 from cal_mcp.lexicon import _kwic_hints, _parse_lines
-from cal_mcp.texts import _RAW_TEXT_LT_RE, TextLine, TextToken
+from cal_mcp.texts import _RAW_TEXT_LT_RE, TextLine, TextToken, token_to_dict
 
 _ID_RE = re.compile(r"^[0-9]+$")
 # KWIC and full-context selectors only (R-074): CAL also uses ASCII letters in subtext ids
@@ -2080,12 +2080,7 @@ def _form_to_dict(item: KwicForm) -> dict[str, object]:
 
 
 def _text_token_to_dict(item: TextToken) -> dict[str, object]:
-    return {
-        "coordinate": item.coordinate,
-        "word_index": item.word_index,
-        "text": item.text,
-        "lexical_url": item.lexical_url,
-    }
+    return token_to_dict(item, include_links=True)
 
 
 def _text_line_to_dict(item: TextLine) -> dict[str, object]:

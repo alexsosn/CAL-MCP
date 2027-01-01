@@ -2492,6 +2492,13 @@ Keep the identifier as an opaque category in the search result with a null follo
 
 A fresh Python 3.11 environment installed the wheel downloaded from PyPI with cached dependencies. The CLI reported `cal-mcp 0.8.0` and stdio discovery matched the 41-tool manifest without contacting CAL.
 
+## R-145 — CAL selections checked 2026-12-31 UTC
+
+- #474. The [line endpoint](https://cal.huc.edu/getlex_line_api.php?coord=7441000101&hasvariant=0) returned 11,501 bytes and five positions. Its first object exactly matched [word 0](https://cal.huc.edu/getlex_api.php?coord=7441000101&word=0&hasvariant=0). Through MCP at 00:06:12, [line 04](https://cal.huc.edu/getlex_line_api.php?coord=7441000104&hasvariant=0) serialized to 16,836 UTF-8 bytes with errors at positions 9 and 10. The normal 2 MiB response limit applies.
+- #475. In outline mode JLA gives [mlkw N](https://cal.huc.edu/JLAentry.php?lemma=mlkw+N&cits=no) in vocalized Hebrew with abbreviated dialect labels. The [full entry](https://cal.huc.edu/oneentry.php?lemma=mlkw+N&cits=no) includes Roman forms and expandable citations. [mlk V](https://cal.huc.edu/JLAentry.php?lemma=mlk+V&cits=no) groups senses by stem with KWIC links and abbreviated exclusions, unlike the [full display](https://cal.huc.edu/oneentry.php?lemma=mlk+V&cits=no). [mlk#2 N](https://cal.huc.edu/JLAentry.php?lemma=mlk%232+N&cits=no) retains the homonym number and Com. label where the [full entry](https://cal.huc.edu/oneentry.php?lemma=mlk%232+N&cits=no) expands Common Aramaic and lists six citations. The selection rule remains unknown. MCP opened the key from [browse](https://cal.huc.edu/browseJLAKEYheaders.php?first3=mlk) at 00:05:35–38. A prefix without entries ([zzq](https://cal.huc.edu/browseJLAKEYheaders.php?first3=zzq), 2027-01-01 20:23:53 UTC) gives "There are no headwords beginning with: zzq", as in the full lexicon; `mlk` two seconds later gave nine rows, none with a blank gloss or markup in it.
+- #476. [Root](https://cal.huc.edu/allsigs.html) offers classes and direct subclasses, including General Topics. [Qumran](https://cal.huc.edu/browsegclass.php?generalclass=Qumran) offers 11 choices. [Qumran Enoch](https://cal.huc.edu/browsesigla.php?subclass=Qumran+Enoch&generalclass=Qumran) yielded the exact [6Q8 keyword](https://cal.huc.edu/getbibsigla.php?myauthor=6Q8) and three records via MCP at 00:05:41–44.
+- #483. [CAL encoding](https://cal.huc.edu/cal_encoding.html) separates internal codes from display. [T](https://cal.huc.edu/get_a_chapter.php?cset=T&file=74410&sub=001), [R](https://cal.huc.edu/get_a_chapter.php?cset=R&file=74410&sub=001) and [J](https://cal.huc.edu/get_a_chapter.php?cset=J&file=74410&sub=001) at 00:01:38, 00:01:50 and 00:01:55 respectively preserve 7441000104 index 9 as %, % and period. CAL-MCP marks these standalone separators nonlexical and leaves CAL's display intact.
+
 ## R-146 — CAL's Greek Bible endpoint (2027-01-01, #491)
 
 CAL's JSON API now has `text_api.php`. The public [API guide](https://cal.huc.edu/cal-api-guide.html) (Last-Modified 2026-12-25 18:28 GMT) does not describe it yet. `coord` is `G` and the digits of a Peshitta coordinate after its leading 6, matched as a prefix. `pair=1` adds the Peshitta. A key with the `kwic` scope works. Single requests, at least two seconds apart:
@@ -2534,3 +2541,17 @@ CAL renders Ahiqar in transliteration as asked (`ʾḥyqr šmh spr ḥkym`). CAL
 **After the fix** (19:44:24 and 19:44:27 UTC, two more GETs, HTTP 200): `cal_text_page`'s service opened Ahiqar page 1 with `cset=T` (50 lines) and page 2 with `cset=H` (49 lines).
 
 Reduced fixture: `text_page_ahiqar_23600_transliteration_current.html`.
+
+## R-148 — JLA browsing, bibliography levels and the Mandaic divider (2027-01-01, #474, #475, #476, #483)
+
+Thirteen HTML pages, read once each between 20:21 and 20:24 UTC, all HTTP 200. The first seven were sent within two seconds by a probe script without the agreed three-second spacing. That was a mistake in the script; the MCP server and the default client keep the spacing, and the other six requests did.
+
+- **JLA browse** (`browseJLAKEYheaders.php`). `first3=mlk` gives nine entries in one column, `first3=ml` 48 in three, alphabetical down each column. Cells and rows often lack closing tags, and a gloss can have markup (`glacis, <i>millo</i>`).
+  - **Further pages.** `ml` has a NEXT PAGE link, `direction=1&sortkey=mls a`. That page also has 48 entries and a further link.
+  - **Entries listed twice.** `← מלפפון` stands before the link to `mylppwn N`: CAL lists the entry here under another form. Three of the 48 cells of `ml` are of this kind.
+  - **No headwords.** `first3=qqq` answers `There are no headwords beginning with: qqq`, as the full lexicon does (R-071).
+- **JLA letter ṭ.** At 20:35 UTC `first3=mlT` and `first3=ml%2B` gave the same three entries, so the prefix may be sent with CAL's `T`.
+- **JLA entry.** `JLAentry.php?lemma=qqq+N&cits=no` says `NO MEANINGS RECORDED FOR qqq N`.
+- **Bibliography.** On `allsigs.html` the group labels `Babylonian` and `Palestinian` apply only to the indented choices after them. `LJLA` and `Modern Aramaic` follow without indent and belong to neither. `browsegclass.php` and `browsesigla.php` list one choice per row under a heading.
+- **Mandaic divider.** Word 9 of `7441000104` is `.` with `cset=M` (the default) and `J`, and `%` with `T` and `R`. The ten words of the line have the same indexes in all four.
+- **Line API.** `tests/test_line_analysis_api_live.py` passed at 20:30:08 UTC on `7441000101` with the project maintainer's key (five units): five words, each with the documented shape, and the key nowhere in the result. At 20:35:52 `620012414` (Peshitta Genesis 24:14), a long verse, gave 26 words, all numbered and without errors, in a tool result of 98,828 bytes.

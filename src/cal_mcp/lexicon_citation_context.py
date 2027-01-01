@@ -9,7 +9,7 @@ from urllib.parse import parse_qs, urljoin, urlsplit
 
 from cal_mcp.client import CalHttpClient, CalRequest, CalResponse
 from cal_mcp.errors import CalInputError, CalParseError
-from cal_mcp.texts import TextLine, TextToken
+from cal_mcp.texts import TextLine, TextToken, token_to_dict
 
 _CAL_SCHEME = "https"
 _CAL_HOST = "cal.huc.edu"
@@ -499,15 +499,7 @@ def _line_to_dict(line: TextLine) -> dict[str, object]:
         "coordinate": line.coordinate,
         "display_coordinate": line.display_coordinate,
         "text": line.text,
-        "tokens": [
-            {
-                "coordinate": token.coordinate,
-                "word_index": token.word_index,
-                "text": token.text,
-                "lexical_url": token.lexical_url,
-            }
-            for token in line.tokens
-        ],
+        "tokens": [token_to_dict(token, include_links=True) for token in line.tokens],
         "comment_url": line.comment_url,
     }
 

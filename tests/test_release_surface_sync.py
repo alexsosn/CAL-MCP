@@ -79,8 +79,13 @@ def test_release_gate_covers_every_tool_of_the_release() -> None:
     assert len(release_surface.V06_PUBLIC_TOOLS) == 41
     # A tool added after 0.6.0 makes the current surface larger, so a tag fails at preflight
     # until a release preparation covers it.
-    assert {"cal_greek_text_api"} == release_surface.UNRELEASED_PUBLIC_TOOLS
-    assert len(release_surface.CURRENT_PUBLIC_TOOLS) == 42
+    assert {
+        "cal_greek_text_api",
+        "cal_line_analysis_api",
+        "cal_bibliography_tags",
+        "cal_jla",
+    } == release_surface.UNRELEASED_PUBLIC_TOOLS
+    assert len(release_surface.CURRENT_PUBLIC_TOOLS) == 45
 
     from cal_mcp.keyless_api_smoke import KEYLESS_API_CASES
     from cal_mcp.pre_release_followup_smoke import STEPS

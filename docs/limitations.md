@@ -10,7 +10,7 @@ Keep the returned source URL and retrieval timestamp with research results. See 
 
 ## CAL's web pages are not a versioned machine API
 
-Apart from `cal_token_analysis_api`, `cal_kwic_api` and `cal_colloc_api`, which use CAL's JSON API, CAL-MCP reads CAL's public web pages, which have no published machine contract.
+Apart from `cal_token_analysis_api`, `cal_kwic_api`, `cal_colloc_api` and the unreleased `cal_greek_text_api` and `cal_line_analysis_api`, which use CAL's JSON API, CAL-MCP reads CAL's public web pages, which have no published machine contract.
 
 Parsers therefore fail closed when required semantics change unexpectedly. A successful HTTP response with unrecognized markup is not silently treated as an empty result.
 
@@ -73,12 +73,12 @@ CAL asks automated tools to leave at least 10 seconds between HTML word analyses
 
 `cal_token_analysis_api` (0.3.0 and later) reads CAL's [JSON API](https://cal.huc.edu/cal-api-guide.html) only with a personal key that the user asks CAL for and sets as `CAL_API_KEY`; CAL-MCP does not come with one. Its limits:
 
-- **One word per call.** It reads one token with `getlex_api.php`. CAL's line endpoint (`getlex_line_api.php`) is not used, so analysing a line still takes one call per word.
+- **One word or one line per call.** `cal_token_analysis_api` reads one word. [`cal_line_analysis_api`](tools/token-analysis.md#whole-lines-development) (not yet released) reads one line and uses one unit per word. CAL must open its `getlex_line` endpoint for your key. An answer above the 2 MiB limit fails, after CAL has charged for it.
 - **One page per search.** [`cal_kwic_api`](tools/concordance.md#cal_kwic_api) and [`cal_colloc_api`](tools/concordance.md#cal_colloc_api) (both 0.6.0 and later) return 100 results per call and fetch no further page by themselves. CAL must open its `kwic` and `colloc` endpoints for your key separately.
 - **Nearby words are found by lemma, not by meaning.** `cal_colloc_api` takes CAL lemma keys. To search for "horse", first find the Aramaic words for it and give them as alternatives; a word you leave out is not searched.
 - **The Greek Bible text has gaps and no parsing.** [`cal_greek_text_api`](tools/syriac.md#cal_greek_text_api) (not yet released) returns text only, at most one chapter per call. A verse it lacks may be a gap, or one that the edition leaves out, such as John 7:53–8:11. The same verse number can hold different verses in the Greek and the Peshitta, as in Malachi 3:22–24.
 - **API pacing.** Each client permits 30 JSON API starts per rolling minute, including retries. CAL applies its limit across all clients that use the same key.
-- **Daily quota.** CAL counts each request against the key's daily allowance, which resets at 00:00 UTC; `quota` shows what is left. Cached results use none. When the allowance runs out, CAL answers 429; CAL-MCP pauses new requests for at least 60 seconds, does not retry and reports the error as not retryable. A transient server error is retried once, which may use a second unit; `cal_kwic_api` and `cal_colloc_api` repeat a search only if CAL never started it.
+- **Daily quota.** CAL counts each request against the key's daily allowance (for `cal_line_analysis_api`, each word of the line), which resets at 00:00 UTC; `quota` shows what is left. Cached results use none. When the allowance runs out, CAL answers 429; CAL-MCP pauses new requests for at least 60 seconds, does not retry and reports the error as not retryable. A transient server error is retried once, which may use a second unit; `cal_kwic_api`, `cal_colloc_api` and `cal_line_analysis_api` repeat a request only if CAL never started it.
 - **Passed on as CAL sends it.** CAL's API is still changing, so the assistant may see fields that [Token analysis](tools/token-analysis.md#result) does not explain yet; CAL's [API guide](https://cal.huc.edu/cal-api-guide.html) is the reference.
 - **No automatic fallback.** A rejected key, a used-up quota or a refusal is an error; CAL-MCP does not quietly switch to the HTML page. After a 403 or 429, CAL asks clients to stop: ask the user before trying anything else.
 

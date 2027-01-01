@@ -269,3 +269,13 @@ Normal tests make no CAL requests. Parser tests use deliberately reduced HTML ex
 ## Finding examples under another spelling
 
 A lemma returned by lookup or English gloss search can include `kwic_variant_hints`. Each hint is local, with a `lemma_key`, `source_url` and `observed_on` date for a documented token analysis. Currently `hd) R` points to `hdh R`. The hint does not modify the entry or assert that all spellings are known. Check CAL's own `cross_reference_from` separately. See [finding examples from English](concordance.md#from-english-glosses-to-examples-in-a-text).
+
+## Jewish Literary Aramaic (development)
+
+Not yet released. `cal_jla` reads CAL's Dictionary of the Jewish Literary Aramaic Tradition. Each call reads one page, by one of these:
+
+- **`prefix`**: two or three consonants, in CAL code, transliteration, Hebrew or Syriac, such as `mlk`. The result lists `entries` in CAL's alphabetical order, each with `lemma_key`, `headword`, `part_of_speech` and `gloss`. `listed_under` is present where CAL lists an entry a second time under another form: מלפפון leads to `mylppwn N`. A prefix without headwords has status `not_found`.
+- **`continuation`**: the `next_continuation` of such a page, unchanged and without a prefix. Later pages run on through the alphabet, past the prefix. It is null if CAL offers no further page.
+- **`lemma_key`**: one key with its part of speech, such as `mlk#2 N`. Add `citations=true` for the examples. `lines` has the page's text in CAL's order, dialect labels and link labels included. A key without an entry has status `not_found`.
+
+Use `cal_lexicon_lookup` for the full CAL dictionary and its structured senses. The two dictionaries can differ in their headwords, senses and citations. CAL-MCP keeps them separate.

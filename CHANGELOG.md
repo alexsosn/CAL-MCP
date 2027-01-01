@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `cal_line_analysis_api` analyses a whole line in one call (#474). It needs your own CAL API key with CAL's `getlex_line` endpoint, and CAL charges one unit per word.
+- `cal_jla` browses and reads CAL's Dictionary of the Jewish Literary Aramaic Tradition (#475).
+- `cal_bibliography_tags` finds the text and subject tags of CAL's bibliography (#476).
+- Dividers in Mandaic texts are marked `is_lexical: false`, so they can be left out of word counts. They keep their word index (#483).
 - `cal_greek_text_api` returns the Greek Bible text of a verse or chapter, with the Peshitta beside it, through CAL's JSON API (#491). It covers the Old and New Testaments and most of the deuterocanonical books that CAL has in Syriac. It needs your own CAL API key, with CAL's `kwic` endpoint opened for it.
 - `cal_text_page` opens texts of several pages, such as Ahiqar (`23600`), in a chosen `script`. It took CAL's links to the other scripts for a sign that CAL had ignored the choice, and failed with `parser_drift` (#493).
 

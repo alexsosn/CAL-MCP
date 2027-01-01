@@ -16,7 +16,7 @@ from mcp.server.mcpserver.exceptions import ToolError, UnexpectedToolError
 from mcp.types import CallToolResult, InputRequiredResult, TextContent
 from pydantic import Field, ValidationError
 
-from cal_mcp import __version__
+from cal_mcp import __version__, extensions
 from cal_mcp.api_key import ApiKeySetting, CalApiKey
 from cal_mcp.biblical import BIBLICAL_BOOK_LABELS
 from cal_mcp.bibliography import BibliographyService
@@ -257,7 +257,8 @@ mcp = CalMCPServer(
         "guessed. Use cal_lexicon_browse for one CAL lexicon browse page from a one-letter "
         "jump or a two- or three-character prefix; continue only by passing the returned "
         "next_continuation or a prefix and continuation from lookup's browse_continuations "
-        "in a separate explicit call. Use cal_lexicon_citation_context with "
+        "in a separate explicit call. Use cal_jla for CAL's separate Dictionary of the Jewish "
+        "Literary Aramaic Tradition. Use cal_lexicon_citation_context with "
         "a Citation.full_coordinate returned by cal_lexicon_lookup to retrieve that citation's "
         "bounded CAL context explicitly. Use cal_gloss_search for ordinary CAL English-gloss "
         "search, cal_gloss_field for CAL indexed specialized gloss fields, and "
@@ -275,6 +276,8 @@ mcp = CalMCPServer(
         "when the user has configured their own CAL API key as the CAL_API_KEY environment "
         "variable of this server; without one it makes no CAL request and returns how to "
         "request a key from the CAL project. Never ask the user to paste a key into the chat. "
+        "cal_line_analysis_api, with the same key, analyses a whole line and costs one unit per "
+        "word. "
         "Use cal_text_concordance "
         "for one text's ordered lemma-frequency index, cal_kwic_texts for one lemma in 1-8 "
         "explicit texts, cal_kwic_dialects to discover CAL's current dialect identifiers, "
@@ -290,10 +293,10 @@ mcp = CalMCPServer(
         "cal_greek_text_api, with the same key, returns the Greek Bible text of a verse or "
         "chapter beside the Peshitta. Use "
         "cal_bibliography_authors to discover exact author choices, then "
-        "cal_bibliography_author for one selected author. Use cal_bibliography_keyword for "
-        "one exact CAL text/subject bibliography tag and cal_bibliography_lemma for one exact "
-        "CAL lemma key. Use cal_bibliography_recent for the current ordered CAL "
-        "recent-bibliography snapshot, without a year selector. Use "
+        "cal_bibliography_author for one selected author. Use cal_bibliography_tags to find "
+        "a text or subject tag, then cal_bibliography_keyword for that exact tag, and "
+        "cal_bibliography_lemma for one exact CAL lemma key. Use cal_bibliography_recent for "
+        "the current ordered CAL recent-bibliography snapshot, without a year selector. Use "
         "cal_dictionary_collation for CAL's stored lemma correspondences "
         "for one explicit dictionary page reference. Use cal_targum_parallel for one biblical "
         "verse across current CAL Targum readings, cal_targum_concordance for Targum-specific "
@@ -625,6 +628,7 @@ async def cal_text_page(
     ``include_token_links`` every token also has its own ``coordinate`` (always the line's) and
     ``lexical_url``; this usually makes the answer more than twice as long.
 
+    Mandaic separators have is_lexical=false. CAL may retain D/H/S in transliteration.
     ``script`` picks the script CAL renders the text in. Omitted (``null`` in the result),
     CAL shows its default: CAL code for ordinary texts, CAL's Mandaic transliteration for
     Mandaic texts and CPA script for Christian Palestinian Aramaic texts. Ordinary texts accept
@@ -686,6 +690,57 @@ async def cal_text_line_comments(
     client = ctx.request_context.lifespan_context.client
     result = await TextService(client).line_comments(coordinate)
     return result.to_dict()
+
+
+@mcp.tool(name="cal_line_analysis_api", title="Analyze one CAL line", structured_output=True)
+async def cal_line_analysis_api(coordinate: str, ctx: Context[AppContext]) -> dict[str, object]:
+    """Analyze one cal_text_page line coordinate. Requires CAL_API_KEY with getlex_line scope.
+    Each live line costs one unit per word. analysis.words preserves CAL's zero-based positions
+    and per-word errors; a word can also be a prose_comment or a type not known here. CAL-MCP
+    adds gloss_text and dialect_text beside CAL's markup. provenance.source_url opens the line's
+    first word. No adjacent lines are fetched. Stop after a 403 or 429 and ask the user.
+    """
+    context = ctx.request_context.lifespan_context
+    return await extensions.line_api(context.client, context.api_key, coordinate)
+
+
+@mcp.tool(
+    name="cal_bibliography_tags",
+    title="Browse CAL bibliography by text and subject",
+    structured_output=True,
+)
+async def cal_bibliography_tags(
+    ctx: Context[AppContext], general_class: str | None = None, subclass: str | None = None
+) -> dict[str, object]:
+    """Browse one bibliography level per call. Start without arguments. Copy general_class
+    and any subclass from one choice exactly. Pass keyword unchanged to cal_bibliography_keyword.
+    """
+    return await extensions.tags(
+        ctx.request_context.lifespan_context.client, general_class, subclass
+    )
+
+
+@mcp.tool(
+    name="cal_jla",
+    title="Read the Dictionary of the Jewish Literary Aramaic Tradition",
+    structured_output=True,
+)
+async def cal_jla(
+    ctx: Context[AppContext],
+    prefix: str | None = None,
+    lemma_key: str | None = None,
+    citations: bool = False,
+    continuation: str | None = None,
+) -> dict[str, object]:
+    """Browse one page of headwords by a prefix of two or three consonants, or open one exact
+    lemma_key, which includes the part of speech. Set citations=true on an entry to include
+    its citations. If next_continuation is not null, CAL has a further page: pass it alone as
+    continuation. Later pages run on through the alphabet, past the prefix. Use
+    cal_lexicon_lookup separately for the full CAL dictionary.
+    """
+    return await extensions.jla(
+        ctx.request_context.lifespan_context.client, prefix, lemma_key, citations, continuation
+    )
 
 
 @mcp.tool(

@@ -229,3 +229,18 @@ Offline tests use reduced semantic excerpts rechecked against current CAL behavi
 - MCP schema exposure without private upstream `coord` / `word` parameter names.
 
 The fixtures are parser contracts, not archived CAL pages. Normal CI makes zero CAL requests.
+
+## Whole lines (development)
+
+Not yet released. Call `cal_line_analysis_api` with the exact `coordinate` of a line from `cal_text_page`, for example `7441000101`. It reads that line only, in one API request, and needs [your own CAL API key](../configuration.md#cal-api-key-optional) with CAL's `getlex_line` endpoint.
+
+**Cost.** CAL charges one unit per word, including positions without an analysis. For a long line or a low quota, ask for single words with `cal_token_analysis_api`. After a timeout or a server error CAL may already have charged for the line, so CAL-MCP does not repeat the request.
+
+**Reading the answer.** `analysis` is CAL's JSON as CAL sends it. CAL-MCP only adds `gloss_text` and `dialect_text`, as for [one word](#structured-analysis-with-your-own-cal-api-key).
+
+- `analysis.words` is in CAL's order, and `word_num` starts at 0. There can be more positions than words on the page. A Peshitta verse of 26 words is about 100 KB, far below the 2 MiB limit.
+- A word can have an `error` instead of an analysis, or be a `prose_comment`. The other words are still valid.
+- `status` is `not_found` if CAL has no such line; `analysis` then has CAL's explanation. If the coordinate fits several lines, the call fails with `invalid_input` and CAL's reason.
+- `provenance.source_url` opens CAL's public page for the first word of the line, and `api_url` is the request itself, which needs a key.
+
+`tests/test_line_analysis_api_live.py` checks one line of five positions against CAL. It runs only on request, with a key.

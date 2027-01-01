@@ -2960,16 +2960,13 @@ def _specialized_collection_to_dict(
     }
 
 
-def _token_to_dict(token: TextToken, include_links: bool) -> dict[str, object]:
-    if not include_links:
-        # The line has the coordinate: the parser refuses a line whose tokens disagree (D-045).
-        return {"word_index": token.word_index, "text": token.text}
-    return {
-        "coordinate": token.coordinate,
-        "word_index": token.word_index,
-        "text": token.text,
-        "lexical_url": token.lexical_url,
-    }
+def token_to_dict(token: TextToken, include_links: bool) -> dict[str, object]:
+    data: dict[str, object] = {"word_index": token.word_index, "text": token.text}
+    if token.coordinate.startswith("74") and token.text in {"%", "."}:
+        data["is_lexical"] = False
+    if include_links:
+        data.update(coordinate=token.coordinate, lexical_url=token.lexical_url)
+    return data
 
 
 def _line_to_dict(line: TextLine, include_token_links: bool) -> dict[str, object]:
@@ -2977,7 +2974,7 @@ def _line_to_dict(line: TextLine, include_token_links: bool) -> dict[str, object
         "coordinate": line.coordinate,
         "display_coordinate": line.display_coordinate,
         "text": line.text,
-        "tokens": [_token_to_dict(item, include_token_links) for item in line.tokens],
+        "tokens": [token_to_dict(item, include_token_links) for item in line.tokens],
         "empty_word_indexes": list(line.empty_word_indexes),
         "comment_url": line.comment_url,
     }

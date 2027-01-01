@@ -328,11 +328,11 @@ def _valid_browse_prefix(value: str) -> bool:
     return 1 <= len(value) <= 3 and all(char in _CAL_CONSONANTS for char in value)
 
 
-def _continuation_from_link(source_url: str, href: str) -> str:
+def _continuation_from_link(source_url: str, href: str, *, path: str = _BROWSE_PATH) -> str:
     resolved = urlsplit(urljoin(source_url, href))
     if (resolved.scheme, resolved.netloc) != _CAL_ORIGIN:
         raise LexiconParseError("CAL lexicon NEXT PAGE link changed origin")
-    if resolved.path != f"/{_BROWSE_PATH}":
+    if resolved.path != f"/{path}":
         raise LexiconParseError("CAL lexicon NEXT PAGE link changed endpoint")
     if resolved.fragment:
         raise LexiconParseError("CAL lexicon NEXT PAGE link unexpectedly has a fragment")
