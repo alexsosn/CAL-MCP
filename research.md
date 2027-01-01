@@ -2515,3 +2515,22 @@ CAL's JSON API now has `text_api.php`. The public [API guide](https://cal.huc.ed
 - **Text under another number.** These give 404: `G203500113` and `G203500114` (Daniel 13 and 14), `G206906` (Baruch 6), `G202604` (Malachi 4) and `G203411` (Esther 11). CAL has the text as Susanna, Bel and the Dragon, the Letter of Jeremiah and Malachi 3:19–24. The additions to Esther stand inside the Greek of 1:1, 3:13, 4:17, 5:1, 5:2, 8:12 and 10:3, as very long lines. Daniel 3 ends at verse 90; 3:91–100 of Greek editions is 24 to 33 with `x`. Joel has four chapters, of which 3 has 5 verses and 4 has 21. Psalm 151 (`G2027151`) gives 404.
 - **Permission and cost.** That the `kwic` permission opens the endpoint, and that a request without result costs a unit, is information from the CAL project. The project's key, which has `kwic`, works, and the remaining units fell by one on a 404.
 - **Sources.** That CAL used these two editions is information from the CAL project; the answers do not name them. The [SBLGNT](https://github.com/LogosBible/SBLGNT) is CC BY 4.0. The [Swete repository](https://github.com/eliranwong/LXX-Swete-1930) declares GPL-3.0 and names public-domain scans of the printed volumes. CAL-MCP stores neither text.
+
+## R-147 — Script toggles carry a page number on texts of several pages (2027-01-01, #493)
+
+**Probes.** Two GETs on 2027-01-01 through CAL-MCP's own HTTP client, both HTTP 200:
+
+| Request | "View in Cal Code / Syriac / Hebrew" links | Ask-AI, variants and navigation links |
+| --- | --- | --- |
+| `get_a_chapter.php?file=23600&cset=T&page=0` (Ahiqar, page 1 of 5; 19:41:17 UTC) | `…&cset=R&page=0`, `S`, `H` | all `cset=T` |
+| `get_a_chapter.php?file=13250&cset=T&page=0` (Tel Dan, one page; 19:41:32 UTC) | `…&cset=R`, `S`, `H`, without `page` | all `cset=T` |
+
+CAL renders Ahiqar in transliteration as asked (`ʾḥyqr šmh spr ḥkym`). CAL-MCP told the toggles from the links that repeat the script by the missing `page`, so it reported `parser_drift` on a correct page.
+
+**Not known.** Two texts suggest that the toggles carry `page` whenever a text has several pages. Whether CAL always did so is not recorded: the R-108 fixture of a page from a longer text (`71001`) has no toggles in it.
+
+**Implication:** the label "View in …" identifies a toggle. Every other link is checked as before (D-032, rule 4).
+
+**After the fix** (19:44:24 and 19:44:27 UTC, two more GETs, HTTP 200): `cal_text_page`'s service opened Ahiqar page 1 with `cset=T` (50 lines) and page 2 with `cset=H` (49 lines).
+
+Reduced fixture: `text_page_ahiqar_23600_transliteration_current.html`.
