@@ -325,6 +325,22 @@ async def test_each_tag_level_is_one_request(
     assert provenance["retrieved_at"] == NOW.isoformat()
 
 
+@pytest.mark.parametrize(
+    ("prefix", "echo"),
+    [
+        # CAL's full lexicon echoes "&" unescaped (R-071).
+        ("&lt", b"&lt"),
+        ("&lt", b"&amp;lt"),
+        # CAL writes one letter as both T and + (R-093).
+        ("qqT", b"qqT"),
+        ("qqT", b"qq+"),
+    ],
+)
+def test_jla_no_headwords_echo_in_cal_spellings(prefix: str, echo: bytes) -> None:
+    body = fixture("jla_browse_qqq").replace(b"with: qqq", b"with: " + echo)
+    assert browse(body, prefix)["status"] == "not_found"
+
+
 def test_jla_next_page_is_found_by_its_address() -> None:
     body = fixture("jla_browse_ml")
     assert b"NEXT PAGE" in body
@@ -437,6 +453,7 @@ def test_jla_prefix_without_headwords_is_not_found() -> None:
         ('king, see <span class="heb">שליט</span>'.encode(), "king, see שליט"),
         (b"king <pos>pl.</pos> kings", "king pl. kings"),
         (b"king<br>ruler", "king ruler"),
+        (b"king<p>ruler", "king ruler"),
         (b'king</span><span class="gloss">ruler', "king ruler"),
         (b"", None),
     ],

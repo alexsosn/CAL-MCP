@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+import html
 import json
 import re
 from html.parser import HTMLParser
@@ -348,7 +349,7 @@ class _JlaHeaders(HTMLParser):
                 # A field that starts again, as after a line break, is a new word.
                 self._cell.fields.setdefault(field, []).append(" ")
             self._open.append((tag, field))
-        elif tag == "br":
+        elif tag in ("br", "p", "div", "hr", "li"):
             self.handle_data(" ")
 
     def handle_endtag(self, tag: str) -> None:
@@ -391,6 +392,13 @@ class _JlaHeaders(HTMLParser):
         self._end_link()
 
 
+def _echoes(text: str, expected: str) -> bool:
+    """Whether CAL's text repeats ours, with "&" unescaped or T written as +."""
+
+    spelling = text.replace("T", "+")
+    return spelling in {e.replace("T", "+") for e in (expected, html.unescape(expected))}
+
+
 def parse_jla_browse(response: CalResponse, prefix: str | None = None) -> dict[str, object]:
     page = _JlaHeaders()
     page.feed(_html(response))
@@ -405,7 +413,7 @@ def parse_jla_browse(response: CalResponse, prefix: str | None = None) -> dict[s
     empty = (
         outside.startswith(_JLA_NO_HEADWORDS)
         if prefix is None
-        else outside == f"{_JLA_NO_HEADWORDS} {prefix}"
+        else _echoes(outside, f"{_JLA_NO_HEADWORDS} {prefix}")
     )
     if empty and not page.cells and not page.next_links:
         return dict(status="not_found", entries=[], next_continuation=None)
