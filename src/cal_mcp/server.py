@@ -26,6 +26,7 @@ from cal_mcp.concordance import ConcordanceService
 from cal_mcp.dictionary_collation import DictionaryCollationService, DictionarySource
 from cal_mcp.errors import PublicErrorKind, PublicToolError, classify_public_tool_error
 from cal_mcp.external_citations import ExternalCitationService
+from cal_mcp.greek_text_api import GREEK_BOOK_LABELS, GreekTextApiService
 from cal_mcp.kwic_api import KwicApiService
 from cal_mcp.lexicon import LexiconLookupService
 from cal_mcp.lexicon_browse import LexiconBrowseService
@@ -60,6 +61,7 @@ class AppContext:
 
 # Runtime validation stays in cal_biblical_book_id; the schema enum makes the labels discoverable.
 BiblicalBookLabel = Annotated[str, Field(json_schema_extra={"enum": list(BIBLICAL_BOOK_LABELS)})]
+GreekBookLabel = Annotated[str, Field(json_schema_extra={"enum": list(GREEK_BOOK_LABELS)})]
 # In the schema, because Claude Code cuts a tool's description at 2,000 characters.
 ApiDialectCode = Annotated[
     str | None,
@@ -284,7 +286,9 @@ mcp = CalMCPServer(
         "it, in one dialect, all Syriac, all Jewish Babylonian Aramaic or 1-8 texts; start with "
         "count_only, and ask the user before reading many pages, since each costs quota. "
         "cal_colloc_api, with the same key, finds where two or three lemmas stand near one "
-        "another; to search by English meaning, find the lemmas with cal_gloss_search first. Use "
+        "another; to search by English meaning, find the lemmas with cal_gloss_search first. "
+        "cal_greek_text_api, with the same key, returns the Greek Bible text of a verse or "
+        "chapter beside the Peshitta. Use "
         "cal_bibliography_authors to discover exact author choices, then "
         "cal_bibliography_author for one selected author. Use cal_bibliography_keyword for "
         "one exact CAL text/subject bibliography tag and cal_bibliography_lemma for one exact "
@@ -1020,6 +1024,54 @@ async def cal_colloc_api(
         count_only=count_only,
         include_xrefs=include_xrefs,
         page=page,
+    )
+    return result.to_dict()
+
+
+@mcp.tool(
+    name="cal_greek_text_api",
+    title="Read the Greek Bible beside the Peshitta (user's CAL API key)",
+    structured_output=True,
+)
+async def cal_greek_text_api(
+    book: GreekBookLabel,
+    chapter: int,
+    ctx: Context[AppContext],
+    verse: int | None = None,
+    include_peshitta: bool = True,
+) -> dict[str, object]:
+    """Return the Greek Bible text of one verse or chapter, with the Peshitta beside it.
+
+    Requires the user's own CAL API key, with access to CAL's kwic endpoint, in this server's
+    ``CAL_API_KEY`` environment variable. Without one it returns ``api_key_required``. After a 403
+    or 429 ask the user before trying anything else.
+
+    Omit ``verse`` for the whole chapter. Give Hebrew Bible (and Peshitta) numbers,
+    not those of a printed Septuagint: for Greek Psalm 50 ask for Psalm 51. Bel, Dragon (verses from
+    23), Susanna and Letter of Jeremiah (verse required) have chapter 1. One call costs one unit of
+    quota. Ask the user before reading many chapters.
+
+    ``text`` is CAL's JSON: ``greek`` and ``peshitta`` lists of ``coord`` and ``line``. The Syriac
+    is in CAL code with CAL's variant marks; ``cal_text_page`` shows it in Syriac script. If
+    ``truncated`` is true, lines are missing: say so and ask for single verses.
+
+    Pair lines by ``coord`` without its first character; the lists can differ in length. Either
+    may lack a verse or have several lines for it; in Daniel 3 an ``x`` marks a second verse with
+    the same number. The same ``coord`` does not prove that the lines correspond: in Malachi
+    3:22-24 they are different verses. Compare the contents before drawing conclusions, and do not
+    report a missing verse as absent from the Greek Bible. CAL's text has gaps, such as Psalm
+    64:3, and the SBL edition leaves out verses that other editions print: John 7:53-8:11 and the
+    doxology of Romans 16:25-27 (CAL's Greek 16:27 is the closing grace). CAL gives no Greek
+    parsing or lemmas, so any analysis of the Greek is yours, not CAL's.
+
+    ``status`` is ``found`` or ``not_found`` (CAL has no lines at this number). Credit the
+    edition in ``provenance.greek_source`` as well as CAL. CAL has no public page of the Greek;
+    ``source_url`` is the API request and opens only with a key.
+    """
+
+    context = ctx.request_context.lifespan_context
+    result = await GreekTextApiService(context.client, context.api_key).read(
+        book, chapter, verse, include_peshitta=include_peshitta
     )
     return result.to_dict()
 

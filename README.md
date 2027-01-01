@@ -70,10 +70,11 @@ You don't need to know the tool names: your assistant picks the right ones. They
 | Citations from other sources | Find CAL citations from texts that are not in CAL's online corpus. | `cal_external_citation_dialects`, `cal_external_citation_sources`, `cal_external_citations` |
 | Targum | Compare a biblical verse across the Targums, count a word in the Targums and see examples, and trace a Hebrew word to its Targum equivalents. | `cal_targum_parallel`, `cal_targum_concordance`, `cal_targum_concordance_examples`, `cal_targum_hebrew_lemmas`, `cal_targum_hebrew_reflexes`, `cal_targum_reflex_examples` |
 | Syriac | Browse Syriac texts by category and group, see CAL's lists of words missing from *A Syriac Lexicon*, and compare a verse in the Hebrew Bible and the Peshitta. | `cal_syriac_texts`, `cal_syriac_group`, `cal_syriac_missing_words`, `cal_syriac_peshitta_parallel` |
+| Greek Bible (not yet released) | With your own CAL API key, read a verse or chapter of the Greek Bible beside the Peshitta. | `cal_greek_text_api` |
 
 ## Optional: your own CAL API key
 
-Three tools need a key: `cal_token_analysis_api`, `cal_kwic_api` and `cal_colloc_api` (the last two in 0.6.0 and later). Every other tool works without one. All three use CAL's JSON API, which needs a personal key from the CAL project. Without a key, they answer with a ready-made email you can send to the CAL project to request one, as CAL's [API guide](https://cal.huc.edu/cal-api-guide.html) describes. Once you have a key, add it to CAL-MCP's settings in your assistant as `CAL_API_KEY`, then restart the assistant. For clients configured with JSON:
+In 0.8.0, three tools need a key: `cal_token_analysis_api`, `cal_kwic_api` and `cal_colloc_api` (the last two in 0.6.0 and later). Every other tool works without one. All three use CAL's JSON API, which needs a personal key from the CAL project. Without a key, they answer with a ready-made email you can send to the CAL project to request one, as CAL's [API guide](https://cal.huc.edu/cal-api-guide.html) describes. Once you have a key, add it to CAL-MCP's settings in your assistant as `CAL_API_KEY`, then restart the assistant. For clients configured with JSON:
 
 ```json
 {

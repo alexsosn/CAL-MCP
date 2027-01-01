@@ -63,7 +63,7 @@ _HEAVY_PAGE_PATHS = frozenset(
 )
 # CAL's authenticated JSON API (R-105, D-031). Only these paths ever get the user's key,
 # answer in JSON, and report their "no data" answer as HTTP 404 with a JSON body.
-_API_PATHS = frozenset({"getlex_api.php", "kwic_api.php", "colloc_api.php"})
+_API_PATHS = frozenset({"getlex_api.php", "kwic_api.php", "colloc_api.php", "text_api.php"})
 # A concordance search of a large dialect takes CAL several seconds (R-127), and a search for
 # nearby words took it 32 (R-131). They get more time, as (read, total) seconds, and a search
 # that was cut off once sent is not repeated: it may still be running at CAL and each one

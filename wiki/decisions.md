@@ -774,3 +774,17 @@ CAL-MCP does not expand a query: a built-in thesaurus knows neither the question
 CAL now says for each requested text whether it was searched (R-140). In `cal_kwic_api` and `cal_colloc_api` the `status` is `not_searched` when the total is 0 and CAL gives a state for every requested text, none of them `searched`. A state CAL may add later counts as not searched. If at least one text was searched the status stays `no_hits`, and `text_status` in CAL's JSON shows which texts it covers. Without a usable `text_status`, as in dialect searches, nothing changes. This refines D-043 and D-044: CAL's JSON is still passed on whole.
 
 `include_variants` is now `include_xrefs`, because the option concerns lemmas cross-referenced in the lexicon and not textual variants. CAL's parameter is `xrefs`. The old name is not kept as an alias: assistants read the schema on connecting, and the unknown-argument check (D-045) answers an old call with the accepted names.
+
+## D-049 — CAL's Greek Bible as a separate key-required tool (#491, 2027-01-01)
+
+`cal_greek_text_api` calls `text_api.php` (R-146) and follows D-031: the user's own key, CAL's JSON passed on whole, no fallback. Pacing is D-041's.
+
+- **A reference, not a coordinate.** The caller gives a book, a chapter and an optional verse. CAL matches coordinates by prefix, so a short chapter number silently selects other chapters, and the layout differs by book. One table in `cal_mcp.greek_text_api` holds the layouts. Its numbers are Peshitta file numbers and not the Targum selector numbers of `cal_mcp.biblical`.
+- **References CAL numbers otherwise.** Daniel 13, 14 and 3:91–100, Baruch 6, Malachi 4 and Esther 10:4–16:24 are refused before any request, with the place where CAL has the text, because CAL's 404 would look like a missing text.
+- **At most a chapter per call.** The Letter of Jeremiah has no chapters and is read by verse. Whole books are not offered. CAL refuses most of them, and this keeps the no-bulk boundary.
+- **What is checked.** The answer must name the requested coordinate, say whether it is truncated, and contain only lines of that coordinate. Everything else is passed on.
+- **No alignment by CAL-MCP.** It does not pair, reorder or correct verses. The description and the guide warn that a shared coordinate does not prove correspondence.
+- **Ordinary retries.** The reads took about a second, so the long timeout and the no-repeat rule of D-043 do not apply. A retry may use a second unit, as for word analysis.
+- **`source_url`** is the API request, because CAL has no public page of the Greek. `greek_source` names the edition CAL used.
+
+The tool is in `UNRELEASED_PUBLIC_TOOLS`. A release preparation must add its no-key case to the installed-wheel gate and run `tests/test_greek_text_api_live.py` (six units).
