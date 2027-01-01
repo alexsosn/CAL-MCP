@@ -1,6 +1,7 @@
 """One-request CAL line, bibliography and JLA operations."""
 
 import copy
+import json
 import re
 from html.parser import HTMLParser
 from typing import Any
@@ -51,10 +52,14 @@ def parse_line(response: CalResponse, coord: str, key: str) -> dict[str, Any] | 
             or w.get("word_num", i) != i
         ):
             raise CalParseError("Inconsistent CAL word position")
-        if not isinstance(w.get("error"), str) and not (
-            w.get("coord") == coord and "word_num" in w and isinstance(w.get("variants"), list)
-        ):
+        # A word may be a prose_comment, without variants: its content is CAL's to shape.
+        if not isinstance(w.get("error"), str) and not {"coord", "word_num"} < w.keys():
             raise CalParseError("Missing CAL word analysis")
+    try:
+        # A lone surrogate parses but cannot be sent on as UTF-8.
+        json.dumps(obj, ensure_ascii=False).encode("utf-8")
+    except UnicodeEncodeError as exc:
+        raise CalParseError("CAL line has text that is not Unicode") from exc
     return obj
 
 
@@ -197,10 +202,16 @@ class JlaHeaders(HTMLParser):
             self.entries.append({"lemma_key": q["lemma"]})
             self.active = True
         if self.active:
-            if tag == "pos":
-                self.field = "part_of_speech"
+            if tag == "br":
+                self.handle_data(" ")
+            elif tag == "pos":
+                self.open_field("part_of_speech")
             elif tag == "span" and a.get("class") in ("heb", "gloss"):
-                self.field = "headword" if a["class"] == "heb" else "gloss"
+                self.open_field("headword" if a["class"] == "heb" else "gloss")
+
+    def open_field(self, field: str) -> None:
+        self.field = field
+        self.entries[-1].setdefault(field, "")
 
     def handle_endtag(self, tag: str) -> None:
         if tag in ("pos", "span", "tr"):
@@ -208,11 +219,12 @@ class JlaHeaders(HTMLParser):
 
     def handle_data(self, data: str) -> None:
         if self.active and self.field:
-            row = self.entries[-1]
-            row[self.field] = (row.get(self.field, "") + data).strip()
+            self.entries[-1][self.field] += data
 
 
-def parse_jla(response: CalResponse, key: str | None, citations: bool) -> dict[str, object]:
+def parse_jla(
+    response: CalResponse, key: str | None, citations: bool, prefix: str | None = None
+) -> dict[str, object]:
     if key is None:
         parser = JlaHeaders()
         try:
@@ -220,12 +232,21 @@ def parse_jla(response: CalResponse, key: str | None, citations: bool) -> dict[s
         except UnicodeDecodeError as exc:
             raise CalParseError("Invalid JLA browse encoding") from exc
         parser.close()
-        if not parser.entries or any(
-            not r.get("headword") or not r.get("part_of_speech") or not r.get("gloss")
-            for r in parser.entries
+        entries = [{k: " ".join(v.split()) for k, v in row.items()} for row in parser.entries]
+        if any(
+            line.text == f"There are no headwords beginning with: {prefix}"
+            for line in _parse_lines(response)
+        ):
+            if entries:
+                raise CalParseError("JLA browse rows contradict CAL's no-headwords message")
+            return dict(status="not_found", entries=[])
+        # A gloss may be blank, as on CAL's concordance pages (R-101).
+        if not entries or any(
+            not r.get("headword") or not r.get("part_of_speech") or "gloss" not in r
+            for r in entries
         ):
             raise CalParseError("Missing JLA browse rows")
-        return dict(status="found", entries=parser.entries)
+        return dict(status="found", entries=entries)
     lines = _parse_lines(response)
     if any(line.text == f"NO MEANINGS RECORDED FOR {key}" for line in lines):
         return dict(status="not_found", lines=[])
@@ -265,7 +286,7 @@ async def jla(
             " Use citations only with a lemma_key."
         )
     result = await client.fetch(
-        req, parser=lambda r: parse_jla(r, key, citations), cache_namespace="jla-v1"
+        req, parser=lambda r: parse_jla(r, key, citations, prefix), cache_namespace="jla-v1"
     )
     return dict(
         dictionary="Dictionary of the Jewish Literary Aramaic Tradition",

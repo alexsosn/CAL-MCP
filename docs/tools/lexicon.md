@@ -272,6 +272,6 @@ A lemma returned by lookup or English gloss search can include `kwic_variant_hin
 
 ## Jewish Literary Aramaic (development)
 
-Use `cal_jla` for CAL's Dictionary of the Jewish Literary Aramaic Tradition. Start with `prefix="mlk"` (two or three CAL letters). Copy one returned `lemma_key` such as `mlk#2 N` into a separate call without the prefix. The part of speech is required. Add `citations=true` to read examples. The entry returns CAL's lines in order, preserving dialect labels. An explicit no-meanings response has status `not_found`.
+Use `cal_jla` for CAL's Dictionary of the Jewish Literary Aramaic Tradition. Start with `prefix="mlk"` (two or three CAL letters). Copy one returned `lemma_key` such as `mlk#2 N` into a separate call without the prefix. The part of speech is required. Add `citations=true` to read examples. The entry returns CAL's lines in order, preserving dialect labels. An explicit no-meanings response, or a prefix without headwords, has status `not_found`. A blank `gloss` is blank in CAL.
 
 Use `cal_lexicon_lookup` for the full CAL dictionary and its structured senses. The two dictionaries can differ in their headwords, senses and citations. CAL-MCP keeps them separate.

@@ -40,6 +40,7 @@ def test_line():
         {"word_count": 3},
         {"coord": "11200205"},
         {"words": [{}, {}]},
+        {"words": [{"coord": "11200204", "word_num": n} for n in range(2)]},
         {"extra": "secret"},
     ):
         with pytest.raises(CalParseError):
@@ -47,6 +48,34 @@ def test_line():
     assert parse_line(response('{"error":"missing"}', 404), "11200204", "secret") is None
     with pytest.raises(CalInputError):
         parse_line(response('{"error":"ambiguous"}', 400), "11200204", "secret")
+
+
+def test_a_prose_comment_does_not_lose_the_line():
+    line = {
+        "coord": "11200204",
+        "word_count": 2,
+        "words": [
+            {"coord": "11200204", "word_num": 0, "type": "parse", "variants": []},
+            {
+                "coord": "11200204",
+                "word_num": 1,
+                "type": "prose_comment",
+                "form": "gwgl",
+                "comment": "a note",
+            },
+        ],
+    }
+    assert parse_line(response(json.dumps(line)), "11200204", "secret") == line
+
+
+def test_a_line_that_cannot_be_sent_on_is_drift():
+    line = {
+        "coord": "11200204",
+        "word_count": 1,
+        "words": [{"word_num": 0, "error": "\ud800"}],
+    }
+    with pytest.raises(CalParseError):
+        parse_line(response(json.dumps(line)), "11200204", "secret")
 
 
 def test_tags():
@@ -114,6 +143,42 @@ def test_jla():
         assert ("Ezra 4:24" in str(data["lines"])) == (mode == "no")
 
 
+JLA_ROW = (
+    '<tr><td><a href="JLAentry.php?lemma=mlk V&cits=all"><pos>vb.</pos>'
+    '<span class="heb">מלך</span></a><br><span class="gloss">{}</span>'
+)
+
+
+@pytest.mark.parametrize(
+    ("gloss", "expected"),
+    [
+        (" to rule; to advise", "to rule; to advise"),
+        ("to <i>be</i> king", "to be king"),
+        ("to rule<br>to advise", "to rule to advise"),
+        ("king&amp;queen", "king&queen"),
+        (" ", ""),
+    ],
+)
+def test_jla_gloss_keeps_its_words(gloss, expected):
+    page = response(JLA_ROW.format(gloss) + JLA_ROW.format("king"))
+    entries = parse_jla(page, None, False, "mlk")["entries"]
+    assert [entry["gloss"] for entry in entries] == [expected, "king"]
+    assert entries[0]["headword"] == "מלך" and entries[0]["part_of_speech"] == "vb."
+
+
+def test_jla_prefix_without_headwords():
+    page = '<table><tr style="text-align:right">There are no headwords beginning with: {}</table>'
+    assert parse_jla(response(page.format("zzq")), None, False, "zzq") == {
+        "status": "not_found",
+        "entries": [],
+    }
+    for body in (page.format("zzz"), page.format("zzq") + JLA_ROW.format("king"), "changed"):
+        with pytest.raises(CalParseError):
+            parse_jla(response(body), None, False, "zzq")
+    with pytest.raises(CalParseError):
+        parse_jla(response(JLA_ROW.replace("gloss", "other")), None, False, "mlk")
+
+
 def test_drift():
     with pytest.raises(CalParseError):
         parse_tags(response("changed"), None, None)
@@ -170,7 +235,41 @@ async def test_line_transport(status):
                 await line_api(client, setting, "11200204")
             error = classify_public_tool_error("cal_line_analysis_api", info.value)
             assert error is not None and key not in str(error)
+            kind, retryable, fragment = {
+                400: ("invalid_input", False, "line coordinate"),
+                401: ("upstream_http", False, "Check the CAL_API_KEY setting"),
+                403: ("upstream_http", False, "Ask the CAL project about the key"),
+                429: ("upstream_http", False, "daily quota"),
+                500: ("upstream_http", False, "one unit per word"),
+                "timeout": ("network", False, "one unit per word"),
+            }[status]
+            assert (error.kind.value, error.retryable) == (kind, retryable)
+            assert fragment in error.message
         assert len(calls) == 1
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    ("environment", "kind"),
+    [({}, "api_key_required"), ({"CAL_API_KEY": "two words"}, "api_key_invalid")],
+)
+async def test_line_without_a_usable_key_makes_no_request(environment, kind):
+    from cal_mcp.api_key import ApiKeySetting, CalApiKeyInvalidError, CalApiKeyRequiredError
+    from cal_mcp.errors import classify_public_tool_error
+    from cal_mcp.extensions import line_api
+
+    with pytest.raises((CalApiKeyRequiredError, CalApiKeyInvalidError)) as info:
+        # Without a client, any request would fail with another error.
+        await line_api(None, ApiKeySetting.from_environment(environment), "11200204")
+    error = classify_public_tool_error("cal_line_analysis_api", info.value)
+    assert error is not None and error.kind.value == kind
+
+
+def test_server_instructions_name_the_new_tools():
+    from cal_mcp.server import mcp
+
+    for name in ("cal_line_analysis_api", "cal_jla", "cal_bibliography_tags"):
+        assert name in mcp.instructions
 
 
 @pytest.mark.anyio
