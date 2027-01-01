@@ -62,6 +62,7 @@ _NO_LINES_ANYWHERE_RE = re.compile(
     re.IGNORECASE,
 )
 _TEXT_SEARCH_MARKER = "cal search for texts like:"
+_SCRIPT_TOGGLE_LABEL_PREFIX = "View in "
 _SCRIPT_TOGGLE_RE = re.compile(r"[A-Z]")
 _FOLLOW_UP_TEXT_PAGE = "cal_text_page"
 _FOLLOW_UP_CATALOGUE = "cal_text_catalogue"
@@ -1055,16 +1056,30 @@ def parse_text_page(
     )
 
 
-class _HrefCollector(HTMLParser):
-    """Collect every link target as the page's HTML parser sees it."""
+class _LinkCollector(HTMLParser):
+    """Collect every link's target and label as the page's HTML parser sees them."""
 
     def __init__(self) -> None:
         super().__init__(convert_charrefs=True)
-        self.hrefs: list[str] = []
+        self._links: list[tuple[str, list[str]]] = []
+        self._in_link = False
+
+    @property
+    def links(self) -> list[tuple[str, str]]:
+        return [(href, " ".join("".join(label).split())) for href, label in self._links]
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         if tag == "a":
-            self.hrefs.append(dict(attrs).get("href") or "")
+            self._links.append((dict(attrs).get("href") or "", []))
+            self._in_link = True
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag == "a":
+            self._in_link = False
+
+    def handle_data(self, data: str) -> None:
+        if self._in_link:
+            self._links[-1][1].append(data)
 
 
 def _require_cset_echo(response: CalResponse, requested_cset: str) -> None:
@@ -1073,15 +1088,22 @@ def _require_cset_echo(response: CalResponse, requested_cset: str) -> None:
     CAL repeats the submitted ``cset`` in its Ask-AI links, its manuscript-variants link and
     its previous/next/show-all links, except where it renders another script instead (CPA
     texts answer ``R`` with ``C``). Its "View in …" toggles name the other scripts and are
-    not echoes.
+    not echoes; on a text of several pages they carry ``page`` too, so only their label
+    tells them apart (R-147).
     """
 
-    collector = _HrefCollector()
+    collector = _LinkCollector()
     collector.feed(response.body.decode("utf-8", errors="replace"))
     collector.close()
     echoed: list[str | None] = []
-    for href in collector.hrefs:
+    for href, label in collector.links:
         query = parse_qs(urlsplit(href).query, keep_blank_values=True)
+        if (
+            label.startswith(_SCRIPT_TOGGLE_LABEL_PREFIX)
+            and _is_path(href, "get_a_chapter.php")
+            and "variants" not in query
+        ):
+            continue
         if _is_path(href, "ask_ai_prompt.php") or (
             _is_path(href, "get_a_chapter.php") and ("variants" in query or "page" in query)
         ):

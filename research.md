@@ -2498,3 +2498,22 @@ A fresh Python 3.11 environment installed the wheel downloaded from PyPI with ca
 - #475. In outline mode JLA gives [mlkw N](https://cal.huc.edu/JLAentry.php?lemma=mlkw+N&cits=no) in vocalized Hebrew with abbreviated dialect labels. The [full entry](https://cal.huc.edu/oneentry.php?lemma=mlkw+N&cits=no) includes Roman forms and expandable citations. [mlk V](https://cal.huc.edu/JLAentry.php?lemma=mlk+V&cits=no) groups senses by stem with KWIC links and abbreviated exclusions, unlike the [full display](https://cal.huc.edu/oneentry.php?lemma=mlk+V&cits=no). [mlk#2 N](https://cal.huc.edu/JLAentry.php?lemma=mlk%232+N&cits=no) retains the homonym number and Com. label where the [full entry](https://cal.huc.edu/oneentry.php?lemma=mlk%232+N&cits=no) expands Common Aramaic and lists six citations. The selection rule remains unknown. MCP opened the key from [browse](https://cal.huc.edu/browseJLAKEYheaders.php?first3=mlk) at 00:05:35–38.
 - #476. [Root](https://cal.huc.edu/allsigs.html) offers classes and direct subclasses, including General Topics. [Qumran](https://cal.huc.edu/browsegclass.php?generalclass=Qumran) offers 11 choices. [Qumran Enoch](https://cal.huc.edu/browsesigla.php?subclass=Qumran+Enoch&generalclass=Qumran) yielded the exact [6Q8 keyword](https://cal.huc.edu/getbibsigla.php?myauthor=6Q8) and three records via MCP at 00:05:41–44.
 - #483. [CAL encoding](https://cal.huc.edu/cal_encoding.html) separates internal codes from display. [T](https://cal.huc.edu/get_a_chapter.php?cset=T&file=74410&sub=001), [R](https://cal.huc.edu/get_a_chapter.php?cset=R&file=74410&sub=001) and [J](https://cal.huc.edu/get_a_chapter.php?cset=J&file=74410&sub=001) at 00:01:38, 00:01:50 and 00:01:55 respectively preserve 7441000104 index 9 as %, % and period. CAL-MCP marks these standalone separators nonlexical and leaves CAL's display intact.
+
+## R-147 — Script toggles carry a page number on texts of several pages (2027-01-01, #493)
+
+**Probes.** Two GETs on 2027-01-01 through CAL-MCP's own HTTP client, both HTTP 200:
+
+| Request | "View in Cal Code / Syriac / Hebrew" links | Ask-AI, variants and navigation links |
+| --- | --- | --- |
+| `get_a_chapter.php?file=23600&cset=T&page=0` (Ahiqar, page 1 of 5; 19:41:17 UTC) | `…&cset=R&page=0`, `S`, `H` | all `cset=T` |
+| `get_a_chapter.php?file=13250&cset=T&page=0` (Tel Dan, one page; 19:41:32 UTC) | `…&cset=R`, `S`, `H`, without `page` | all `cset=T` |
+
+CAL renders Ahiqar in transliteration as asked (`ʾḥyqr šmh spr ḥkym`). CAL-MCP told the toggles from the links that repeat the script by the missing `page`, so it reported `parser_drift` on a correct page.
+
+**Not known.** Two texts suggest that the toggles carry `page` whenever a text has several pages. Whether CAL always did so is not recorded: the R-108 fixture of a page from a longer text (`71001`) has no toggles in it.
+
+**Implication:** the label "View in …" identifies a toggle. Every other link is checked as before (D-032, rule 4).
+
+**After the fix** (19:44:24 and 19:44:27 UTC, two more GETs, HTTP 200): `cal_text_page`'s service opened Ahiqar page 1 with `cset=T` (50 lines) and page 2 with `cset=H` (49 lines).
+
+Reduced fixture: `text_page_ahiqar_23600_transliteration_current.html`.

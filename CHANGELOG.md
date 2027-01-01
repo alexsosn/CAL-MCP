@@ -6,6 +6,7 @@
 - Browse and read the Jewish Literary Aramaic dictionary with `cal_jla` (#475).
 - Find text and subject keywords through `cal_bibliography_tags` (#476).
 - Mandaic separators retain their CAL indexes and carry `is_lexical: false` (#483).
+- `cal_text_page` opens texts of several pages, such as Ahiqar (`23600`), in a chosen `script`. It took CAL's links to the other scripts for a sign that CAL had ignored the choice, and failed with `parser_drift` (#493).
 
 ## 0.8.0 — 2026-12-30 (texts with letters in their numbers, texts CAL could not search)
 
