@@ -5,11 +5,14 @@ from pathlib import Path
 
 import pytest
 
+from cal_mcp import concordance, lexicon_citation_context
 from cal_mcp.client import CalClientConfig, CalHttpClient, CalRequest, CalResponse
 from cal_mcp.texts import (
+    TextLine,
     TextPageStatus,
     TextParseError,
     TextService,
+    TextToken,
     parse_text_page,
     token_to_dict,
 )
@@ -258,3 +261,18 @@ def test_ginza_separator_is_flagged_and_keeps_its_index(
     full = token_to_dict(line.tokens[9], include_links=True)
     assert full["is_lexical"] is False
     assert full["coordinate"] == "7441000104"
+
+
+def test_full_context_and_citation_context_keep_the_flag() -> None:
+    divider = TextToken("7441000104", 9, "%", "https://cal.huc.edu/getlex.php")
+
+    expected = {
+        "word_index": 9,
+        "text": "%",
+        "is_lexical": False,
+        "coordinate": "7441000104",
+        "lexical_url": "https://cal.huc.edu/getlex.php",
+    }
+    line = TextLine("7441000104", "1:4", "%", (divider,), None)
+    for serialize in (concordance._text_line_to_dict, lexicon_citation_context._line_to_dict):
+        assert serialize(line)["tokens"] == [expected]

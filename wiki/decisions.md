@@ -777,11 +777,11 @@ CAL now says for each requested text whether it was searched (R-140). In `cal_kw
 
 ## D-048 — Line analysis, tag browsing and the JLA dictionary (#474, #475, #476; 2026-12-31, revised 2027-01-01)
 
-- **A line is a tool of its own.** `cal_line_analysis_api` calls `getlex_line_api.php` and follows D-031: the user's own key, CAL's JSON passed on whole with text beside the markup, no fallback. Only the line, the number of words and any position a word states are checked. A word of an unknown type, a `prose_comment` or an error must not fail the line, because CAL has charged for it. The opt-in live test checks the documented shape.
+- **A line is a tool of its own.** `cal_line_analysis_api` calls `getlex_line_api.php` and follows D-031: the user's own key, CAL's JSON passed on whole with text beside the markup, no fallback. Only the line, the number of words and the order of the positions that words state are checked, and a gap in the numbers is allowed. A word of an unknown type, a `prose_comment` or an error must not fail the line, because CAL has charged for it. The opt-in live test checks the documented shape.
 - **No repeat.** A line costs one unit per word, so it has the timeouts and the no-repeat rule of D-043. Pacing is D-041's.
 - **`source_url`** is the public page of the line's first word, because the API address needs a key.
 - **One page per call.** `cal_jla` and `cal_bibliography_tags` never follow a link. A further JLA page is returned as `next_continuation`, as in `cal_lexicon_browse`, with the same checks.
-- **Strict HTML.** Text or a link that fits none of the known places is `parser_drift`, so nothing is dropped silently.
+- **Strict HTML.** Between a page's header and footer, text or a link that fits none of the known places is `parser_drift`, so nothing is dropped silently.
 - **JLA entries stay text.** They are returned as CAL's ordered lines. Structured senses would imply a correspondence with the full dictionary that CAL does not give.
 
 The three tools are in `UNRELEASED_PUBLIC_TOOLS`. A release preparation must add them to the installed-wheel gate and run `tests/test_line_analysis_api_live.py` (five units).

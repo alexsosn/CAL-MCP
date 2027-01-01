@@ -13,7 +13,7 @@ arguments: none
 transport: stdio
 ```
 
-Optional environment: `CAL_API_KEY`, the user's own CAL API key, read only for `cal_token_analysis_api`, `cal_kwic_api` and `cal_colloc_api` (the last two in 0.6.0 and later). Every other tool works without it. Keep it in the client's environment or secret settings, never in shared metadata; see [Configuration](../configuration.md#cal-api-key-optional).
+Optional environment: `CAL_API_KEY`, the user's own CAL API key, read only for `cal_token_analysis_api`, `cal_kwic_api` and `cal_colloc_api` (the last two in 0.6.0 and later), and for the unreleased `cal_greek_text_api` and `cal_line_analysis_api`. Every other tool works without it. Keep it in the client's environment or secret settings, never in shared metadata; see [Configuration](../configuration.md#cal-api-key-optional).
 
 For a source/development environment where the module entry point is preferred:
 

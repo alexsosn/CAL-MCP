@@ -37,6 +37,7 @@ from cal_mcp.token_analysis_api import _with_text
 _JLA_BROWSE_PATH = "browseJLAKEYheaders.php"
 # CAL's answer to a prefix without headwords (R-148), as in its full lexicon (R-071).
 _JLA_NO_HEADWORDS = "There are no headwords beginning with:"
+_TAG_PATHS = ("getbibsigla.php", "browsegclass.php", "browsesigla.php")
 _FOOTER = "© The Comprehensive Aramaic Lexicon"
 _DIRECTION_MARKS = dict.fromkeys(map(ord, "\u200e\u200f"))
 
@@ -76,11 +77,18 @@ def parse_line(response: CalResponse, coord: str, key: str) -> tuple[str, dict[s
         raise CalApiParseError("CAL API answered for a different line")
     if type(words) is not list or not all(type(word) is dict for word in words):
         raise CalApiParseError("CAL API answer has no list of words")
-    if payload.get("word_count", len(words)) != len(words):
+    if payload.get("word_count") not in (None, len(words)):
         raise CalApiParseError("CAL API answer does not have as many words as it says")
-    for index, word in enumerate(words):
-        if word.get("coord", coord) != coord or word.get("word_num", index) != index:
-            raise CalApiParseError("CAL API answer has a word of another position")
+    last = -1
+    for word in words:
+        if word.get("coord") not in (None, coord):
+            raise CalApiParseError("CAL API answer has a word of another line")
+        number = word.get("word_num")
+        if type(number) is int:
+            # A gap is harmless, since each word states its own position.
+            if number <= last:
+                raise CalApiParseError("CAL API answer has its words out of order")
+            last = number
     answer = _with_text(payload, depth=1)
     assert isinstance(answer, dict)
     return "found", answer
@@ -163,7 +171,7 @@ class _TagPage(HTMLParser):
 
     def _flush(self, kind: str = "text", href: str = "") -> None:
         text = _clean(self._chunks)
-        if text:
+        if text or self._href.rpartition("/")[2].startswith(_TAG_PATHS):
             self.items.append((self._kind, text, self._href))
         self._kind, self._href, self._chunks = kind, href, []
 
@@ -206,7 +214,7 @@ def parse_tags(
     page.close()
     empty = f"NO CURRENT ENTRIES FOR: {subclass or general_class}"
     if any(text == empty for _, text, _ in page.items):
-        if any(_choice(href, general_class, subclass) for _, _, href in page.items if href):
+        if any(href.rpartition("/")[2].startswith(_TAG_PATHS) for _, _, href in page.items):
             raise CalParseError("CAL bibliography page has both choices and no entries")
         return []
     heading = (
@@ -227,7 +235,7 @@ def parse_tags(
             group = text
         elif kind in ("choice", "child"):
             selected = _choice(href, general_class, subclass)
-            if selected is None:
+            if selected is None or not text:
                 raise CalParseError("Unexpected bibliography navigation")
             row = {"label": text}
             if section:
@@ -300,6 +308,7 @@ class _JlaHeaders(HTMLParser):
         super().__init__()
         self.cells: list[_JlaCell] = []
         self.outside: list[str] = []
+        self.after: list[str] = []
         self.next_links: list[str] = []
         self.tables = 0
         self._in_table = False
@@ -309,6 +318,7 @@ class _JlaHeaders(HTMLParser):
         # The open spans and pos elements, each with the field it starts, if any.
         self._open: list[tuple[str, str]] = []
         self._link: str | None = None
+        self.unclosed = False
         self._link_text: list[str] = []
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
@@ -317,7 +327,7 @@ class _JlaHeaders(HTMLParser):
             self._in_table = True
             self.tables += 1
         elif tag in ("tr", "td") and self._in_table:
-            self._cell, self._open = None, []
+            self._end_cell()
             if tag == "tr":
                 self._row, self._column = self._row + 1, -1
             else:
@@ -334,11 +344,17 @@ class _JlaHeaders(HTMLParser):
             if field == "headword" and not self._cell.links:
                 # "← form", before the link: CAL lists the entry here under this form.
                 field = "listed_under"
+            if field and not any(name for _, name in self._open):
+                # A field that starts again, as after a line break, is a new word.
+                self._cell.fields.setdefault(field, []).append(" ")
             self._open.append((tag, field))
+        elif tag == "br":
+            self.handle_data(" ")
 
     def handle_endtag(self, tag: str) -> None:
         if tag == "table" and self._in_table:
-            self._in_table, self._cell, self._open = False, None, []
+            self._end_cell()
+            self._in_table = False
         elif tag == "a":
             self._end_link()
         elif any(opened == tag for opened, _ in self._open):
@@ -349,13 +365,24 @@ class _JlaHeaders(HTMLParser):
         if self._link is not None:
             self._link_text.append(data)
         if self._cell is not None:
-            field = next((name for _, name in reversed(self._open) if name), "")
+            # Markup inside a field, even a Hebrew word in a gloss, belongs to that field.
+            field = next((name for _, name in self._open if name), "")
             (self._cell.fields.setdefault(field, []) if field else self._cell.other).append(data)
         elif self._in_table:
             self.outside.append(data)
+        elif self.tables and self._link is None:
+            self.after.append(data)
+
+    def _end_cell(self) -> None:
+        # A field left open would have taken in the fields after it.
+        self.unclosed |= any(name for _, name in self._open)
+        # CAL leaves the link of a verb open at the end of its cell.
+        self._end_link()
+        self._cell, self._open = None, []
 
     def _end_link(self) -> None:
-        if self._link is not None and _clean(self._link_text).casefold() == "next page":
+        # Below the table CAL links only to the next page.
+        if self._link is not None and self.tables and not self._in_table:
             self.next_links.append(self._link)
         self._link, self._link_text = None, []
 
@@ -364,16 +391,23 @@ class _JlaHeaders(HTMLParser):
         self._end_link()
 
 
-def parse_jla_browse(response: CalResponse) -> dict[str, object]:
+def parse_jla_browse(response: CalResponse, prefix: str | None = None) -> dict[str, object]:
     page = _JlaHeaders()
     page.feed(_html(response))
     page.close()
-    if page.tables != 1:
-        raise CalParseError("Missing JLA browse table")
+    if page.tables != 1 or page.unclosed:
+        raise CalParseError("Missing or malformed JLA browse table")
     if len(page.next_links) > 1:
         raise CalParseError("JLA browse page has several NEXT PAGE links")
+    if not _clean(page.after).startswith("©"):
+        raise CalParseError("JLA browse page has unexpected text below its table")
     outside = _clean(page.outside)
-    if outside.startswith(_JLA_NO_HEADWORDS) and not page.cells and not page.next_links:
+    empty = (
+        outside.startswith(_JLA_NO_HEADWORDS)
+        if prefix is None
+        else outside == f"{_JLA_NO_HEADWORDS} {prefix}"
+    )
+    if empty and not page.cells and not page.next_links:
         return dict(status="not_found", entries=[], next_continuation=None)
     if outside or not page.cells:
         raise CalParseError("Missing JLA browse rows")
@@ -435,6 +469,7 @@ async def jla(
     continuation: str | None = None,
 ) -> dict[str, object]:
     params: tuple[tuple[str, str], ...]
+    letters: str | None = None
     if sum(value is not None for value in (prefix, key, continuation)) != 1 or (
         citations and key is None
     ):
@@ -460,7 +495,9 @@ async def jla(
         request = CalRequest(method="GET", path=_JLA_BROWSE_PATH, params=params)
     result = await client.fetch(
         request,
-        parser=lambda r: parse_jla_browse(r) if key is None else parse_jla_entry(r, key, citations),
+        parser=lambda r: (
+            parse_jla_browse(r, letters) if key is None else parse_jla_entry(r, key, citations)
+        ),
         cache_namespace="jla-v1",
     )
     return dict(

@@ -102,8 +102,20 @@ WORD = {"coord": COORD, "word_num": 0, "type": "parse", "variants": []}
         {"coord": COORD, "word_num": 0, "type": "something_new", "detail": [1]},
         {"type": "parse", "variants": []},
         {"word_num": 0, "error": {"code": 7}},
+        # Each word states its own position, so a gap or an unstated one loses nothing.
+        WORD | {"word_num": 3},
+        {"coord": None, "word_num": None, "error": "no data"},
     ],
-    ids=["parse", "error", "prose-comment", "new-type", "no-echo", "structured-error"],
+    ids=[
+        "parse",
+        "error",
+        "prose-comment",
+        "new-type",
+        "no-echo",
+        "structured-error",
+        "gap",
+        "null",
+    ],
 )
 def test_line_passes_on_every_kind_of_word(word: dict[str, Any]) -> None:
     status, answer = parse_line(response(line(word, new_field=1)), COORD, KEY)
@@ -111,6 +123,10 @@ def test_line_passes_on_every_kind_of_word(word: dict[str, Any]) -> None:
     assert status == "found"
     assert answer["words"] == [word]
     assert answer["new_field"] == 1
+
+
+def test_line_without_a_word_count_is_accepted() -> None:
+    assert parse_line(response(line(WORD, word_count=None)), COORD, KEY)[0] == "found"
 
 
 def test_line_adds_text_beside_cal_markup() -> None:
@@ -132,7 +148,7 @@ def test_line_adds_text_beside_cal_markup() -> None:
         line(WORD, word_count=2),
         line(WORD, words={"0": WORD}),
         line(WORD, words=["x"]),
-        line(WORD | {"word_num": 1}),
+        line(WORD, WORD),
         line(WORD | {"coord": "11200205"}),
         line(WORD | {"form": KEY}),
         # A lone surrogate cannot be sent on as UTF-8.
@@ -145,7 +161,7 @@ def test_line_adds_text_beside_cal_markup() -> None:
         "count",
         "words-no-list",
         "word-no-object",
-        "other-index",
+        "repeated-index",
         "other-coordinate",
         "key",
         "surrogate",
@@ -309,6 +325,12 @@ async def test_each_tag_level_is_one_request(
     assert provenance["retrieved_at"] == NOW.isoformat()
 
 
+def test_jla_next_page_is_found_by_its_address() -> None:
+    body = fixture("jla_browse_ml")
+    assert b"NEXT PAGE" in body
+    assert browse(body.replace(b"NEXT PAGE", "more »".encode()))["next_continuation"] == "mls a"
+
+
 @pytest.mark.parametrize(
     ("old", "new"),
     [
@@ -317,9 +339,10 @@ async def test_each_tag_level_is_one_request(
         (b"Qumran Enoch&generalclass=Qumran", b"Qumran Enoch&generalclass=Hatra"),
         (b"</body>", b"<p>Cave 12, not yet linked</p></body>"),
         (b'">Qumran Enoch</a>', b'">Qumran Enoch</a> see also Enoch'),
+        (b'">Qumran Enoch</a>', b'"></a>'),
         (b"Giants</a>", b"Giants \xff</a>"),
     ],
-    ids=["heading", "path", "class", "unlinked-row", "text-beside-link", "encoding"],
+    ids=["heading", "path", "class", "unlinked-row", "text-beside-link", "no-label", "encoding"],
 )
 def test_changed_tag_page_is_drift(old: bytes, new: bytes) -> None:
     body = fixture("bibliography_tags_qumran")
@@ -330,7 +353,10 @@ def test_changed_tag_page_is_drift(old: bytes, new: bytes) -> None:
 
 
 def test_empty_tag_page() -> None:
-    empty = '<a href="/allsigs.html">back</a><p>NO CURRENT ENTRIES FOR: Ezra</p>'
+    empty = (
+        '<a href="http://cal.huc.edu/">CAL</a><a href="/allsigs.html">back</a>'
+        "<p>NO CURRENT ENTRIES FOR: Ezra</p>"
+    )
     assert parse_tags(response(empty), "Biblical Aramaic", "Ezra") == []
     with pytest.raises(CalParseError):
         parse_tags(
@@ -355,8 +381,8 @@ async def test_invalid_tags_make_no_request(arguments: tuple[str | None, str | N
 # --- cal_jla -----------------------------------------------------------------------------
 
 
-def browse(body: bytes) -> dict[str, Any]:
-    return parse_jla_browse(response(body, path="browseJLAKEYheaders.php?first3=ml"))
+def browse(body: bytes, prefix: str | None = None) -> dict[str, Any]:
+    return parse_jla_browse(response(body, path="browseJLAKEYheaders.php?first3=ml"), prefix)
 
 
 def test_jla_browse_follows_cal_columns_and_next_page() -> None:
@@ -393,11 +419,14 @@ def test_jla_browse_reads_one_column_without_closing_tags() -> None:
 
 
 def test_jla_prefix_without_headwords_is_not_found() -> None:
-    assert browse(fixture("jla_browse_qqq")) == {
-        "status": "not_found",
-        "entries": [],
-        "next_continuation": None,
-    }
+    for prefix in (None, "qqq"):
+        assert browse(fixture("jla_browse_qqq"), prefix) == {
+            "status": "not_found",
+            "entries": [],
+            "next_continuation": None,
+        }
+    with pytest.raises(CalParseError):
+        browse(fixture("jla_browse_qqq"), "zzq")
 
 
 @pytest.mark.parametrize(
@@ -405,6 +434,10 @@ def test_jla_prefix_without_headwords_is_not_found() -> None:
     [
         (b"to <i>go</i> out", "to go out"),
         (b'king <span class="x">(royal)</span> ruler', "king (royal) ruler"),
+        ('king, see <span class="heb">שליט</span>'.encode(), "king, see שליט"),
+        (b"king <pos>pl.</pos> kings", "king pl. kings"),
+        (b"king<br>ruler", "king ruler"),
+        (b'king</span><span class="gloss">ruler', "king ruler"),
         (b"", None),
     ],
 )
@@ -414,6 +447,8 @@ def test_jla_gloss_is_kept_whole(new: bytes, gloss: str | None) -> None:
     entries = browse(body)["entries"]
 
     assert entries[1]["gloss"] == gloss
+    assert entries[1]["headword"] == browse(fixture("jla_browse_mlk"))["entries"][1]["headword"]
+    assert entries[1]["part_of_speech"] == "n.m."
     assert len(entries) == 3
 
 
@@ -425,6 +460,9 @@ def test_jla_gloss_is_kept_whole(new: bytes, gloss: str | None) -> None:
         (b"</table>", b"<tr><td>mlkyn, see mlk</td></tr></table>"),
         (b"</table>", b"<tr>mlkyn, see mlk</table>"),
         (b"> king<", b"> king</span> or ruler<"),
+        (b"> king</span>", b"> king"),
+        (b"</table>", b"</table><p>List truncated at 48 entries</p>"),
+        (b"</table>", b'</table><a href="browseJLAKEYheaders.php?direction=0&sortkey=a">BACK</a>'),
         (b"first", b"\xff"),
         (
             b"</table>",
@@ -442,6 +480,9 @@ def test_jla_gloss_is_kept_whole(new: bytes, gloss: str | None) -> None:
         "unlinked-cell",
         "text-outside-cells",
         "text-outside-fields",
+        "unclosed-field",
+        "text-below",
+        "other-link-below",
         "encoding",
         "next-path",
         "two-next",
@@ -567,6 +608,12 @@ async def test_invalid_jla_arguments_make_no_request(
         with pytest.raises(CalInputError):
             await jla(client, *arguments)
     assert transport.requests == []
+
+
+def test_server_instructions_name_the_new_tools() -> None:
+    instructions = importlib.import_module("cal_mcp.server").mcp.instructions
+    for name in ("cal_line_analysis_api", "cal_jla", "cal_bibliography_tags"):
+        assert name in instructions
 
 
 # --- through MCP -------------------------------------------------------------------------
