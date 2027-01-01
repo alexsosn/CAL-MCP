@@ -109,7 +109,7 @@ Successful CAL-backed results preserve an actual CAL source URL and retrieval ti
 
 Follow-ups such as the Targum concordance and Hebrew-reflex examples (`cal_targum_concordance_examples`, `cal_targum_reflex_examples`) take selectors from a previous explicit CAL-backed call; examples are never prefetched. Other CAL URLs are not automatically MCP-followable merely because they are preserved as provenance.
 
-Only `cal_token_analysis_api`, `cal_kwic_api` and `cal_colloc_api` (the last two in 0.6.0 and later) need the user's own CAL API key. `cal_convert_to_code` and `cal_convert_script` run locally and make no CAL request.
+Only `cal_token_analysis_api`, `cal_kwic_api` and `cal_colloc_api` (the last two in 0.6.0 and later) need the user's own CAL API key. The unreleased `cal_greek_text_api` needs it too. `cal_convert_to_code` and `cal_convert_script` run locally and make no CAL request.
 
 CAL's text-browser **show all** presentation is deliberately **not exposed** as a separate MCP operation because it removes the page bound. Use bounded `cal_text_page(..., page=...)` calls and explicit returned page navigation instead.
 
