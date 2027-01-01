@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- `cal_text_page` opens texts of several pages, such as Ahiqar (`23600`), in a chosen `script`. It took CAL's links to the other scripts for a sign that CAL had ignored the choice, and failed with `parser_drift` (#493).
+
 ## 0.8.0 — 2026-12-30 (texts with letters in their numbers, texts CAL could not search)
 
 - `cal_kwic_api` and `cal_colloc_api` have a new `status`, `not_searched`: CAL could search none of the texts you named, so 0 says nothing about the word (#478). Before, this was `no_hits`. `text_status` gives the state of each text.
