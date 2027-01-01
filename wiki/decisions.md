@@ -775,9 +775,16 @@ CAL now says for each requested text whether it was searched (R-140). In `cal_kw
 
 `include_variants` is now `include_xrefs`, because the option concerns lemmas cross-referenced in the lexicon and not textual variants. CAL's parameter is `xrefs`. The old name is not kept as an alias: assistants read the schema on connecting, and the unknown-argument check (D-045) answers an old call with the accepted names.
 
-## D-048 — Line analysis and bounded selectors (2026-12-31)
+## D-048 — Line analysis, tag browsing and the JLA dictionary (#474, #475, #476; 2026-12-31, revised 2027-01-01)
 
-Keep whole-line API analysis separate from token lookup (#474). Use the authenticated API transport and the search retry policy to avoid repeating a potentially charged request. Preserve the word array with per-position errors. Return one cached or live response under the existing size bound. The JLA and bibliography selectors (#475, #476) each read a single page and never trigger linked calls. JLA outlines remain ordered text because the full dictionary sense structure would imply correspondences CAL does not supply.
+- **A line is a tool of its own.** `cal_line_analysis_api` calls `getlex_line_api.php` and follows D-031: the user's own key, CAL's JSON passed on whole with text beside the markup, no fallback. Only the line, the number of words and any position a word states are checked. A word of an unknown type, a `prose_comment` or an error must not fail the line, because CAL has charged for it. The opt-in live test checks the documented shape.
+- **No repeat.** A line costs one unit per word, so it has the timeouts and the no-repeat rule of D-043. Pacing is D-041's.
+- **`source_url`** is the public page of the line's first word, because the API address needs a key.
+- **One page per call.** `cal_jla` and `cal_bibliography_tags` never follow a link. A further JLA page is returned as `next_continuation`, as in `cal_lexicon_browse`, with the same checks.
+- **Strict HTML.** Text or a link that fits none of the known places is `parser_drift`, so nothing is dropped silently.
+- **JLA entries stay text.** They are returned as CAL's ordered lines. Structured senses would imply a correspondence with the full dictionary that CAL does not give.
+
+The three tools are in `UNRELEASED_PUBLIC_TOOLS`. A release preparation must add them to the installed-wheel gate and run `tests/test_line_analysis_api_live.py` (five units).
 
 ## D-049 — CAL's Greek Bible as a separate key-required tool (#491, 2027-01-01)
 

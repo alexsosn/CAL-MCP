@@ -2960,7 +2960,7 @@ def _specialized_collection_to_dict(
     }
 
 
-def _token_to_dict(token: TextToken, include_links: bool) -> dict[str, object]:
+def token_to_dict(token: TextToken, include_links: bool) -> dict[str, object]:
     data: dict[str, object] = {"word_index": token.word_index, "text": token.text}
     if token.coordinate.startswith("74") and token.text in {"%", "."}:
         data["is_lexical"] = False
@@ -2974,7 +2974,7 @@ def _line_to_dict(line: TextLine, include_token_links: bool) -> dict[str, object
         "coordinate": line.coordinate,
         "display_coordinate": line.display_coordinate,
         "text": line.text,
-        "tokens": [_token_to_dict(item, include_token_links) for item in line.tokens],
+        "tokens": [token_to_dict(item, include_token_links) for item in line.tokens],
         "empty_word_indexes": list(line.empty_word_indexes),
         "comment_url": line.comment_url,
     }

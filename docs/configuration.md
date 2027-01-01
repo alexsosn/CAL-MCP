@@ -9,8 +9,8 @@ The current MCP server creates one `CalHttpClient` with these defaults for its r
 | Setting | Default | Enforced bound / behavior |
 | --- | ---: | --- |
 | Connect timeout | 5 s | number (`int`/`float`, not boolean); finite, > 0 |
-| Read timeout | 10 s; at least 30 s for `cal_kwic_api` and 50 s for `cal_colloc_api` | number (`int`/`float`, not boolean); finite, > 0 |
-| Total attempt timeout | 15 s; at least 35 s for `cal_kwic_api` and 55 s for `cal_colloc_api`, even if you set less | number (`int`/`float`, not boolean); finite, > 0 |
+| Read timeout | 10 s; at least 30 s for `cal_kwic_api` and `cal_line_analysis_api` (not yet released) and 50 s for `cal_colloc_api` | number (`int`/`float`, not boolean); finite, > 0 |
+| Total attempt timeout | 15 s; at least 35 s for `cal_kwic_api` and `cal_line_analysis_api` and 55 s for `cal_colloc_api`, even if you set less | number (`int`/`float`, not boolean); finite, > 0 |
 | Maximum concurrency | 1 for plain `CalHttpClient()` and the MCP server (one request at a time); 2 for explicitly supplied `CalClientConfig()` or injected fake transport | integer; 1–8 |
 | Minimum HTML transport interval | 3 s for plain `CalHttpClient()` and the MCP server; 0 s for explicitly supplied `CalClientConfig()` or injected fake transport | number (`int`/`float`, not boolean); finite, 0–5 s |
 | Local rolling HTML start ceiling | 8 starts per rolling 60 s for plain real-transport client, MCP server and explicit live-smoke client; disabled for explicit `CalClientConfig()` and injected fake by default | `max_cal_attempts_per_60s`: `None` or actual integer 1–25 |
@@ -54,7 +54,7 @@ Retries are explicitly whitelisted rather than applied to every transport except
 - HTTPX2 network exceptions (`httpx2.NetworkError`);
 - HTTP 500, 502, 503, and 504.
 
-`cal_kwic_api` and `cal_colloc_api` are the exception: they retry only a failed connection or HTTP 503. After a timeout, a connection that breaks once the search is sent, or HTTP 500, 502 or 504, the search may still be running at CAL and may use a unit, so it is not repeated and the error is `retryable: false`.
+`cal_kwic_api`, `cal_colloc_api` and `cal_line_analysis_api` are the exception: they retry only a failed connection or HTTP 503. After a timeout, a connection that breaks once the search is sent, or HTTP 500, 502 or 504, the search may still be running at CAL and may use a unit (for a line, one per word), so it is not repeated and the error is `retryable: false`.
 
 Other HTTPX2 errors, including local/protocol-type errors, are surfaced after one attempt as typed CAL-MCP transport failures. A bare `OSError` from an injected/custom transport is also treated as non-retryable rather than being assumed transient. This keeps retries tied to the explicit production HTTPX2 transient categories instead of a broad base exception class.
 
@@ -211,7 +211,7 @@ CAL issues personal keys for its [JSON API](https://cal.huc.edu/cal-api-guide.ht
 
 **Getting a key.** Ask the CAL project, as the [API guide](https://cal.huc.edu/cal-api-guide.html) says. When any of these tools is called without a key, its `api_key_required` error carries a `key_request` field with CAL's contact address, a subject and a request email to fill in with your name, affiliation and intended use. CAL-MCP never sends it for you.
 
-**Access to each endpoint.** CAL opens each API endpoint for a key separately. Word analysis needs `getlex`; `cal_kwic_api` needs `kwic`, which also opens `cal_greek_text_api` (not yet released); `cal_colloc_api` needs `colloc`. If your key was issued before one of these existed, ask the CAL project to add it. Until then CAL answers 403, which also pauses all CAL requests for at least 60 seconds.
+**Access to each endpoint.** CAL opens each API endpoint for a key separately. Word analysis needs `getlex`; `cal_kwic_api` needs `kwic`, which also opens `cal_greek_text_api` (not yet released); `cal_colloc_api` needs `colloc`; `cal_line_analysis_api` (not yet released) needs `getlex_line` and uses one unit per word of the line. If your key was issued before one of these existed, ask the CAL project to add it. Until then CAL answers 403, which also pauses all CAL requests for at least 60 seconds.
 
 **Setting the key.** CAL-MCP reads the key once, when the server starts, from the `CAL_API_KEY` environment variable of the `cal-mcp` process. Set it in your MCP client's server settings, then restart the client or the server. For a client configured with JSON, such as Claude Desktop or Cursor:
 
@@ -267,7 +267,3 @@ CAL's [Automated Access Policy](https://cal.huc.edu/automated-access.html), read
 These limits are per client process. They do not coordinate across separately running CAL-MCP instances or IP addresses, and they cannot guarantee that CAL accepts every permitted request.
 
 The installed-wheel smoke runner now spaces completed CAL-backed tool cases by a full 60 seconds (issue #299), so its fixed matrix no longer blindly emits a cross-case burst against the rolling limit. A single tool can still exhaust either local window or receive an upstream 429. The separate 37-token acceptance passed under the documented caller waits; the fixed 12-case release smoke remains a separate publication gate and must pass on the selected installed artifact.
-
-### Line analysis in development builds
-
-`cal_line_analysis_api` reads the same server-side `CAL_API_KEY` and requires CAL's separate `getlex_line` permission. One line costs one unit per word. Never include a key in a prompt, URL or checked-in file.

@@ -192,4 +192,10 @@ Normal CI performs zero CAL requests.
 
 ## Find a tag (development)
 
-Call `cal_bibliography_tags` without arguments for texts by dialect and general subjects. Each call reads one level. Copy a choice's `general_class` (for example `Qumran`) to list subclasses. If the choice already includes `subclass`, pass both together. Keep spaces and slashes intact. For example, `general_class="Qumran", subclass="Qumran Enoch"` offers `keyword="6Q8"`. Pass that value unchanged to `cal_bibliography_keyword`. An explicit empty list has `choices: []`.
+Not yet released. `cal_bibliography_tags` finds the exact tag that `cal_bibliography_keyword` needs. Each call reads one level of CAL's subject bibliography:
+
+1. Call it without arguments for texts by dialect and general topics.
+2. Pass the `general_class` of one choice, for example `Qumran`. If the choice also has a `subclass`, pass both.
+3. At the last level each choice has a `keyword`, for example `6Q8`. Pass it unchanged to `cal_bibliography_keyword`.
+
+Copy the values exactly, with their spaces and slashes. `label` is the name CAL shows, which can differ from the value: `Palmyrene` has the class `Palm`. `section` is CAL's heading, and `group` is the choice or label under which CAL indents this one. If CAL says that it has no entries, `choices` is empty.

@@ -297,4 +297,4 @@ The fixtures are parser contracts, not archived CAL pages. Normal CI performs ze
 
 CAL-MCP preserves the text CAL renders. In Ginza Rabba, `unicode_transliteration` can retain D, H and S. The [CAL encoding table](https://cal.huc.edu/cal_encoding.html) gives internal equivalents ḏ, ẖ and ṣ. Display conventions vary. Double braces indicate a manuscript deletion, so the H in `{{H}}` remains inside the markup.
 
-Standalone Mandaic divider tokens (`%` or a rendered period) have `is_lexical: false` in compact and expanded output. Exclude these from word counts. Other tokens omit the flag. Keep CAL's original indexes for analysis.
+Standalone Mandaic divider tokens (`%`, or a period in CAL's default rendering and in Mandaic script) have `is_lexical: false`, also in `cal_kwic_full_context`. Exclude these from word counts. Other tokens omit the flag. Keep CAL's original indexes for analysis.

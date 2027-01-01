@@ -258,8 +258,8 @@ def classify_public_tool_error(operation: str, error: BaseException) -> PublicTo
             # CAL opens the Greek text with the kwic permission (R-146).
             endpoint = "the kwic endpoint, which also opens the Greek text"
         search_may_have_run = path is not None and may_have_run_search(path, error.status_code)
-        if search_may_have_run and path == "/getlex_line_api.php":
-            message = f"{message} CAL may have charged one unit per word. Ask before trying again."
+        if search_may_have_run and path == _LINE_ANALYSIS_PATH:
+            message = f"{message}. CAL may have charged one unit per word. Ask before trying again"
         elif search_may_have_run:
             message = (
                 f"{message} during this search, and it may still have used a unit. CAL-MCP did "

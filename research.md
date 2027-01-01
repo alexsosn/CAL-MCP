@@ -2541,3 +2541,16 @@ CAL renders Ahiqar in transliteration as asked (`ʾḥyqr šmh spr ḥkym`). CAL
 **After the fix** (19:44:24 and 19:44:27 UTC, two more GETs, HTTP 200): `cal_text_page`'s service opened Ahiqar page 1 with `cset=T` (50 lines) and page 2 with `cset=H` (49 lines).
 
 Reduced fixture: `text_page_ahiqar_23600_transliteration_current.html`.
+
+## R-148 — JLA browsing, bibliography levels and the Mandaic divider (2027-01-01, #474, #475, #476, #483)
+
+Thirteen HTML pages, read once each between 20:21 and 20:24 UTC, all HTTP 200. The first seven were sent within two seconds by a probe script without the agreed three-second spacing. That was a mistake in the script; the MCP server and the default client keep the spacing, and the other six requests did.
+
+- **JLA browse** (`browseJLAKEYheaders.php`). `first3=mlk` gives nine entries in one column, `first3=ml` 48 in three, alphabetical down each column. Cells and rows often lack closing tags, and a gloss can have markup (`glacis, <i>millo</i>`).
+  - **Further pages.** `ml` has a NEXT PAGE link, `direction=1&sortkey=mls a`. That page also has 48 entries and a further link.
+  - **Entries listed twice.** `← מלפפון` stands before the link to `mylppwn N`: CAL lists the entry here under another form. Three of the 48 cells of `ml` are of this kind.
+  - **No headwords.** `first3=qqq` answers `There are no headwords beginning with: qqq`, as the full lexicon does (R-071).
+- **JLA entry.** `JLAentry.php?lemma=qqq+N&cits=no` says `NO MEANINGS RECORDED FOR qqq N`.
+- **Bibliography.** On `allsigs.html` the group labels `Babylonian` and `Palestinian` apply only to the indented choices after them. `LJLA` and `Modern Aramaic` follow without indent and belong to neither. `browsegclass.php` and `browsesigla.php` list one choice per row under a heading.
+- **Mandaic divider.** Word 9 of `7441000104` is `.` with `cset=M` (the default) and `J`, and `%` with `T` and `R`. The ten words of the line have the same indexes in all four.
+- **Line API.** `tests/test_line_analysis_api_live.py` passed at 20:30:08 UTC on `7441000101` with the project maintainer's key (five units): five words, each with the documented shape, and the key nowhere in the result.
