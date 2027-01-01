@@ -2,10 +2,9 @@
 
 Skipped unless CAL_MCP_LIVE_GREEK_TEXT_API_SMOKE=1 and CAL_API_KEY are set, so normal and CI
 runs make no CAL request and need no key. The key needs CAL's kwic scope. When enabled it makes
-four requests (four units), one for each unusual coordinate layout that a wrong rule would
-break, and checks that the key appears nowhere in a result. A difference means CAL's API
-changed: update docs/tools/syriac.md. Never store a key in the repository, a workflow or a CI
-secret.
+six requests (six units) for coordinate layouts that a wrong rule would break, and checks that
+the key appears nowhere in a result. A difference means CAL's API changed: update
+docs/tools/syriac.md. Never store a key in the repository, a workflow or a CI secret.
 """
 
 from __future__ import annotations
@@ -44,6 +43,8 @@ async def test_live_texts_have_the_documented_fields() -> None:
             ("Daniel", 1, "G20350010101", "G20350010121"),
             ("Bel", 1, "G20350020001", "G20350020022"),
             ("2 Peter", 1, "G3061101", "G3061121"),
+            ("Jude", 1, "G30650101", "G30650125"),
+            ("1 Kings", 7, "G201007011", "G201007511"),
         ):
             result = await client.call_tool(
                 "cal_greek_text_api", {"book": book, "chapter": chapter}

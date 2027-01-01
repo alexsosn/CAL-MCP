@@ -204,23 +204,77 @@ def test_every_book_has_its_own_catalogue_number_and_layout() -> None:
     assert {book: greek_coordinate(book, 1, 2) for book in GREEK_BOOK_LABELS} == EVERY_BOOK
 
 
+ESTHER_ADDITIONS = (
+    "CAL has no Esther {} here: the additions to Esther stand inside verses 1:1, 3:13, 4:17, "
+    "5:1, 5:2, 8:12 and 10:3"
+)
+
+
 @pytest.mark.parametrize(
-    ("book", "chapter", "label"),
+    ("book", "chapter", "verse", "message"),
     [
-        ("Daniel", 13, "Susanna"),
-        ("Daniel", 14, "Dragon"),
-        ("Baruch", 6, "Letter of Jeremiah"),
+        (
+            "Daniel",
+            13,
+            None,
+            "CAL files Daniel 13 as another book: use 'Susanna', chapter 1",
+        ),
+        (
+            "Daniel",
+            14,
+            None,
+            "CAL files Daniel 14 as other books: use 'Bel' (verses 1-22) or 'Dragon' (verses "
+            "23-42), chapter 1",
+        ),
+        (
+            "Baruch",
+            6,
+            None,
+            "CAL files Baruch 6 as another book: use 'Letter of Jeremiah', chapter 1, one verse "
+            "at a time",
+        ),
+        (
+            "Malachi",
+            4,
+            None,
+            "Malachi has three chapters in CAL's numbering: Malachi 4:1-6 is 3:19-24",
+        ),
+        ("Esther", 11, None, ESTHER_ADDITIONS.format(11)),
+        ("Esther", 16, None, ESTHER_ADDITIONS.format(16)),
+        (
+            "Daniel",
+            3,
+            91,
+            "Daniel 3:91-100 of Greek editions is 3:24-33 in CAL's numbering, in the lines "
+            "marked x",
+        ),
     ],
 )
-async def test_a_chapter_cal_files_as_another_book_is_named(
-    book: str, chapter: int, label: str
+async def test_a_reference_cal_numbers_otherwise_is_explained(
+    book: str, chapter: int, verse: int | None, message: str
 ) -> None:
     service, transport = _service(NO_LINES, 404)
-    with pytest.raises(CalInputError, match=label):
-        await service.read(book, chapter, 1)
+    for asked in {verse, verse or 1}:
+        with pytest.raises(CalInputError) as caught:
+            await service.read(book, chapter, asked)
+        assert str(caught.value) == message
     assert transport.requests == []
-    # The last chapter before it is still read.
-    assert greek_coordinate(book, 12 if book == "Daniel" else 5)
+
+
+@pytest.mark.parametrize(
+    ("book", "chapter", "verse"),
+    [
+        ("Daniel", 12, None),
+        ("Daniel", 3, 90),
+        ("Daniel", 4, 91),
+        ("Baruch", 5, None),
+        ("Malachi", 3, 24),
+        ("Esther", 10, None),
+        ("Joel", 4, None),
+    ],
+)
+def test_the_references_next_to_them_are_read(book: str, chapter: int, verse: int | None) -> None:
+    assert greek_coordinate(book, chapter, verse)
 
 
 @pytest.mark.parametrize(
@@ -301,6 +355,17 @@ async def test_the_edition_to_credit_depends_on_the_testament() -> None:
     assert "SBL Greek New Testament" in new["greek_source"]["edition"]
 
 
+async def test_the_new_testament_runs_from_matthew_to_revelation() -> None:
+    books = list(GREEK_BOOK_LABELS)
+    new_testament = books[books.index("Matthew") :]
+    assert (len(new_testament), new_testament[-1]) == (27, "Revelation")
+    for book in books:
+        service, _ = _service(NO_LINES, 404)
+        provenance = (await service.read(book, 1, 1)).to_dict()["provenance"]
+        assert isinstance(provenance, dict)
+        assert ("SBL" in provenance["greek_source"]["edition"]) is (book in new_testament), book
+
+
 async def test_the_peshitta_can_be_left_out() -> None:
     answer = {key: value for key, value in GENESIS.items() if key != "peshitta"}
     service, transport = _service(answer)
@@ -357,6 +422,8 @@ async def test_no_lines_is_a_result_and_not_an_error() -> None:
         {**GENESIS, "greek": [{"line": "no coordinate"}]},
         {**GENESIS, "greek": [{"coord": "G20010201", "line": "another chapter"}]},
         {**GENESIS, "peshitta": [{"coord": "620010201", "line": "another chapter"}]},
+        {**GENESIS, "greek": [{"coord": "G20010102", "line": "another verse"}]},
+        {**GENESIS, "peshitta": [{"coord": "620010102", "line": "another verse"}]},
         {key: value for key, value in GENESIS.items() if key != "peshitta"},
         {**GENESIS, "note": SECRET},
         {**GENESIS, "note": "\ud800"},
@@ -457,5 +524,5 @@ async def test_the_tool_passes_every_argument_on(monkeypatch: pytest.MonkeyPatch
     assert tool.input_schema["properties"]["book"]["enum"] == list(GREEK_BOOK_LABELS)
     description = tool.description or ""
     assert len(description) <= 2000
-    for expected in ("truncated", "Malachi 3", "greek_source", "ask the user"):
-        assert expected in description
+    for expected in ("truncated", "Malachi 3", "John 7:53", "greek_source", "ask the user"):
+        assert expected in " ".join(description.split())

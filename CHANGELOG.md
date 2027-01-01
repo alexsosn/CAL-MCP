@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- `cal_greek_text_api` returns the Greek Bible text of a verse or chapter, with the Peshitta beside it, through CAL's JSON API (#491). It covers the Old and New Testaments and the deuterocanonical books that CAL has in Syriac. It needs your own CAL API key, with CAL's `kwic` endpoint opened for it.
+- `cal_greek_text_api` returns the Greek Bible text of a verse or chapter, with the Peshitta beside it, through CAL's JSON API (#491). It covers the Old and New Testaments and most of the deuterocanonical books that CAL has in Syriac. It needs your own CAL API key, with CAL's `kwic` endpoint opened for it.
 
 ## 0.8.0 — 2026-12-30 (texts with letters in their numbers, texts CAL could not search)
 

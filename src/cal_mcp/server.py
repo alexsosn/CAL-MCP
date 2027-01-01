@@ -1046,8 +1046,8 @@ async def cal_greek_text_api(
     ``CAL_API_KEY`` environment variable. Without one it returns ``api_key_required``. After a 403
     or 429 ask the user before trying anything else.
 
-    Omit ``verse`` for the whole chapter. Chapters and verses follow the Hebrew and Peshitta
-    numbering, not printed Greek editions: Psalm 23 is Greek Psalm 22. Bel, Dragon (verses from
+    Omit ``verse`` for the whole chapter. Give Hebrew Bible (and Peshitta) numbers,
+    not those of a printed Septuagint: for Greek Psalm 50 ask for Psalm 51. Bel, Dragon (verses from
     23), Susanna and Letter of Jeremiah (verse required) have chapter 1. One call costs one unit of
     quota. Ask the user before reading many chapters.
 
@@ -1055,15 +1055,17 @@ async def cal_greek_text_api(
     is in CAL code with CAL's variant marks; ``cal_text_page`` shows it in Syriac script. If
     ``truncated`` is true, lines are missing: say so and ask for single verses.
 
-    Match the two by ``coord`` without its first character, never by position. Either may lack a
-    verse or have several lines for it; in Daniel 3 an ``x`` marks a second verse with the same
-    number. The same ``coord`` does not prove that the lines correspond: in Malachi 3:22-24 they
-    are different verses. Compare the contents before drawing conclusions, and do not report a
-    missing verse as absent from the Greek Bible: CAL's text has gaps, such as Psalm 64:3.
-    CAL gives no Greek parsing or lemmas, so any analysis of the Greek is yours, not CAL's.
+    Pair lines by ``coord`` without its first character; the lists can differ in length. Either
+    may lack a verse or have several lines for it; in Daniel 3 an ``x`` marks a second verse with
+    the same number. The same ``coord`` does not prove that the lines correspond: in Malachi
+    3:22-24 they are different verses. Compare the contents before drawing conclusions, and do not
+    report a missing verse as absent from the Greek Bible. CAL's text has gaps, such as Psalm
+    64:3, and the SBL edition leaves out verses that other editions print: John 7:53-8:11, Romans
+    16:25-27. CAL gives no Greek parsing or lemmas, so any analysis of the Greek is yours, not
+    CAL's.
 
-    ``status`` is ``found`` or ``not_found`` (no text at this reference). Credit the edition in
-    ``provenance.greek_source`` as well as CAL. CAL has no public page of the Greek;
+    ``status`` is ``found`` or ``not_found`` (CAL has no lines at this number). Credit the
+    edition in ``provenance.greek_source`` as well as CAL. CAL has no public page of the Greek;
     ``source_url`` is the API request and opens only with a key.
     """
 

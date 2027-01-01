@@ -202,18 +202,30 @@ cal_greek_text_api(book="Psalms", chapter=23, verse=1)
 cal_greek_text_api(book="Matthew", chapter=5, include_peshitta=False)
 ```
 
-**References.** `book` is one of the labels in the tool's schema. The Hebrew Bible has the same labels as in `cal_syriac_peshitta_parallel`. CAL-MCP builds CAL's coordinate, whose form differs from book to book. Chapters and verses follow the Hebrew and Peshitta numbering, not printed Greek editions, so Psalm 23 is Greek Psalm 22. `Bel`, `Dragon`, `Susanna` and `Letter of Jeremiah` have only chapter 1. The verses of `Dragon` start at 23. They are Daniel 13 and 14 and Baruch 6 in many printed Bibles. CAL-MCP reads the `Letter of Jeremiah` one verse at a time.
+**References.** `book` is one of the labels in the tool's schema. The Hebrew Bible has the same labels as in `cal_syriac_peshitta_parallel`. CAL-MCP builds CAL's coordinate, whose form differs from book to book. Give the numbers of the Hebrew Bible, which the Peshitta shares, and not those of a printed Septuagint: for Greek Psalm 50 ask for Psalm 51. `Bel`, `Dragon`, `Susanna` and `Letter of Jeremiah` have only chapter 1. The verses of `Dragon` start at 23. CAL-MCP reads the `Letter of Jeremiah` one verse at a time.
+
+Some chapters of printed Bibles have other numbers in CAL. The tool refuses them without a request and says where the text is:
+
+| Printed | In CAL |
+| --- | --- |
+| Daniel 13; 14 | `Susanna`; `Bel` and `Dragon` |
+| Daniel 3:91–100 (Greek editions) | Daniel 3:24–33, in the lines marked `x` |
+| Baruch 6 | `Letter of Jeremiah` |
+| Malachi 4:1–6 | Malachi 3:19–24 |
+| Esther 11–16 (the additions) | inside Esther 1:1, 3:13, 4:17, 5:1, 5:2, 8:12 and 10:3 |
+
+Joel has four chapters, as in the Hebrew Bible. Joel 2:28–32 of English Bibles is 3:1–5, and Joel 3 is chapter 4. The Prayer of Manasseh, the Apocryphal Psalms and the second Syriac versions of Tobit and 1 Maccabees are not offered, because no Greek was found for them.
 
 **Result.** `text` is CAL's JSON as CAL sends it:
 
 - `greek` and `peshitta` are lists of lines with `coord` and `line`. The Syriac is in CAL code, with CAL's marks for variants. For Syriac script, open the chapter with `cal_text_page`; `cal_convert_script` does not read every variant mark.
 - `truncated` is `true` if CAL cut either list at 400 lines.
 
-`status` is `found`, or `not_found` if CAL has no text at this reference. One call costs one unit of quota, also when nothing is found.
+`status` is `found`, or `not_found` if CAL has no lines at this number. One call costs one unit of quota, also when nothing is found.
 
-**Comparing the two texts.** Match lines by `coord` without its first character (`G20010101` and `620010101`), never by position in the list. Then compare the contents:
+**Comparing the two texts.** Match lines by `coord` without its first character (`G20010101` and `620010101`), because the lists can differ in length. Then compare the contents:
 
-- Either text may lack a verse. A missing verse may be a gap in CAL's text: Psalm 64:3 is missing from the Greek.
+- Either text may lack a verse. A missing verse may be a gap in CAL's text: Psalm 64:3 is missing from the Greek. Or the edition leaves it out: the SBL Greek New Testament that CAL uses has no John 7:53–8:11 and no Romans 16:25–27, which other editions print. Do not conclude that the Greek Bible lacks it.
 - The same number can hold different verses. In Malachi 3, "Remember the law of Moses" is verse 24 in the Greek and verse 22 in the Peshitta.
 - In Daniel 3 the additions and the rest of the chapter share the numbers 24 to 33. CAL marks the second group with `x`, and a request for verse 24 returns both.
 
