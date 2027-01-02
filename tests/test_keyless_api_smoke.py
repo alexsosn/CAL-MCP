@@ -74,6 +74,7 @@ def test_keyless_case_is_fixed() -> None:
     assert [c.tool for c in KEYLESS_API_CASES[3:]] == [
         "cal_line_analysis_api",
         "cal_greek_text_api",
+        "cal_compare_api",
     ]
     assert KEYLESS_API_CASES[:3] == (
         KEYLESS_API_CASE,
@@ -213,6 +214,7 @@ def test_main_requires_ok_and_zero_cal_attempts(
                 "colloc_api_keyless",
                 "line_analysis_api_keyless",
                 "greek_text_api_keyless",
+                "compare_api_keyless",
             )
         ],
     }

@@ -65,5 +65,7 @@ V09_PUBLIC_TOOLS: frozenset[str] = V06_PUBLIC_TOOLS | {
     "cal_jla",
 }
 
+V010_PUBLIC_TOOLS: frozenset[str] = V09_PUBLIC_TOOLS | {"cal_compare_api"}
+
 UNRELEASED_PUBLIC_TOOLS: frozenset[str] = frozenset()
-CURRENT_PUBLIC_TOOLS: frozenset[str] = V09_PUBLIC_TOOLS | UNRELEASED_PUBLIC_TOOLS
+CURRENT_PUBLIC_TOOLS: frozenset[str] = V010_PUBLIC_TOOLS | UNRELEASED_PUBLIC_TOOLS

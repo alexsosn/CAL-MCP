@@ -799,3 +799,13 @@ The three tools are in `UNRELEASED_PUBLIC_TOOLS`. A release preparation must add
 - **`source_url`** is the API request, because CAL has no public page of the Greek. `greek_source` names the edition CAL used.
 
 The tool is in `UNRELEASED_PUBLIC_TOOLS`. A release preparation must add its no-key case to the installed-wheel gate and run `tests/test_greek_text_api_live.py` (six units).
+
+## D-050 — CAL's comparison of texts as a separate key-required tool (#497, 2027-01-02)
+
+`cal_compare_api` calls `compare_api.php` (R-149) and follows D-031: the user's own key, CAL's JSON passed on whole, no fallback. Pacing is D-041's. `cal_targum_parallel` and `cal_syriac_peshitta_parallel` keep reading CAL's public pages, so they still work without a key.
+
+- **CAL's coordinates, not book names.** The endpoint serves any related texts, so the caller gives coordinate beginnings taken from `cal_text_page`.
+- **What is checked.** The texts and their order, the number of passages, each line's coordinate (with at most one further character) and the order of the comparisons. Other fields and names are passed on.
+- **`status`.** CAL answers a wrong text number with `missing` lines and HTTP 200. `not_compared` keeps that from reading as a result.
+- **No repeat.** A large comparison takes several seconds, so it has the timeouts and the no-repeat rule of D-043, and CAL's reason for a 400 is quoted.
+- **`source_url`** is the API request, because no public page shows the comparison.

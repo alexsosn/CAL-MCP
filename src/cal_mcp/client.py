@@ -70,6 +70,7 @@ _API_PATHS = frozenset(
         "kwic_api.php",
         "colloc_api.php",
         "text_api.php",
+        "compare_api.php",
     }
 )
 # A concordance search of a large dialect takes CAL several seconds (R-127), and a search for
@@ -78,6 +79,7 @@ _API_PATHS = frozenset(
 # costs a unit. Its HTTP 400 explains what was wrong with the search (D-043).
 _API_SEARCH_TIMEOUTS = {
     "getlex_line_api.php": (30.0, 35.0),
+    "compare_api.php": (30.0, 35.0),
     "kwic_api.php": (30.0, 35.0),
     "colloc_api.php": (50.0, 55.0),
 }
