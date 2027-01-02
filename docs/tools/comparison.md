@@ -38,22 +38,24 @@ CAL accepts up to 50 passages per call, counting every passage of a range. Two t
 | `passages[].comparisons` | one comparison with the first text for each other `witness` (2, 3 or 4): `pairs`, `gaps` and `variants`, or `not_comparable: true` |
 | `totals` | the number of pairs of each kind, for each witness; an empty list if nothing was compared |
 
-Positions count from 0. In `pairs`, `base` is a position in the first text's `morphemes` and `other` one in the compared text's. `gaps` lists the morphemes without a partner. CAL returned these kinds on 2027-01-02:
+Positions count from 0. In `pairs`, `base` is a position in the first text's `morphemes` and `other` one in the compared text's. `gaps` holds the morphemes without a partner; there `base` and `other` are lists, and both can be filled where the texts have different words in the same place. CAL returned these kinds on 2027-01-02:
 
 | `status` of a pair | Meaning |
 | --- | --- |
-| `same_lemma` | the same lemma |
-| `form` | the same lemma in a different form or spelling |
+| `same_lemma` | the same lemma. The `code` in the two lines can still differ, so look at both |
+| `form` | the same lemma with another analysis `code`, such as another verbal stem or noun state, or another spelling |
 | `same_root` | different lemmas that CAL's lexicon links; `root_link` is the kind of link |
-| `moved` | the same lemma elsewhere in the line |
+| `moved` | the same lemma at another place in the line |
 
-In `totals`, `unmatched_base` and `unmatched_other` count the morphemes in `gaps`. `via_xref` on a pair means that it rests on a cross-reference in the lexicon, and `prefix_vs_word` that one text writes the word as a prefix. In a comparison's `variants`, `closer` says which reading is nearer to the other text: `base`, `variant`, `both` or `neither`.
+In `totals`, `unmatched_base` and `unmatched_other` count the morphemes in `gaps`.
+
+According to information from the CAL project, three further fields mean the following. `via_xref` marks a pair that CAL made by following a lexicon cross-reference. `prefix_vs_word` marks a word that is attached in one text and stands alone in the other. In a comparison's `variants`, CAL also compares manuscript readings with the other text, and `closer` names the one that agrees with it better: `base`, `variant`, `both` or `neither`.
 
 ## What not to conclude
 
 - **`missing` is not evidence.** CAL answers the same way for a line it does not have and for a wrong text number. Check the coordinate with `cal_text_page` first.
 - **`not_comparable` is not a difference.** One side has no line or no analysis.
-- **The alignment is automatic.** Check pairs, gaps and `closer` against the lines. Another verbal stem can be a real difference or a slip in the analysis.
+- **The alignment is automatic.** Check pairs, gaps and `closer` against the lines. Two `code` values can also differ because one text was analysed differently, not because it says something else.
 
 `provenance.source_url` is the API request. It opens only with a key, so cite the text pages for readers, with the Comprehensive Aramaic Lexicon and `retrieved_at`.
 

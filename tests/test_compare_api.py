@@ -108,7 +108,8 @@ async def test_exact_request_and_json():
         "01-51",
         "001-02",
         "02-01",
-        "1-50,51",
+        "01-50,51",
+        ",".join(["2201"] * 51),
         "1:2:3",
         "::",
         "1,,2",
@@ -146,7 +147,7 @@ async def test_no_request(value, exc):
 
 @pytest.mark.parametrize(
     "mutation",
-    ["order", "coordinate", "count", "index", "echo", "error", "totals", "words", "surrogate"],
+    ["order", "coordinate", "longer", "count", "index", "echo", "error", "pairs", "surrogate"],
 )
 async def test_drift(mutation):
     t = Transport()
@@ -164,14 +165,33 @@ async def test_drift(mutation):
         d["extra"] = {SECRET: 1}
     if mutation == "error":
         d["error"] = "failure"
-    if mutation == "totals":
-        del d["totals"]
-    if mutation == "words":
-        del p["lines"][1]["words"]
+    if mutation == "longer":
+        p["lines"][0]["coord"] += "XX"
+    if mutation == "pairs":
+        del p["comparisons"][0]["pairs"]
     if mutation == "surrogate":
         d["extra"] = "\ud800"
     with pytest.raises(CalParseError):
         await read(t)
+
+
+async def test_passages_are_sent_as_given():
+    t = Transport()
+    passage = t.payload["passages"][0]
+    passage["lines"][1]["coord"] = "5100122011"
+    second = json.loads(json.dumps(passage).replace("2201", "2202"))
+    t.payload["passages"].append(second)
+    result = await compare(CalHttpClient(transport=t), KEY, "540011", "51001", "2201-2202")
+    assert dict(t.requests[0].params)["passages"] == "2201-2202"
+    assert result["comparison"] == t.payload
+
+
+async def test_a_renamed_field_does_not_lose_the_answer():
+    t = Transport()
+    del t.payload["totals"]
+    line = t.payload["passages"][0]["lines"][1]
+    line["parts"] = line.pop("morphemes")
+    assert (await read(t))["comparison"] == t.payload
 
 
 async def test_missing_is_preserved():

@@ -2572,6 +2572,6 @@ CAL's JSON API now has `compare_api.php`. The parameters are `witness1` to `witn
 | a falling range, a four-digit witness, three parts for two texts | 400 with a reason, no unit used |
 
 - **Coordinates.** Onqelos lines end with one more digit (`5100122011`), which a request may leave out.
-- **Names.** Pairs have the `status` `same_lemma`, `form`, `same_root` or `moved`. Unpaired morphemes are in `gaps`, and `totals` counts them as `unmatched_base` and `unmatched_other`. An empty `totals` is `[]`. Morphemes also have `glosses`.
+- **Names.** Pairs have the `status` `same_lemma`, `form`, `same_root` or `moved`. Unpaired morphemes are in `gaps`, and `totals` counts them as `unmatched_base` and `unmatched_other`. An empty `totals` is `[]`. Morphemes also have `glosses`. Most `form` pairs differ in `code`, some of them in the verbal stem; a few `same_lemma` pairs do too.
 - **Cost.** One unit per answered request, whatever the number of passages.
-- **Information from the CAL project:** one unit per request, the limits of four texts and 50 passages, 403 for a text that is not public, and the meaning of `not_comparable`. A 403 was not provoked.
+- **Information from the CAL project:** one unit per request, the limits of four texts and 50 passages, 403 for a text that is not public, and the meaning of `not_comparable`, `moved`, `via_xref`, `prefix_vs_word` and `closer`. A 403 was not provoked.

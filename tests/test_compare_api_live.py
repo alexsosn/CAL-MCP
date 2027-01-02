@@ -44,6 +44,7 @@ async def test_genesis_comparison():
         assert p["lines"][0]["coord"] == f"540011220{i}"
         assert p["lines"][1]["coord"].startswith(f"51001220{i}")
         assert p["comparisons"][0]["pairs"]
+        assert all(line["words"] and line["morphemes"] for line in p["lines"])
         pairs = p["comparisons"][0]["pairs"]
         assert {pair["status"] for pair in pairs} <= {"same_lemma", "form", "same_root", "moved"}
         assert all(set(gap) == {"base", "other"} for gap in p["comparisons"][0]["gaps"])

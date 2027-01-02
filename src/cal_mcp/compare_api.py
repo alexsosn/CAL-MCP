@@ -89,26 +89,13 @@ def _validate(payload: dict[str, Any], prefixes: list[str], rows: list[list[str]
                 re.escape(prefix + suffix) + r"[A-Za-z0-9]?", coord
             ):
                 raise CalApiParseError("CAL compared a different passage")
-            if line.get("missing") is True:
-                continue
-            if not all(isinstance(line.get(k), list) for k in ("words", "morphemes")):
-                raise CalApiParseError("Incomplete CAL comparison line")
         comparisons = _objects(passage.get("comparisons"), size - 1, "comparisons")
         for index, c in enumerate(comparisons, 2):
             if type(c.get("witness")) is not int or c["witness"] != index:
                 raise CalApiParseError("CAL comparison has a different witness order")
-            if c.get("not_comparable") is True:
-                continue
-            if (
-                lines[0].get("missing")
-                or lines[index - 1].get("missing")
-                or not isinstance(c.get("pairs"), list)
-            ):
-                raise CalApiParseError("Incomplete CAL comparison")
-    totals = payload.get("totals")
-    # CAL serializes an empty map as [] when there were no comparisons.
-    if not isinstance(totals, dict) and totals != []:
-        raise CalApiParseError("Missing or invalid CAL comparison totals")
+            # ``status`` depends on this; the rest of a paid answer is passed on as it is.
+            if c.get("not_comparable") is not True and not isinstance(c.get("pairs"), list):
+                raise CalApiParseError("CAL comparison has neither pairs nor a reason")
 
 
 async def compare(
