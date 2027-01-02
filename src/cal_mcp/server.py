@@ -22,6 +22,7 @@ from cal_mcp.biblical import BIBLICAL_BOOK_LABELS
 from cal_mcp.bibliography import BibliographyService
 from cal_mcp.client import CalClientConfig, CalHttpClient
 from cal_mcp.colloc_api import CollocApiService
+from cal_mcp.compare_api import compare
 from cal_mcp.concordance import ConcordanceService
 from cal_mcp.dictionary_collation import DictionaryCollationService, DictionarySource
 from cal_mcp.errors import PublicErrorKind, PublicToolError, classify_public_tool_error
@@ -290,6 +291,8 @@ mcp = CalMCPServer(
         "count_only, and ask the user before reading many pages, since each costs quota. "
         "cal_colloc_api, with the same key, finds where two or three lemmas stand near one "
         "another; to search by English meaning, find the lemmas with cal_gloss_search first. "
+        "cal_compare_api, with the same key, compares the same passages in two to four texts, "
+        "morpheme by morpheme. "
         "cal_greek_text_api, with the same key, returns the Greek Bible text of a verse or "
         "chapter beside the Peshitta. Use "
         "cal_bibliography_authors to discover exact author choices, then "
@@ -1081,6 +1084,46 @@ async def cal_colloc_api(
         page=page,
     )
     return result.to_dict()
+
+
+@mcp.tool(
+    name="cal_compare_api",
+    title="Compare passages in two to four CAL texts (user's CAL API key)",
+    structured_output=True,
+)
+async def cal_compare_api(
+    witness1: str,
+    witness2: str,
+    passages: str,
+    ctx: Context[AppContext],
+    witness3: str | None = None,
+    witness4: str | None = None,
+) -> dict[str, object]:
+    """Compare the same passages in two to four CAL texts, morpheme by morpheme, as CAL aligns them.
+
+    Requires the user's own CAL API key, with access to CAL's comparison endpoint, in this
+    server's ``CAL_API_KEY`` environment variable. After a 403 or 429 ask the user before trying
+    anything else. For one biblical verse without a key use ``cal_targum_parallel``.
+
+    A witness is the fixed beginning of a text's line coordinates: the five-digit file number and
+    often more digits. Take it from a ``coordinate`` of ``cal_text_page``; do not guess. Every
+    witness is compared with ``witness1``. ``passages`` is the rest of the coordinate: ``2201``, a
+    range ``2201-2203``, or ``2201:0107`` with one part per witness where the numbers differ;
+    separate several with commas. Neofiti and Onqelos, Genesis 22:1-3: ``540011``, ``51001``,
+    ``2201-2203``. One call costs one unit and takes up to 50 passages, but each adds several
+    kilobytes: ask for a few.
+
+    ``comparison`` is CAL's JSON. ``pairs`` and ``gaps`` give positions in each line's
+    ``morphemes``; ``gaps`` holds what has no partner. ``missing`` means that CAL has no line at
+    that coordinate, often because the witness or number is wrong; never report it, or
+    ``not_comparable``, as a difference or as absence from the text. ``status`` is
+    ``not_compared`` if nothing could be compared. The pairs and ``closer`` are CAL's automatic
+    aids: check them against the lines. ``source_url`` is the API request and opens only with a key.
+    """
+    context = ctx.request_context.lifespan_context
+    return await compare(
+        context.client, context.api_key, witness1, witness2, passages, witness3, witness4
+    )
 
 
 @mcp.tool(

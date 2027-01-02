@@ -24,10 +24,10 @@ You need Python 3.11 or newer and an internet connection. The commands below use
 **1. Install CAL-MCP** from [PyPI](https://pypi.org/project/cal-mcp/).
 
 ```bash
-python -m pip install "cal-mcp==0.9.0"
+python -m pip install "cal-mcp==0.10.0"
 ```
 
-If pip refuses with an "externally managed environment" error, install it with [pipx](https://pipx.pypa.io/) instead: `pipx install "cal-mcp==0.9.0"`. Check that it worked with `cal-mcp --version`.
+If pip refuses with an "externally managed environment" error, install it with [pipx](https://pipx.pypa.io/) instead: `pipx install "cal-mcp==0.10.0"`. Check that it worked with `cal-mcp --version`.
 
 **Keep CAL-MCP up to date.** We release fixes regularly. In the environment where you installed it, periodically run `python -m pip install --upgrade cal-mcp` (or `pipx upgrade cal-mcp` for pipx), then restart your assistant.
 
@@ -55,7 +55,7 @@ Behind a proxy or a custom certificate authority? See [Installation](https://git
 
 ## What you can do
 
-You don't need to know the tool names: your assistant picks the right ones. They are listed so that you recognise them when your assistant asks permission to use one. Version 0.9.0 has 45 tools.
+You don't need to know the tool names: your assistant picks the right ones. They are listed so that you recognise them when your assistant asks permission to use one. Version 0.10.0 has 46 tools.
 
 | Area | What you can do | Tools |
 | --- | --- | --- |
@@ -71,11 +71,12 @@ You don't need to know the tool names: your assistant picks the right ones. They
 | Citations from other sources | Find CAL citations from texts that are not in CAL's online corpus. | `cal_external_citation_dialects`, `cal_external_citation_sources`, `cal_external_citations` |
 | Targum | Compare a biblical verse across the Targums, count a word in the Targums and see examples, and trace a Hebrew word to its Targum equivalents. | `cal_targum_parallel`, `cal_targum_concordance`, `cal_targum_concordance_examples`, `cal_targum_hebrew_lemmas`, `cal_targum_hebrew_reflexes`, `cal_targum_reflex_examples` |
 | Syriac | Browse Syriac texts by category and group, see CAL's lists of words missing from *A Syriac Lexicon*, and compare a verse in the Hebrew Bible and the Peshitta. | `cal_syriac_texts`, `cal_syriac_group`, `cal_syriac_missing_words`, `cal_syriac_peshitta_parallel` |
+| Comparing texts | With your own CAL API key, compare the same passages in two to four texts, such as parallel Targums or the Peshitta and the Old Syriac Gospels. | `cal_compare_api` |
 | Greek Bible | With your own CAL API key, read a verse or chapter of the Greek Bible beside the Peshitta. | `cal_greek_text_api` |
 
 ## Optional: your own CAL API key
 
-In 0.9.0, five tools need a key: `cal_token_analysis_api`, `cal_kwic_api`, `cal_colloc_api`, `cal_line_analysis_api` and `cal_greek_text_api`. Every other tool works without one. All five use CAL's JSON API, which needs a personal key from the CAL project. Without a key, they answer with a ready-made email you can send to the CAL project to request one, as CAL's [API guide](https://cal.huc.edu/cal-api-guide.html) describes. Once you have a key, add it to CAL-MCP's settings in your assistant as `CAL_API_KEY`, then restart the assistant. For clients configured with JSON:
+In 0.10.0, six tools need a key: `cal_token_analysis_api`, `cal_kwic_api`, `cal_colloc_api`, `cal_line_analysis_api`, `cal_greek_text_api` and `cal_compare_api`. Every other tool works without one. All six use CAL's JSON API, which needs a personal key from the CAL project. Without a key, they answer with a ready-made email you can send to the CAL project to request one, as CAL's [API guide](https://cal.huc.edu/cal-api-guide.html) describes. Once you have a key, add it to CAL-MCP's settings in your assistant as `CAL_API_KEY`, then restart the assistant. For clients configured with JSON:
 
 ```json
 {
@@ -100,9 +101,9 @@ For Claude Code and Codex, [Configuration](https://github.com/alexsosn/CAL-MCP/b
 
 ## Versions
 
-The current version is [0.9.0](https://github.com/alexsosn/CAL-MCP/releases/tag/v0.9.0). You can now browse Jewish Literary Aramaic entries and bibliography tags. With a CAL API key you can analyse a whole line or read Greek Bible passages alongside the Peshitta. On multi-page texts such as Ahiqar, you can choose the script. In Mandaic texts, leave separators out of word counts by skipping tokens marked `is_lexical: false`.
+The current version is [0.10.0](https://github.com/alexsosn/CAL-MCP/releases/tag/v0.10.0). With a CAL API key you can now compare the same passages in two to four texts, morpheme by morpheme: parallel Targums, for example, or the Peshitta and the Old Syriac Gospels. CAL does the alignment.
 
-Already using CAL-MCP? Upgrade with `python -m pip install --upgrade "cal-mcp==0.9.0"`, or `pipx install --force "cal-mcp==0.9.0"` if you installed it with pipx, then restart your assistant. This matters most for older versions: releases before 0.2.2 do not fully follow CAL's Automated Access Policy. The [changelog](https://github.com/alexsosn/CAL-MCP/blob/main/CHANGELOG.md) lists every version.
+Already using CAL-MCP? Upgrade with `python -m pip install --upgrade "cal-mcp==0.10.0"`, or `pipx install --force "cal-mcp==0.10.0"` if you installed it with pipx, then restart your assistant. This matters most for older versions: releases before 0.2.2 do not fully follow CAL's Automated Access Policy. The [changelog](https://github.com/alexsosn/CAL-MCP/blob/main/CHANGELOG.md) lists every version.
 
 ## Documentation
 

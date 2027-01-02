@@ -1,6 +1,6 @@
 # Getting started
 
-You don't call these tools yourself: ask your assistant in plain language. The calls below show what it does, so you can follow and check its steps. This guide describes CAL-MCP 0.9.0; to set it up, see [Installation](installation.md).
+You don't call these tools yourself: ask your assistant in plain language. The calls below show what it does, so you can follow and check its steps. This guide describes CAL-MCP 0.10.0; to set it up, see [Installation](installation.md).
 
 Each tool call is one research step. Start with the narrowest step that answers the question, and pass an identifier CAL returned to a second tool only when you need the next layer of context. [CAL identifiers](concepts/cal-identifiers.md) explains the identifiers.
 
@@ -84,7 +84,7 @@ Take lemma, text and dialect identifiers from earlier results where possible. Fo
 
 See [Concordance and KWIC](tools/concordance.md).
 
-## Try the new tools in 0.9.0
+## Try the newer tools
 
 | Ask your assistant | What to expect |
 | --- | --- |
@@ -92,8 +92,9 @@ See [Concordance and KWIC](tools/concordance.md).
 | “Find the bibliography tag for 6Q8.” | [`cal_bibliography_tags`](tools/bibliography.md#find-a-tag) lets you follow the Qumran category to the tag. Use that tag to find publications. |
 | “Show Psalm 23 in Greek alongside the Peshitta.” | [`cal_greek_text_api`](tools/syriac.md#cal_greek_text_api) needs a key with `kwic` access. It returns the texts without grammatical analysis. |
 | “Analyse each word of this line.” | [`cal_line_analysis_api`](tools/token-analysis.md#whole-lines) uses the line coordinate from the text page. CAL charges one unit per word and requires `getlex_line` access. |
+| “Compare Neofiti and Onqelos in Genesis 22:1–3.” | [`cal_compare_api`](tools/comparison.md) needs a key with access to comparisons. It shows which words CAL matches and which have no partner. |
 
-The first two examples work without a key. For the other two, see [API key setup](configuration.md#cal-api-key-optional).
+The first two examples work without a key. For the others, see [API key setup](configuration.md#cal-api-key-optional).
 
 ## Find bibliography
 

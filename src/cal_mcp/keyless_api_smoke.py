@@ -1,10 +1,12 @@
-"""Keyless installed-wheel check of the five CAL JSON API tools for the tagged release gate.
+"""Keyless installed-wheel check of the six CAL JSON API tools for the tagged release gate.
 
 The release workflow never holds a CAL API key (D-031), so it cannot call CAL's JSON API.
 Instead it starts the installed server without ``CAL_API_KEY`` and requires each tool's
 documented ``api_key_required`` answer, with its key-request guidance, and no CAL request at
 all. Keyed live checks stay opt-in local runs (``tests/test_token_analysis_api_live.py``,
-``tests/test_kwic_api_live.py`` and ``tests/test_colloc_api_live.py``).
+``tests/test_compare_api_live.py``, ``tests/test_line_analysis_api_live.py``,
+``tests/test_greek_text_api_live.py``, ``tests/test_kwic_api_live.py`` and
+``tests/test_colloc_api_live.py``).
 """
 
 from __future__ import annotations
@@ -60,6 +62,12 @@ KEYLESS_API_CASES = (
         "greek_text_api_keyless",
         "cal_greek_text_api",
         {"book": "Psalms", "chapter": 23},
+        needs_provenance=False,
+    ),
+    SmokeCase(
+        "compare_api_keyless",
+        "cal_compare_api",
+        {"witness1": "540011", "witness2": "51001", "passages": "2201"},
         needs_provenance=False,
     ),
 )

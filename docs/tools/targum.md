@@ -15,6 +15,8 @@ Public tools: `cal_targum_parallel`, `cal_targum_concordance`, `cal_targum_conco
 | Retrieve the CAL Aramaic lemma reflexes for one selected MT Hebrew lemma | `cal_targum_hebrew_reflexes(targum, mt_lemma_id)` |
 | Read one explicit MT/Aramaic reflex example page | `cal_targum_reflex_examples(targum, mt_lemma_id, lemma_key)` |
 
+To align the same passages of two to four Targums or other texts morpheme by morpheme, use [`cal_compare_api`](comparison.md) with your own CAL API key.
+
 Single-source chapter reading is intentionally **not** duplicated as a Targum-specific MCP tool. Where CAL exposes a source chapter link, it points into CAL's ordinary text browser and can be followed through the existing text tools in a separate caller-controlled step.
 
 For source discovery, CAL's current Text Browse root gives the Onkelos/Jonathan family a dedicated upstream page rather than an ordinary category link. `cal_text_catalogue()` now preserves that branch as category `51`; a separate `cal_text_catalogue(category_id="51")` call lists one level of the Onkelos/Jonathan collection. Subdivided sources remain catalogue categories and direct sources remain text references. No source or chapter is fetched automatically.

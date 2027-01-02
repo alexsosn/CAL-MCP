@@ -1,6 +1,6 @@
 # Installation
 
-The current release is [v0.9.0](https://github.com/alexsosn/CAL-MCP/releases/tag/v0.9.0), with 45 tools, available from [PyPI](https://pypi.org/project/cal-mcp/0.9.0/). The [changelog](../CHANGELOG.md) lists what each version added.
+The current release is [v0.10.0](https://github.com/alexsosn/CAL-MCP/releases/tag/v0.10.0), with 46 tools, available from [PyPI](https://pypi.org/project/cal-mcp/0.10.0/). The [changelog](../CHANGELOG.md) lists what each version added.
 
 ## Requirements
 
@@ -14,20 +14,20 @@ Installing or starting CAL-MCP does not contact CAL.
 Install the exact current release:
 
 ```bash
-python -m pip install "cal-mcp==0.9.0"
+python -m pip install "cal-mcp==0.10.0"
 ```
 
-If pip refuses with an "externally managed environment" error, install it with [pipx](https://pipx.pypa.io/) instead: `pipx install "cal-mcp==0.9.0"`.
+If pip refuses with an "externally managed environment" error, install it with [pipx](https://pipx.pypa.io/) instead: `pipx install "cal-mcp==0.10.0"`.
 
 Do not use a release before 0.2.2: earlier releases do not fully follow CAL's published [Automated Access Policy](https://cal.huc.edu/automated-access.html). If you must stay on one, make one call at a time, leave at least 10 seconds between the end of one word-analysis, KWIC or concordance call and the start of the next, and stop after any HTTP 403 or 429.
 
 **On a Mac with an Intel processor**, the newest versions of `cryptography`, a library CAL-MCP's MCP SDK depends on, have no ready-made package. The installation then tries to compile it and fails unless Rust is installed. Without Rust, install the last series that has one:
 
 ```bash
-python -m pip install "cal-mcp==0.9.0" "cryptography<49"
+python -m pip install "cal-mcp==0.10.0" "cryptography<49"
 ```
 
-With pipx: `pipx install "cal-mcp==0.9.0" --preinstall "cryptography<49"`.
+With pipx: `pipx install "cal-mcp==0.10.0" --preinstall "cryptography<49"`.
 
 That series no longer gets the newest fixes, so prefer a newer version where you can.
 
@@ -56,7 +56,7 @@ Desktop apps often cannot find commands installed by pip. If the client reports 
 To check the installation without starting the server:
 
 ```bash
-cal-mcp --version   # prints "cal-mcp 0.9.0" and exits
+cal-mcp --version   # prints "cal-mcp 0.10.0" and exits
 cal-mcp --help      # prints usage and exits
 ```
 
@@ -66,7 +66,7 @@ See [Standalone MCP](integrations/standalone-mcp.md) for the launch contract and
 
 ### Optional: your CAL API key
 
-No key is needed to install or run CAL-MCP, and every tool except `cal_token_analysis_api`, `cal_kwic_api`, `cal_colloc_api`, `cal_line_analysis_api` and `cal_greek_text_api` works without one. Those five use CAL's JSON API with a personal key that you request from the CAL project; called without a key, they make no CAL request and return a request email you can send. Set the key as the `CAL_API_KEY` environment variable of the `cal-mcp` server in your MCP client's settings and restart the server. Do not paste the key into a chat, a URL or a shared file. See [Configuration](configuration.md#cal-api-key-optional) for an example, how to request a key and how the key is protected.
+No key is needed to install or run CAL-MCP, and every tool except `cal_token_analysis_api`, `cal_kwic_api`, `cal_colloc_api`, `cal_line_analysis_api`, `cal_greek_text_api` and `cal_compare_api` works without one. Those six use CAL's JSON API with a personal key that you request from the CAL project; called without a key, they make no CAL request and return a request email you can send. Set the key as the `CAL_API_KEY` environment variable of the `cal-mcp` server in your MCP client's settings and restart the server. Do not paste the key into a chat, a URL or a shared file. See [Configuration](configuration.md#cal-api-key-optional) for an example, how to request a key and how the key is protected.
 
 ## Proxy and CA troubleshooting for MCP clients
 

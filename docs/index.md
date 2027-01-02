@@ -2,7 +2,7 @@
 
 CAL-MCP lets your AI assistant use the [Comprehensive Aramaic Lexicon (CAL)](https://cal.huc.edu/). The assistant asks CAL for what you need and passes on CAL's answer, together with the CAL page it came from and when it was retrieved. CAL-MCP does not copy or store CAL's data, and it does not change CAL's answers.
 
-This documentation describes CAL-MCP **0.9.0**, which has 45 tools. Install it from [PyPI](https://pypi.org/project/cal-mcp/0.9.0/) (see [Installation](installation.md)); the [release notes](https://github.com/alexsosn/CAL-MCP/releases/tag/v0.9.0) and the [changelog](../CHANGELOG.md) list what each version added.
+This documentation describes CAL-MCP **0.10.0**, which has 46 tools. Install it from [PyPI](https://pypi.org/project/cal-mcp/0.10.0/) (see [Installation](installation.md)); the [release notes](https://github.com/alexsosn/CAL-MCP/releases/tag/v0.10.0) and the [changelog](../CHANGELOG.md) list what each version added.
 
 ## Start here
 
@@ -36,6 +36,7 @@ This documentation describes CAL-MCP **0.9.0**, which has 45 tools. Install it f
 - [Bibliography](tools/bibliography.md)
 - [Dictionary spelling collation](tools/dictionary-collation.md)
 - [External citations](tools/external-citations.md)
+- [Comparing texts](tools/comparison.md)
 - [Targum Studies](tools/targum.md)
 - [Syriac Studies](tools/syriac.md)
 
@@ -55,6 +56,7 @@ This documentation describes CAL-MCP **0.9.0**, which has 45 tools. Install it f
 | Text concordance, keyword in context (KWIC) by text or dialect, and the full context of one hit | **Available** | [`cal_text_concordance`, `cal_kwic_texts`, `cal_kwic_dialects`, `cal_kwic_dialect`, `cal_kwic_full_context`](tools/concordance.md); full context is fetched only when asked for |
 | Every occurrence of a word and its variant entries, in a dialect, all Syriac, all Jewish Babylonian Aramaic, or chosen texts | **Needs your CAL API key**; 0.6.0 and later | [`cal_kwic_api`](tools/concordance.md#cal_kwic_api), one page of 100 per call, or totals only |
 | Places where two or three words stand near one another, each with up to eight alternatives, in a dialect or chosen texts | **Needs your CAL API key**; 0.6.0 and later | [`cal_colloc_api`](tools/concordance.md#cal_colloc_api), one page of 100 per call, or the total only |
+| The same passages in two to four texts, aligned morpheme by morpheme | **Needs your CAL API key** | [`cal_compare_api`](tools/comparison.md) |
 | The Greek Bible text of a verse or chapter, beside the Peshitta | **Needs your CAL API key** | [`cal_greek_text_api`](tools/syriac.md#cal_greek_text_api) |
 | CAL's text and subject tags for the bibliography | No key | [`cal_bibliography_tags`](tools/bibliography.md#find-a-tag) |
 | Bibliography by author, text or subject tag, or lemma | **Available** | [`cal_bibliography_authors`, `cal_bibliography_author`, `cal_bibliography_keyword`, `cal_bibliography_lemma`](tools/bibliography.md) |

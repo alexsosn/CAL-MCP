@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.10.0 — 2027-01-02 (compare parallel passages)
+
+- `cal_compare_api` compares the same passages in two to four texts, morpheme by morpheme, through CAL's JSON API (#497): parallel Targums, for example, or the Peshitta and the Old Syriac Gospels. The texts may be numbered differently. CAL does the alignment, and CAL's JSON is returned unchanged.
+- It needs your own CAL API key, and a call costs one unit. `cal_targum_parallel` and `cal_syriac_peshitta_parallel` are unchanged and need no key.
+- CAL-MCP now has 46 tools.
+
 ## 0.9.0 — 2027-01-01 (line analysis, Greek Bible, Jewish Literary Aramaic and bibliography tags)
 
 - CAL-MCP now has 45 tools.

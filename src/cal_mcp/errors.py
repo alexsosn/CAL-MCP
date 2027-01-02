@@ -30,10 +30,20 @@ _WORD_ANALYSIS_PATHS = frozenset({"/getlex.php", "/bablex.php"})
 # CAL's authenticated JSON API (R-105, D-031).
 # The searches among them: CAL opens each for a key separately, under this name.
 _API_SEARCH_ENDPOINTS = {"/kwic_api.php": "kwic", "/colloc_api.php": "colloc"}
+_COMPARE_PATH = "/compare_api.php"
+_COMPARE_KEYLESS = (
+    "cal_targum_parallel can display one biblical verse without a key but does not align morphemes."
+)
 _GREEK_TEXT_PATH = "/text_api.php"
 _LINE_ANALYSIS_PATH = "/getlex_line_api.php"
 _API_PATHS = frozenset(
-    {"/getlex_api.php", _LINE_ANALYSIS_PATH, _GREEK_TEXT_PATH, *_API_SEARCH_ENDPOINTS}
+    {
+        "/getlex_api.php",
+        _COMPARE_PATH,
+        _LINE_ANALYSIS_PATH,
+        _GREEK_TEXT_PATH,
+        *_API_SEARCH_ENDPOINTS,
+    }
 )
 _API_SEARCH_OPERATIONS = frozenset({"cal_kwic_api", "cal_colloc_api"})
 _NO_FALLBACK = (
@@ -131,6 +141,8 @@ def classify_public_tool_error(operation: str, error: BaseException) -> PublicTo
         keyless = (
             "cal_kwic_texts and cal_kwic_dialect search CAL's concordance without a key."
             if operation in _API_SEARCH_OPERATIONS
+            else _COMPARE_KEYLESS
+            if operation == "cal_compare_api"
             else _GREEK_TEXT_KEYLESS
             if operation == "cal_greek_text_api"
             else "cal_token_analysis gives CAL's word analysis without a key."
@@ -202,6 +214,9 @@ def classify_public_tool_error(operation: str, error: BaseException) -> PublicTo
                 "Ask the user before trying again."
                 if operation == "cal_line_analysis_api"
                 and isinstance(error, CalSearchInterruptedError)
+                else "The comparison was interrupted, and CAL may have used a unit for it. Ask the "
+                "user before trying again; if it timed out, ask for fewer passages."
+                if operation == "cal_compare_api" and isinstance(error, CalSearchInterruptedError)
                 else _safe_message(error)
             ),
         )
@@ -253,6 +268,8 @@ def classify_public_tool_error(operation: str, error: BaseException) -> PublicTo
         stop = _STOP if search is None else _KWIC_STOP
         # CAL grants each endpoint separately: a key for word analysis may lack this one.
         endpoint = "this endpoint" if search is None else f"the {search} endpoint"
+        if path == _COMPARE_PATH:
+            no_fallback, stop = _COMPARE_KEYLESS, _GREEK_TEXT_STOP
         if path == _GREEK_TEXT_PATH:
             no_fallback, stop = _GREEK_TEXT_KEYLESS, _GREEK_TEXT_STOP
             # CAL opens the Greek text with the kwic permission (R-146).
@@ -270,6 +287,12 @@ def classify_public_tool_error(operation: str, error: BaseException) -> PublicTo
                 "CAL rejected the configured CAL API key (HTTP 401: missing, malformed or "
                 "unknown key). Check the CAL_API_KEY setting of the cal-mcp server. "
                 f"{no_fallback} Key guide: {CAL_API_GUIDE_URL}"
+            )
+        elif path == _COMPARE_PATH and error.status_code == 403:
+            message = (
+                "CAL refused this comparison (HTTP 403: one of the texts is not public, or the "
+                f"key is revoked, expired or not authorized for comparisons). {paused}{stop} "
+                f"Key guide: {CAL_API_GUIDE_URL}"
             )
         elif api and error.status_code == 403:
             message = (

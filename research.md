@@ -2555,3 +2555,23 @@ Thirteen HTML pages, read once each between 20:21 and 20:24 UTC, all HTTP 200. T
 - **Bibliography.** On `allsigs.html` the group labels `Babylonian` and `Palestinian` apply only to the indented choices after them. `LJLA` and `Modern Aramaic` follow without indent and belong to neither. `browsegclass.php` and `browsesigla.php` list one choice per row under a heading.
 - **Mandaic divider.** Word 9 of `7441000104` is `.` with `cset=M` (the default) and `J`, and `%` with `T` and `R`. The ten words of the line have the same indexes in all four.
 - **Line API.** `tests/test_line_analysis_api_live.py` passed at 20:30:08 UTC on `7441000101` with the project maintainer's key (five units): five words, each with the documented shape, and the key nowhere in the result. At 20:35:52 `620012414` (Peshitta Genesis 24:14), a long verse, gave 26 words, all numbered and without errors, in a tool result of 98,828 bytes.
+
+## R-149 — CAL's comparison endpoint (2027-01-02, #497)
+
+CAL's JSON API now has `compare_api.php`. The parameters are `witness1` to `witness4` (five digits and up to 15 further characters) and `passages`. Eighteen keyed single requests, after 00:32 UTC:
+
+| Request | Answer |
+| --- | --- |
+| `540011`, `51001`, `2201-2203` (Neofiti and Onqelos, Genesis 22:1–3) | 28 KB in 1.6 s |
+| `62040`, `600401`, `600402`, `0503-0505` (Peshitta, Curetonian and Sinaitic, Matthew 5:3–5) | both manuscripts compared |
+| `62040`, `60040`, `0503` | label "OS Mt", but the line is `missing` |
+| `99999` as second witness | 200 with an empty label and `missing` |
+| passage `22` or `220` | `missing` in both: no selection by prefix |
+| `2201:2202` and `2201:22011` | each text's own line |
+| 50 passages, two texts; four texts | 369 KB in 3.8 s; 769 KB in 6.6 s |
+| a falling range, a four-digit witness, three parts for two texts | 400 with a reason, no unit used |
+
+- **Coordinates.** Onqelos lines end with one more digit (`5100122011`), which a request may leave out.
+- **Names.** Pairs have the `status` `same_lemma`, `form`, `same_root` or `moved`. Unpaired morphemes are in `gaps`, and `totals` counts them as `unmatched_base` and `unmatched_other`. An empty `totals` is `[]`. Morphemes also have `glosses`. Most `form` pairs differ in `code`, some of them in the verbal stem; a few `same_lemma` pairs do too.
+- **Cost.** One unit per answered request, whatever the number of passages.
+- **Information from the CAL project:** one unit per request, the limits of four texts and 50 passages, 403 for a text that is not public, and the meaning of `not_comparable`, `moved`, `via_xref`, `prefix_vs_word` and `closer`. A 403 was not provoked.
